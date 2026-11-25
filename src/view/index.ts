@@ -1,6 +1,5 @@
 export * from './FileView'
 export * from './AboutView'
-export * from './BaseDiscussionListView'
 export * from './BookmarksView'
 export * from './DiscussionView'
 export * from './EventCreateView'

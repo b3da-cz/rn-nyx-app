@@ -1,0 +1,92 @@
+import { nanoid } from '@reduxjs/toolkit'
+import type { Nyx } from '../lib/Nyx'
+import { hydrateLocalLastRead } from '../lib/localLastRead'
+import { rememberBookmarksOnList, rememberHistoryOnList } from '../lib/discussionCache'
+import { readDiscussionListCache, updateDiscussionListCache } from '../lib/discussionCacheIo'
+import { shouldFetchSeen } from '../discussions/listPreferences'
+import { runSettingsOperation, settingsGeneration } from '../settings/persistence'
+import { listCacheLoaded, listFinished, listRequested, selectDiscussionList, type DiscussionListData, type DiscussionListKind } from './discussionLists'
+import { selectSettings } from './settings'
+import type { SessionRuntime } from './session'
+import type { AppDispatch, RootState } from './store'
+
+const FRESH_FOR_MS = 60_000
+
+async function fetchList(
+  nyx: Nyx,
+  kind: DiscussionListKind,
+  includeSeen: boolean,
+): Promise<{ data: DiscussionListData; reminderCount: number } | undefined> {
+  if (kind === 'history') {
+    const response = await nyx.api.getHistory(includeSeen)
+    if (response.error || !Array.isArray(response.discussions)) return
+    return { data: { rows: response.discussions, groups: [] }, reminderCount: 0 }
+  }
+  const response = await nyx.api.getBookmarks(includeSeen)
+  if (response.error || !Array.isArray(response.bookmarks)) return
+  return { data: { rows: [], groups: response.bookmarks }, reminderCount: response.reminder_count || 0 }
+}
+
+export const loadDiscussionList = (nyx: Nyx, kind: DiscussionListKind, force = false) =>
+  async (dispatch: AppDispatch, getState: () => RootState, runtime: SessionRuntime) => {
+    if (runtime.client !== nyx) return
+    const config = selectSettings(getState())
+    const includeSeen = shouldFetchSeen(kind, config)
+    const previous = selectDiscussionList(getState(), kind)
+    if (previous.isLoading && previous.includeSeen === includeSeen) return
+    const isFresh = previous.fetchedAt && Date.now() - previous.fetchedAt < FRESH_FOR_MS
+    if (!previous.isLoading && !force && isFresh && previous.fetchedIncludesSeen === includeSeen) return
+
+    const id = nanoid()
+    const request = { kind, id }
+    const generation = settingsGeneration()
+    const isCurrent = () => runtime.client === nyx &&
+      generation === settingsGeneration() && selectDiscussionList(getState(), kind).requestId === id
+    dispatch(listRequested({ ...request, includeSeen, force }))
+
+    await hydrateLocalLastRead().catch(() => {})
+    if (!isCurrent()) return
+    const loadCache = async () => {
+      if (!config.isDiscussionCacheEnabled || previous.fetchedAt) return
+      const cached = await readDiscussionListCache().catch(() => undefined)
+      if (!isCurrent()) return
+      const rows = kind === 'history' ? cached?.history?.discussions || [] : []
+      const groups = kind === 'bookmarks' ? cached?.bookmarks?.bookmarks || [] : []
+      if (rows.length || groups.length) dispatch(listCacheLoaded({ ...request, data: { rows, groups } }))
+    }
+    const cache = loadCache()
+    nyx.holdErrors()
+    let servedFromCache = false
+    try {
+      const result = await fetchList(nyx, kind, includeSeen).catch(() => undefined)
+      if (!isCurrent()) return
+      if (!result) {
+        await cache
+        if (!isCurrent()) return
+        const { data } = selectDiscussionList(getState(), kind)
+        servedFromCache = !!(data.rows.length || data.groups.length)
+        dispatch(listFinished(request))
+        return
+      }
+      let data = result.data
+      if (kind === 'bookmarks' && !includeSeen) {
+        // Keep empty category headers so users can still change their section filter.
+        const seenTitles = new Set(data.groups.map(group => group.category.category_name))
+        const existing = selectDiscussionList(getState(), kind).data.groups
+        const emptyGroups = existing.filter(group => !seenTitles.has(group.category.category_name))
+          .map(group => ({ category: group.category, bookmarks: [] }))
+        data = { ...data, groups: [...data.groups, ...emptyGroups] }
+      }
+      dispatch(listFinished({ ...request, data, fetchedAt: Date.now() }))
+      if (config.isDiscussionCacheEnabled && selectSettings(getState()).isDiscussionCacheEnabled) {
+        void runSettingsOperation(() => updateDiscussionListCache(list => {
+          if (!isCurrent()) return list
+          return kind === 'history'
+            ? rememberHistoryOnList(list, result.data.rows, includeSeen)
+            : rememberBookmarksOnList(list, result.data.groups, result.reminderCount, includeSeen)
+        })).catch(error => console.warn(error))
+      }
+    } finally {
+      nyx.releaseErrors(servedFromCache)
+    }
+  }

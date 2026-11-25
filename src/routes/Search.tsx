@@ -1,17 +1,15 @@
-import React, { useRef } from 'react'
+import React from 'react'
 import { SearchView } from '../view'
 
 export const Search = ({ navigation }) => {
-  const viewRef = useRef<SearchView>(null)
   return (
     <SearchView
-      ref={viewRef}
       onNavigation={({ discussionId, postId }) => navigation.push('discussion', { discussionId, postId })}
-      onImages={(images, imgIndex) =>
+      onImages={(images, imgIndex, onViewImage) =>
         navigation.navigate('gallery', {
           images,
           imgIndex,
-          onViewImage: (img: any) => viewRef.current?.revealPostImage(img),
+          onViewImage,
         })
       }
       onUserSelected={username =>

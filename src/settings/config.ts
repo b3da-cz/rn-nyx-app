@@ -46,6 +46,7 @@ export type AppSettings = {
   fetchProgressLists: 'off' | 'overall' | 'detailed'
   settingsSectionsOpen: Record<string, boolean>
   initialRouteName: string
+  areBookmarkCategoriesCustomized: boolean
   shownCategories: string[]
   bookmarkSectionFilters: Record<string, BookmarkSectionReadFilter>
   isFCMSubscribed: boolean
@@ -100,6 +101,7 @@ export const initialSettings: AppSettings = {
   fetchProgressLists: FETCH_PROGRESS_LISTS_DEFAULT,
   settingsSectionsOpen: {},
   initialRouteName: 'historyStack',
+  areBookmarkCategoriesCustomized: false,
   shownCategories: [],
   bookmarkSectionFilters: {},
   isFCMSubscribed: false,

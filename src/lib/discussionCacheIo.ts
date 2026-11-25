@@ -10,7 +10,7 @@ import {
 import { FeedCacheStore, normalizeFeedCache } from './feedCache'
 import { Storage } from './Storage'
 
-const clubs = createDiscussionCacheQueue(
+const clubs = createDiscussionCacheQueue<DiscussionCacheStore>(
   () => Storage.getDiscussionCache(),
   async store => {
     if (store.history || store.bookmarks) {
@@ -72,6 +72,8 @@ export const updateDiscussionCache = (mutate: (store: DiscussionCacheStore) => D
   clubs.update(mutate)
 
 export const readDiscussionListCache = () => lists.read()
+
+export const invalidateDiscussionListCache = () => lists.invalidate()
 
 export const updateDiscussionListCache = (mutate: (store: DiscussionListCache) => DiscussionListCache) =>
   lists.update(mutate)

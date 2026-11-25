@@ -1,243 +1,80 @@
-import React, { Component } from 'react'
-import { FlatList, InteractionManager, View } from 'react-native'
+import React, { useContext } from 'react'
+import { FlatList, View } from 'react-native'
 import { FetchProgressComponent, PostComponent, RatingFilterBarComponent } from '../component'
-import {
-  MainContext,
-  wait,
-  exclusiveLastPostsFilter,
-  emptyFetchProgress,
-  FetchProgressEvent,
-  FetchProgressState,
-  filterDiscussions,
-  filterPostsByAuthor,
-  galleryImagesFromPosts,
-  toGalleryImages,
-  Nyx,
-  Theme,
-  preparePosts,
-  reduceFetchProgress,
-  resolveFetchProgressMode,
-  revealImageInPosts,
-  t,
-} from '../lib'
+import { MainContext } from '../lib/MainContext'
+import { galleryImagesFromPosts, toGalleryImages } from '../lib/Util'
+import { resolveFetchProgressMode } from '../lib/fetchProgress'
+import { exclusiveLastPostsFilter } from '../lib/lastPosts'
+import { useListFocus } from '../discussions/useListFocus'
+import { useAppDispatch, useAppSelector } from '../store/hooks'
+import { loadLastPosts } from '../store/postListActions'
+import { revealPostListImage } from '../store/postListImages'
+import { selectLastPostsFilter, selectPostList } from '../store/postLists'
+import { selectSettings } from '../store/settings'
 
 type Props = {
   navigation: any
-  onImages: Function
+  onImages: (images: any[], imgIndex: number, onViewImage: (image: unknown) => void) => void
 }
-type State = {
-  posts: any[]
-  images: any[]
-  isRatedByFriends: boolean
-  isRatedByMe: boolean
-  isFetching: boolean
-  fetchProgress: FetchProgressState
-  minRating: number
-  theme?: Theme
-}
-export class LastPostsView extends Component<Props> {
-  static contextType = MainContext
-  state: Readonly<State>
-  nyx?: Nyx
-  filters: string[] = []
-  blockedUsers: string[] = []
-  navFocusListener?: Function
-  navTabPressListener?: Function
-  isUnmounted = false
-  lastFetchAt = 0
-  _revealQueue: Promise<any> = Promise.resolve()
-  constructor(props) {
-    super(props)
-    this.state = {
-      posts: [],
-      images: [],
-      isRatedByFriends: false,
-      isRatedByMe: false,
-      isFetching: false,
-      fetchProgress: emptyFetchProgress(),
-      minRating: 0,
-    }
-  }
 
-  componentDidMount() {
-    this.isUnmounted = false
-    this.nyx = this.context.nyx
-    this.filters = [...this.context.filters]
-    this.blockedUsers = [...this.context.blockedUsers]
-    this.navFocusListener = this.props.navigation.addListener('focus', () => {
-      this.scheduleLoad()
-    })
-    this.navTabPressListener = this.props.navigation.getParent()?.addListener('tabPress', () => {
-      const isFocused =
-        typeof this.props.navigation?.isFocused === 'function' ? this.props.navigation.isFocused() : true
-      if (isFocused && !this.state.isFetching) {
-        this.getLastPosts()
-      }
-    })
-    this.setTheme()
-    this.scheduleLoad()
-  }
+export function LastPostsView({ navigation, onImages }: Props) {
+  const dispatch = useAppDispatch()
+  const { nyx, theme } = useContext(MainContext)
+  const filter = useAppSelector(selectLastPostsFilter)
+  const result = useAppSelector(state => selectPostList(state, 'lastPosts'))
+  const progressMode = useAppSelector(state => resolveFetchProgressMode(selectSettings(state), 'lists'))
+  const fontSize = theme?.metrics?.fontSizes?.p
+  const refresh = (force: boolean) => { if (nyx) void dispatch(loadLastPosts(nyx, fontSize, force)) }
+  useListFocus(navigation, refresh)
 
-  scheduleLoad(force = false) {
-    InteractionManager.runAfterInteractions(() => {
-      if (this.isUnmounted) {
-        return
-      }
-      const isFocused =
-        typeof this.props.navigation?.isFocused === 'function' ? this.props.navigation.isFocused() : true
-      if (!isFocused) {
-        return
-      }
-      const hasPosts = this.state.posts?.length > 0
-      const now = Date.now()
-      if (!force && hasPosts && this.lastFetchAt > 0 && now - this.lastFetchAt < 60000) {
-        return
-      }
-      if (!this.state.isFetching) {
-        this.getLastPosts()
-      }
-    })
+  if (!theme?.colors || !nyx) return null
+  const showImages = (image: any) => {
+    const reveal = (next: unknown) => { void dispatch(revealPostListImage(nyx, 'lastPosts', result.id, next, fontSize)) }
+    reveal(image)
+    const { images, imgIndex } = toGalleryImages(image, galleryImagesFromPosts(result.posts))
+    onImages(images, imgIndex, reveal)
   }
-
-  componentWillUnmount() {
-    this.isUnmounted = true
-    if (this.navFocusListener) {
-      this.navFocusListener()
-    }
-    if (this.navTabPressListener) {
-      this.navTabPressListener()
-    }
-  }
-
-  setTheme() {
-    this.setState({ theme: this.context.theme })
-  }
-
-  trackLoad = (event: FetchProgressEvent) => {
-    this.setState(state => ({ fetchProgress: reduceFetchProgress(state.fetchProgress, event) }))
-  }
-
-  async getLastPosts() {
-    const request = { id: 'request', label: t('last'), done: 0, total: 1 }
-    this.setState({
-      isFetching: true,
-      posts: [],
-      fetchProgress: reduceFetchProgress(emptyFetchProgress(), request),
-    })
-    const res = await this.nyx?.api.getLastPosts(
-      this.state.minRating,
-      this.state.isRatedByFriends,
-      this.state.isRatedByMe,
-    )
-    this.trackLoad({ ...request, done: 1 })
-    const filteredPosts = filterDiscussions(res?.posts || [], this.filters) // last posts have discussion_name prop
-    const filteredByAuthor =
-      this.blockedUsers?.length > 0 ? filterPostsByAuthor(filteredPosts, this.blockedUsers) : filteredPosts
-    const parsedPosts = await preparePosts(
-      filteredByAuthor,
-      [],
-      true,
-      this.context?.theme?.metrics?.fontSizes?.p,
-      this.context?.config?.imageDownloadMaxKb,
-      this.trackLoad,
-    )
-    const images = galleryImagesFromPosts(parsedPosts)
-    this.lastFetchAt = Date.now()
-    this.setState({
-      posts: parsedPosts,
-      images,
-      isFetching: false,
-    })
-    return parsedPosts
-  }
-
-  async setFilter(minRating, isRatedByFriends, isRatedByMe = false) {
-    const next = exclusiveLastPostsFilter(minRating, isRatedByFriends, isRatedByMe)
-    this.setState({
-      isRatedByFriends: next.isRatedByFriends,
-      isRatedByMe: next.isRatedByMe,
-      minRating: next.minRating,
-    })
-    await wait()
-    this.getLastPosts()
-  }
-
-  showImages(image) {
-    this.revealPostImage(image)
-    const { images, imgIndex } = toGalleryImages(image, galleryImagesFromPosts(this.state.posts))
-    this.props.onImages(images, imgIndex)
-  }
-
-  revealPostImage(image) {
-    this._revealQueue = this._revealQueue.then(() => this.revealPostImageNow(image)).catch(e => console.warn(e))
-    return this._revealQueue
-  }
-
-  async revealPostImageNow(image) {
-    const nextPosts = await revealImageInPosts(
-      this.state.posts.slice(),
-      image,
-      this.context?.theme?.metrics?.fontSizes?.p,
-    )
-    this.setState({
-      posts: nextPosts.slice(),
-      images: galleryImagesFromPosts(nextPosts),
-    })
-  }
-
-  render() {
-    const theme = this.context?.theme || this.state.theme
-    const listEmpty = !this.state.posts.length
-    const loadSteps = this.state.fetchProgress?.steps || []
-    const progressMode = resolveFetchProgressMode(this.context?.config, 'lists')
-    const showProgress = progressMode !== 'off' && this.state.isFetching
-    const loadActive = showProgress && loadSteps.length > 0
-    return (
-      <View style={{ flex: 1, backgroundColor: theme?.colors?.background }}>
-        <RatingFilterBarComponent
-          onFilter={(minRating, isRatedByFriends, isRatedByMe) =>
-            this.setFilter(minRating, isRatedByFriends, isRatedByMe)
-          }
-        />
-        {loadActive && !listEmpty && (
-          <FetchProgressComponent
-            progress={this.state.fetchProgress}
-            fill={false}
-            detailed={progressMode === 'detailed'}
+  const openPost = (discussionId: number, postId?: number) => navigation.push('discussion', { discussionId, postId })
+  const listEmpty = !result.posts.length
+  const showProgress = progressMode !== 'off' && result.isFetching
+  const loadActive = showProgress && result.progress.steps.length > 0
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+      <RatingFilterBarComponent
+        filter={filter}
+        onFilter={(minRating, isRatedByFriends, isRatedByMe) => {
+          void dispatch(loadLastPosts(nyx, fontSize, true, exclusiveLastPostsFilter(minRating, isRatedByFriends, isRatedByMe)))
+        }}
+      />
+      {loadActive && !listEmpty && (
+        <FetchProgressComponent progress={result.progress} fill={false} detailed={progressMode === 'detailed'} />
+      )}
+      <FlatList
+        data={result.posts}
+        extraData={theme}
+        keyExtractor={item => `${item.uuid}`}
+        refreshing={result.isFetching && !showProgress}
+        onRefresh={() => refresh(true)}
+        style={{ flex: 1, backgroundColor: theme.colors.background }}
+        contentContainerStyle={listEmpty ? { flexGrow: 1 } : undefined}
+        ListEmptyComponent={
+          showProgress ? (
+            <FetchProgressComponent progress={result.progress} fill detailed={progressMode === 'detailed'} />
+          ) : null
+        }
+        renderItem={({ item }) => (
+          <PostComponent
+            post={item}
+            nyx={nyx}
+            isHeaderInteractive={false}
+            isHeaderPressable
+            onHeaderPress={openPost}
+            onDiscussionDetailShow={openPost}
+            onImage={showImages}
+            onDelete={() => null}
           />
         )}
-        <FlatList
-          data={this.state.posts}
-          extraData={`${theme?.dark}|${this.state.posts.length}|${this.state.isFetching}`}
-          keyExtractor={item => `${item.uuid}`}
-          refreshing={this.state.isFetching && !showProgress}
-          onRefresh={() => this.getLastPosts()}
-          style={{ flex: 1, backgroundColor: theme?.colors?.background }}
-          contentContainerStyle={listEmpty ? { flexGrow: 1 } : undefined}
-          ListEmptyComponent={
-            showProgress ? (
-              <FetchProgressComponent progress={this.state.fetchProgress} fill detailed={progressMode === 'detailed'} />
-            ) : null
-          }
-          renderItem={({ item }) => (
-            <PostComponent
-              key={item.id}
-              post={item}
-              nyx={this.nyx!}
-              isHeaderInteractive={false}
-              isHeaderPressable={true}
-              onHeaderPress={(discussionId, postId) =>
-                this.props.navigation.push('discussion', { discussionId, postId })
-              }
-              onDiscussionDetailShow={(discussionId, postId) =>
-                this.props.navigation.push('discussion', { discussionId, postId })
-              }
-              onImage={image => this.showImages(image)}
-              onDelete={() => null}
-            />
-          )}
-        />
-      </View>
-    )
-  }
+      />
+    </View>
+  )
 }

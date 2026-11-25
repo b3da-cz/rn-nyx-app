@@ -90,6 +90,9 @@ export function normalizeSettings(conf: StoredSettings = initialSettings): AppSe
     settingsSectionsOpen:
       conf.settingsSectionsOpen && typeof conf.settingsSectionsOpen === 'object' ? conf.settingsSectionsOpen : {},
     initialRouteName: conf.initialRouteName === undefined ? 'historyStack' : conf.initialRouteName,
+    areBookmarkCategoriesCustomized: typeof conf.areBookmarkCategoriesCustomized === 'boolean'
+      ? conf.areBookmarkCategoriesCustomized
+      : (Array.isArray(conf.shownCategories) && conf.shownCategories.length > 0),
     shownCategories: Array.isArray(conf.shownCategories) ? conf.shownCategories : [],
     bookmarkSectionFilters: normalizeBookmarkSectionFilters(conf.bookmarkSectionFilters),
     isFCMSubscribed: conf.isFCMSubscribed === undefined ? false : !!conf.isFCMSubscribed,

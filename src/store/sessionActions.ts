@@ -1,3 +1,4 @@
+import { invalidateDiscussionListCache } from '../lib/discussionCacheIo'
 import { Nyx } from '../lib/Nyx'
 import { Storage } from '../lib/Storage'
 import { hydrateLocalLastRead, resetLocalLastRead } from '../lib/localLastRead'
@@ -113,6 +114,7 @@ const endSession = () =>
     } catch {
       console.warn('Failed to clear account storage')
     }
+    await invalidateDiscussionListCache()
     await dispatch(hydrateSettings())
     dispatch(sessionPhaseChanged('signedOut'))
   }

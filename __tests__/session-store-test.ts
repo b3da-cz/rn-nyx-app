@@ -1,11 +1,12 @@
 import { RNNotificationBanner } from 'react-native-notification-banner'
+import { requestFcmRegistration } from '../src/lib/FCM'
 import { Storage } from '../src/lib/Storage'
+import { readDiscussionListCache, updateDiscussionListCache } from '../src/lib/discussionCacheIo'
 import { NyxEventsApi } from '../src/lib/NyxEventsApi'
 import { getLocalLastRead, initLocalLastRead } from '../src/lib/localLastRead'
 import { createAppStore } from '../src/store/store'
 import type { SessionRuntime } from '../src/store/session'
 import { bootstrapSession, confirmSession, requestLogin } from '../src/store/sessionActions'
-import { requestFcmRegistration } from '../src/lib/FCM'
 
 jest.mock('@react-navigation/native', () => ({}))
 jest.mock('@bugfender/rn-bugfender', () => ({ Bugfender: { log: jest.fn(), setDeviceKey: jest.fn() } }))
@@ -16,7 +17,6 @@ jest.mock('@bam.tech/react-native-image-resizer', () => ({}))
 jest.mock('react-native-vector-icons/Feather', () => () => null)
 jest.mock('../src/lib/FCM', () => ({ requestFcmRegistration: jest.fn() }))
 jest.mock('../keys.json', () => ({ gplayTestId: 'tester' }))
-
 const invalidToken = { user: undefined, error: 'Invalid token' }
 const pairing = { username: 'first', token: 'device-bearer-token', confirmationCode: 'pairing-code' }
 const openStore = () => {
@@ -35,13 +35,11 @@ function waitForSignOut(store: ReturnType<typeof createAppStore>) {
     })
   })
 }
-
 beforeEach(() => Storage.removeAll())
 afterEach(() => {
   jest.restoreAllMocks()
   jest.clearAllMocks()
 })
-
 it('bootstraps only once and restores a saved session without a status request', async () => {
   await Storage.setAuth({ ...pairing, isConfirmed: true })
   const { store, runtime, phase } = openStore()
@@ -108,6 +106,7 @@ it('requires a working tester token and restores the saved tester upgrade format
 it('clears the account and detaches the old SDK after acknowledging an invalid token', async () => {
   await Storage.setAuth({ ...pairing, isConfirmed: true })
   await Storage.setFilters(['first-account-filter'])
+  await updateDiscussionListCache(() => ({ history: { discussions: [{}], showingRead: true, savedAt: 1 }, bookmarks: null }))
   const { store, runtime } = openStore()
   await store.dispatch(bootstrapSession())
   const oldApi = runtime.client!.api
@@ -123,6 +122,7 @@ it('clears the account and detaches the old SDK after acknowledging an invalid t
   expect(revoke).toHaveBeenCalledTimes(1)
   expect(await Storage.getAuth()).toBeNull()
   expect(store.getState().settings.filters).toEqual([])
+  expect((await readDiscussionListCache()).history).toBeNull()
   expect(getLocalLastRead(123)).toBeNull()
   oldApi.onContextUpdate.emit({ user: { mail_unread: 9 } })
   oldApi.onError.emit('late error')

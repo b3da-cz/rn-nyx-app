@@ -650,6 +650,7 @@ export function createDiscussionCacheQueue<T>(
   return {
     peek: () => memory,
     read: () => enqueue(load),
+    invalidate: () => enqueue(async () => { memory = null }),
     update: (mutate: (store: T) => T) =>
       enqueue(async () => {
         const current = await load()

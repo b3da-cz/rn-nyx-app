@@ -1,3 +1,4 @@
+import type { ApiNavigationDirection } from 'nyx-api'
 import { filterDiscussions, filterPostsByAuthor, filterPostsByContent } from './Filtering'
 
 export type SearchKind = 'all' | 'discussions' | 'advertisements' | 'events' | 'users' | 'posts'
@@ -69,7 +70,7 @@ export const sectionsFromPosts = (posts: any[], filters?: string[], blockedUsers
 
 type SearchApi = {
   search: (phrase: string, isUnified?: boolean, isUsername?: boolean) => Promise<any>
-  searchV2: (params: { text?: string; order?: string; fromId?: number }) => Promise<any>
+  searchV2: (params: { text?: string; order?: ApiNavigationDirection; fromId?: number }) => Promise<any>
 }
 
 // Posts use search-v2. The first page also calls GET search?search=, which nyx-api exposes on search()

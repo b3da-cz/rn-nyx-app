@@ -5,11 +5,14 @@ import Icon from 'react-native-vector-icons/Feather'
 import { ButtonComponent, ButtonSquareComponent } from '../component'
 import { exclusiveLastPostsFilter, LayoutAnimConf, Styling, useTheme, wait } from '../lib'
 
-export const RatingFilterBarComponent = ({ onFilter }) => {
+type Props = {
+  filter: ReturnType<typeof exclusiveLastPostsFilter>
+  onFilter: (rating: number, friends: boolean, me: boolean) => void
+}
+
+export const RatingFilterBarComponent = ({ filter, onFilter }: Props) => {
   const [isOpen, setIsOpen] = useState(false)
-  const [minimumRating, setMinimumRating] = useState(0)
-  const [fromFriends, setFromFriends] = useState(false)
-  const [fromMe, setFromMe] = useState(false)
+  const { minRating: minimumRating, isRatedByFriends: fromFriends, isRatedByMe: fromMe } = filter
 
   const {
     colors,
@@ -22,9 +25,6 @@ export const RatingFilterBarComponent = ({ onFilter }) => {
   }
   const setFilter = async (minRating, isRatedByFriends, isRatedByMe = false) => {
     const next = exclusiveLastPostsFilter(minRating, isRatedByFriends, isRatedByMe)
-    setMinimumRating(next.minRating)
-    setFromFriends(next.isRatedByFriends)
-    setFromMe(next.isRatedByMe)
     onFilter(next.minRating, next.isRatedByFriends, next.isRatedByMe)
     await wait(200)
     LayoutAnimation.configureNext(LayoutAnimConf.spring)
