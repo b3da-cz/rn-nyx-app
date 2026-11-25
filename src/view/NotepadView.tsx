@@ -1,29 +1,17 @@
-import React, { useCallback, useContext, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useContext, useState } from 'react'
 import { RefreshControl, SectionList, View } from 'react-native'
 import { FAB, Portal, Text, TouchableRipple } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/Feather'
-import { WebView } from 'react-native-webview'
 import { useFocusEffect, useIsFocused } from '@react-navigation/native'
 import { androidStackBottomInset, SafeBottom, SearchFieldComponent, SectionHeaderComponent } from '../component'
-import {
-  foldSearch,
-  formatDate,
-  isAppDeveloper,
-  MainContext,
-  Styling,
-  NOTEPAD_CREATE_URL,
-  NOTEPAD_LIST_EXTRACT_SCRIPT,
-  NOTEPAD_LIST_URL,
-  notepadEntriesFromHtml,
-  notepadEntriesFromWebMessage,
-  notepadSections,
-  t,
-} from '../lib'
-import type { NotepadListEntry, NotepadSection } from '../lib'
+import { NotepadListFallback } from '../component/NotepadListFallback'
+import { foldSearch, formatDate, MainContext, Styling, NOTEPAD_CREATE_URL, t } from '../lib'
+import type { NotepadListEntry } from '../lib'
+import { useAppDispatch, useAppSelector } from '../store/hooks'
+import { selectNotepadList, selectNotepadSource } from '../store/notepad'
+import { loadNotepadList } from '../store/notepadActions'
 
-type NotepadSource = '' | 'api' | 'html' | 'cookies'
-
-const SOURCE_LABEL: Record<Exclude<NotepadSource, ''>, string> = {
+const SOURCE_LABEL = {
   api: 'z api',
   html: 'z html s bearer',
   cookies: 's cookies',
@@ -44,113 +32,17 @@ export const NotepadView = ({ navigation }) => {
   const context = useContext(MainContext)
   const nyx = context.nyx
   const theme = context.theme
-  const showDeveloperUi = isAppDeveloper(nyx?.username || nyx?.api.getAuth()?.username)
   const isFocused = useIsFocused()
-  const [sections, setSections] = useState<NotepadSection[]>([])
+  const dispatch = useAppDispatch()
+  const { sections, error: loadError, load: request } = useAppSelector(selectNotepadList)
+  const username = nyx?.username || nyx?.api.getAuth()?.username
+  const source = useAppSelector(state => selectNotepadSource(state, username))
+  const isFetching = !!request
   const [query, setQuery] = useState('')
-  const [isFetching, setIsFetching] = useState(false)
-  const [loadError, setLoadError] = useState('')
-  const [source, setSource] = useState<NotepadSource>('')
-  const [useWebList, setUseWebList] = useState(false)
-  const [webHeaders, setWebHeaders] = useState<Record<string, string>>()
-  const apiError = useRef('')
-  const webDone = useRef(false)
-
-  const applySections = useCallback((next: NotepadSection[], error = '', from: NotepadSource = '') => {
-    const count = next.reduce((sum, section) => sum + section.entries.length, 0)
-    setSections(next)
-    setLoadError(count ? '' : error)
-    setSource(from)
-    setIsFetching(false)
-    setUseWebList(false)
-  }, [])
-
-  const onWebMessage = useCallback(
-    (raw?: string) => {
-      let data: { done?: boolean } = {}
-      try {
-        data = raw ? JSON.parse(raw) : {}
-      } catch {
-        data = {}
-      }
-      const next = notepadEntriesFromWebMessage(raw)
-      if (next.length) {
-        webDone.current = true
-        applySections(notepadSections({ entries: next }), '', 'cookies')
-        return
-      }
-      if (data.done && !webDone.current) {
-        webDone.current = true
-        applySections([], apiError.current, 'cookies')
-      }
-    },
-    [applySections],
-  )
-
-  const load = useCallback(async () => {
-    if (!nyx) {
-      return
-    }
-    setIsFetching(true)
-    setLoadError('')
-    setSource('')
-    setUseWebList(false)
-    webDone.current = false
-    apiError.current = ''
-    try {
-      const res = await nyx.api.getNotepadPayload()
-      const count = (list: NotepadSection[]) => list.reduce((sum, section) => sum + section.entries.length, 0)
-      let next = notepadSections(res)
-      let from: NotepadSource = count(next) ? 'api' : ''
-      if (!count(next) && typeof res?._html === 'string') {
-        next = notepadSections({ entries: notepadEntriesFromHtml(res._html) })
-        if (count(next)) {
-          from = 'html'
-        }
-      }
-      if (!count(next)) {
-        const html = await nyx.api.getNotepadPage()
-        next = notepadSections({ entries: notepadEntriesFromHtml(html) })
-        if (count(next)) {
-          from = 'html'
-        }
-      }
-      if (count(next)) {
-        applySections(next, '', from)
-        return
-      }
-      console.warn(
-        '[notepad] api list empty',
-        res && typeof res === 'object' ? Object.keys(res).join(',') : typeof res,
-        Array.isArray(res?.entries) ? res.entries.length : 'entries-missing',
-        res?.error || '',
-      )
-      apiError.current = res?.error ? String(res.error) : ''
-      setWebHeaders(nyx.api.notepadPageHeaders())
-      setUseWebList(true)
-    } catch (e: any) {
-      applySections([], e?.message || t('error'), 'api')
-    }
-  }, [applySections, nyx])
-
-  useFocusEffect(
-    useCallback(() => {
-      load()
-    }, [load]),
-  )
-
-  useEffect(() => {
-    if (!useWebList) {
-      return
-    }
-    const timer = setTimeout(() => {
-      if (!webDone.current) {
-        webDone.current = true
-        applySections([], apiError.current, 'cookies')
-      }
-    }, 8000)
-    return () => clearTimeout(timer)
-  }, [applySections, useWebList])
+  const load = useCallback(() => {
+    if (nyx) void dispatch(loadNotepadList(nyx))
+  }, [dispatch, nyx])
+  useFocusEffect(load)
 
   if (!theme?.colors) {
     return null
@@ -254,7 +146,7 @@ export const NotepadView = ({ navigation }) => {
       <SafeBottom min={androidStackBottomInset}>
         {insetBottom => (
           <>
-            {source && showDeveloperUi ? (
+            {source ? (
               <View
                 style={{
                   paddingHorizontal: theme.metrics.blocks.medium,
@@ -273,7 +165,7 @@ export const NotepadView = ({ navigation }) => {
                 style={{
                   position: 'absolute',
                   right: 16,
-                  bottom: insetBottom + (source && showDeveloperUi ? 36 : 0),
+                  bottom: insetBottom + (source ? 36 : 0),
                   backgroundColor: theme.colors.primary,
                 }}
                 icon={'plus'}
@@ -284,17 +176,8 @@ export const NotepadView = ({ navigation }) => {
           </>
         )}
       </SafeBottom>
-      {useWebList ? (
-        <WebView
-          source={{ uri: NOTEPAD_LIST_URL, headers: webHeaders }}
-          style={{ position: 'absolute', left: -2000, width: 320, height: 480, opacity: 0 }}
-          sharedCookiesEnabled={true}
-          thirdPartyCookiesEnabled={true}
-          domStorageEnabled={true}
-          javaScriptEnabled={true}
-          injectedJavaScript={NOTEPAD_LIST_EXTRACT_SCRIPT}
-          onMessage={event => onWebMessage(event.nativeEvent.data)}
-        />
+      {nyx && isFocused && request?.phase === 'web' ? (
+        <NotepadListFallback key={request.id} nyx={nyx} requestId={request.id} />
       ) : null}
     </View>
   )

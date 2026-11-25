@@ -1,4 +1,4 @@
-import React, { useCallback, useContext, useLayoutEffect, useState } from 'react'
+import React, { useCallback, useContext, useLayoutEffect } from 'react'
 import { Platform, ScrollView, Text as NativeText, ToastAndroid, View } from 'react-native'
 import Clipboard from '@react-native-clipboard/clipboard'
 import { ActivityIndicator, Text } from 'react-native-paper'
@@ -12,10 +12,11 @@ import {
   notepadEditUrl,
   notepadPlainUrl,
   notepadReaderUrl,
-  notepadSelected,
   t,
 } from '../lib'
-import type { NotepadDetail } from '../lib'
+import { useAppDispatch, useAppSelector } from '../store/hooks'
+import { selectNotepadEntry } from '../store/notepad'
+import { loadNotepadEntry } from '../store/notepadActions'
 import { FileView } from './FileView'
 
 const stamp = (value?: string) => {
@@ -37,29 +38,15 @@ export const NotepadEntryView = ({ navigation, route }) => {
   const context = useContext(MainContext)
   const nyx = context.nyx
   const theme = context.theme
-  const [entry, setEntry] = useState<NotepadDetail | null>(null)
-  const [isFetching, setIsFetching] = useState(false)
+  const dispatch = useAppDispatch()
+  const loaded = useAppSelector(state => selectNotepadEntry(state, entryId))
+  const entry = loaded?.entry
+  const isFetching = !!loaded?.requestId
   const isFocused = useIsFocused()
 
-  const load = useCallback(async () => {
-    if (!nyx || entryId == null) {
-      return
-    }
-    setIsFetching(true)
-    try {
-      const res = await nyx.api.getNotepadEntry(entryId)
-      const selected = notepadSelected(res)
-      setEntry(selected)
-    } finally {
-      setIsFetching(false)
-    }
-  }, [nyx, entryId])
-
-  useFocusEffect(
-    useCallback(() => {
-      load()
-    }, [load]),
-  )
+  useFocusEffect(useCallback(() => {
+    if (nyx && entryId != null) void dispatch(loadNotepadEntry(nyx, entryId))
+  }, [dispatch, nyx, entryId]))
 
   const body = notepadBody(entry)
   const codeKind = notepadCodeKind(body)
