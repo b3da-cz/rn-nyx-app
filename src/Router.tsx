@@ -1,14 +1,18 @@
 import { navigateToFeed } from './feeds/navigateToFeed'
-import { useAppDispatch } from './store/hooks'
+import { useAppDispatch, useAppSelector } from './store/hooks'
+import { selectSettings } from './store/settings'
+import { useSessionClient } from './lib/SessionClientContext'
+import { TabSwipeContext } from './lib/TabSwipeContext'
+import { pushRootScreen } from './lib/navigationRef'
 import { refreshIncomingMail } from './store/mailActions'
 import { loadNotifications } from './store/notificationActions'
+import { useTabSwipe } from './routes/useTabSwipe'
 import { Gallery } from './routes/Gallery'
 /**
  * @format
  * @flow
  */
-import React, { useCallback, useContext, useEffect, useMemo, useRef } from 'react'
-import { InteractionManager } from 'react-native'
+import React, { useEffect, useRef } from 'react'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import { createMaterialTopTabNavigator, MaterialTopTabBar } from '@react-navigation/material-top-tabs'
 import { RNNotificationBanner } from 'react-native-notification-banner'
@@ -18,15 +22,14 @@ import {
   discussionScreenOptions,
   LlmQueue,
   purgeExpiredLlmHistory,
-  MainContext,
+  navigationRef,
   NavOptions,
-  Nyx,
   rgbToHex,
   showNotificationBanner,
   subscribeFCM,
   NOTEPAD_CREATE_URL,
   t,
-  Theme,
+  useTheme,
   wait,
 } from './lib'
 import {
@@ -54,11 +57,6 @@ import {
   ThemeView,
 } from './view'
 
-type Props = {
-  nyx: Nyx
-  theme: Theme
-}
-
 const FileScreen = ({ route }) => (
   <FileView path={route?.params?.path || ''} name={route?.params?.name || ''} external={!!route?.params?.external} />
 )
@@ -69,201 +67,121 @@ const FileScreen = ({ route }) => (
 const RootStack = createNativeStackNavigator()
 const Tab = createMaterialTopTabNavigator()
 
-let rootNav: any = null
-
-const Profile = ({ navigation }) => <ProfileView navigation={navigation} />
-const About = ({ navigation }) => <AboutView navigation={navigation} />
-const Support = ({ navigation }) => <SupportView navigation={navigation} />
-
-const TabContainer = ({ navigation }) => {
-  rootNav = navigation
-  const { config, theme, refs } = useContext(MainContext)
-  if (refs) {
-    refs.nav = navigation
-  }
-  const swipeBlockers = useRef(new Set<string>())
-
-  const setNavSwipeEnabled = useCallback(
-    (enabled: boolean, key?: string) => {
-      const k = key || 'default'
-      if (!enabled) {
-        swipeBlockers.current.add(k)
-      } else {
-        swipeBlockers.current.delete(k)
-      }
-      const shouldEnable = swipeBlockers.current.size === 0
-      refs?.tabNav?.setOptions?.({
-        swipeEnabled: Boolean(config.isNavGesturesEnabled && shouldEnable),
-      })
-    },
-    [refs, config.isNavGesturesEnabled],
-  )
-
-  useEffect(() => {
-    if (refs) {
-      refs.setNavSwipeEnabled = setNavSwipeEnabled
-    }
-    return () => {
-      if (refs) {
-        delete refs.setNavSwipeEnabled
-      }
-    }
-  }, [refs, setNavSwipeEnabled])
-
-  const swipeInteractionRef = useRef<number | null>(null)
-  const swipeSafetyTimerRef = useRef<any>(null)
-
-  const clearSwipeInteraction = useCallback(() => {
-    if (swipeSafetyTimerRef.current) {
-      clearTimeout(swipeSafetyTimerRef.current)
-      swipeSafetyTimerRef.current = null
-    }
-    if (swipeInteractionRef.current != null) {
-      InteractionManager.clearInteractionHandle(swipeInteractionRef.current)
-      swipeInteractionRef.current = null
-    }
-  }, [])
-
-  const tabScreenListeners = useMemo(
-    () => ({
-      swipeStart: () => {
-        if (swipeSafetyTimerRef.current) {
-          clearTimeout(swipeSafetyTimerRef.current)
-        }
-        if (swipeInteractionRef.current == null) {
-          swipeInteractionRef.current = InteractionManager.createInteractionHandle()
-        }
-        swipeSafetyTimerRef.current = setTimeout(clearSwipeInteraction, 1500)
-      },
-      swipeEnd: () => {
-        clearSwipeInteraction()
-      },
-    }),
-    [clearSwipeInteraction],
-  )
-
-  useEffect(() => {
-    return () => {
-      clearSwipeInteraction()
-    }
-  }, [clearSwipeInteraction])
+const TabContainer = () => {
+  const config = useAppSelector(selectSettings)
+  const theme = useTheme()
+  const { setBlocked, swipeBlocked, tabScreenListeners } = useTabSwipe()
 
   const getTabIconColor = isFocused => (isFocused ? theme.colors.text : theme.colors.disabled)
-  const renderTabBar = props => {
-    if (refs) {
-      refs.tabNav = props.navigation
-      refs.jumpTo = props.jumpTo
-      refs.tabState = props.state
-    }
-    return config.isNavbarExpandEnabled ? (
-      <ExpandableTabBar {...props} config={config} theme={theme} />
-    ) : (
-      <MaterialTopTabBar {...props} />
-    )
-  }
+  const renderTabBar = props => config.isNavbarExpandEnabled
+    ? <ExpandableTabBar {...props} config={config} theme={theme} />
+    : <MaterialTopTabBar {...props} />
   return (
-    <Tab.Navigator
-      initialRouteName={config.initialRouteName}
-      tabBarPosition={config.isBottomTabs ? 'bottom' : 'top'}
-      backBehavior="history"
-      tabBar={renderTabBar}
-      screenListeners={tabScreenListeners}
-      overScrollMode="never"
-      screenOptions={{
-        lazy: true,
-        swipeEnabled: config.isNavGesturesEnabled,
-        ...NavOptions.tabBarOptions(theme),
-      }}>
-      {config.isHistoryEnabled && (
+    <TabSwipeContext.Provider value={setBlocked}>
+      <Tab.Navigator
+        initialRouteName={config.initialRouteName}
+        tabBarPosition={config.isBottomTabs ? 'bottom' : 'top'}
+        backBehavior="history"
+        tabBar={renderTabBar}
+        screenListeners={tabScreenListeners}
+        overScrollMode="never"
+        screenOptions={{
+          lazy: true,
+          swipeEnabled: config.isNavGesturesEnabled && !swipeBlocked,
+          ...NavOptions.tabBarOptions(theme),
+        }}>
+        {config.isHistoryEnabled && (
+          <Tab.Screen
+            name={'historyStack'}
+            component={HistoryStackContainer}
+            options={{
+              title: t('history'),
+              tabBarLabel: ({ focused }) => <Icon name="book-open" size={14} color={getTabIconColor(focused)} />,
+            }}
+          />
+        )}
+        {config.isBookmarksEnabled && (
+          <Tab.Screen
+            name={'bookmarksStack'}
+            component={BookmarksStackContainer}
+            options={{
+              title: t('bookmarks'),
+              tabBarLabel: ({ focused }) => <Icon name="bookmark" size={14} color={getTabIconColor(focused)} />,
+            }}
+          />
+        )}
+        {config.isSearchEnabled && (
+          <Tab.Screen
+            name={'searchStack'}
+            component={SearchStackContainer}
+            options={{
+              title: t('search.title'),
+              tabBarLabel: ({ focused }) => <Icon name="search" size={14} color={getTabIconColor(focused)} />,
+            }}
+          />
+        )}
+        {config.isLastEnabled && (
+          <Tab.Screen
+            name={'lastPostsStack'}
+            component={LastPostsStackContainer}
+            options={{
+              title: t('last'),
+              tabBarLabel: ({ focused }) => <Icon name="inbox" size={14} color={getTabIconColor(focused)} />,
+            }}
+          />
+        )}
+        {config.isRemindersEnabled && (
+          <Tab.Screen
+            name={'remindersStack'}
+            component={RemindersStackContainer}
+            options={{
+              title: t('reminders.title'),
+              tabBarLabel: ({ focused }) => <Icon name="bell" size={14} color={getTabIconColor(focused)} />,
+            }}
+          />
+        )}
+        {config.isEventsEnabled && (
+          <Tab.Screen
+            name={'eventsStack'}
+            component={EventsStackContainer}
+            options={{
+              title: t('events.title'),
+              tabBarLabel: ({ focused }) => <Icon name="calendar" size={14} color={getTabIconColor(focused)} />,
+            }}
+          />
+        )}
         <Tab.Screen
-          name={'historyStack'}
-          component={HistoryStackContainer}
+          name={'notificationsStack'}
+          component={NotificationsStackContainer}
           options={{
-            title: t('history'),
-            tabBarLabel: ({ focused }) => <Icon name="book-open" size={14} color={getTabIconColor(focused)} />,
+            title: t('notifications'),
+            tabBarLabel: ({ focused }) => <NotificationIconComponent color={getTabIconColor(focused)} />,
           }}
         />
-      )}
-      {config.isBookmarksEnabled && (
         <Tab.Screen
-          name={'bookmarksStack'}
-          component={BookmarksStackContainer}
+          name={'mailStack'}
+          component={MailStackContainer}
           options={{
-            title: t('bookmarks'),
-            tabBarLabel: ({ focused }) => <Icon name="bookmark" size={14} color={getTabIconColor(focused)} />,
+            title: t('mail'),
+            tabBarLabel: ({ focused }) => <NotificationIconComponent color={getTabIconColor(focused)} isMail={true} />,
           }}
         />
-      )}
-      {config.isSearchEnabled && (
         <Tab.Screen
-          name={'searchStack'}
-          component={SearchStackContainer}
+          name={'profile'}
+          component={ProfileView}
           options={{
-            title: t('search.title'),
-            tabBarLabel: ({ focused }) => <Icon name="search" size={14} color={getTabIconColor(focused)} />,
+            title: t('profile.tab'),
+            tabBarLabel: ({ focused }) => <Icon name={'user'} size={14} color={getTabIconColor(focused)} />,
           }}
         />
-      )}
-      {config.isLastEnabled && (
-        <Tab.Screen
-          name={'lastPostsStack'}
-          component={LastPostsStackContainer}
-          options={{
-            title: t('last'),
-            tabBarLabel: ({ focused }) => <Icon name="inbox" size={14} color={getTabIconColor(focused)} />,
-          }}
-        />
-      )}
-      {config.isRemindersEnabled && (
-        <Tab.Screen
-          name={'remindersStack'}
-          component={RemindersStackContainer}
-          options={{
-            title: t('reminders.title'),
-            tabBarLabel: ({ focused }) => <Icon name="bell" size={14} color={getTabIconColor(focused)} />,
-          }}
-        />
-      )}
-      {config.isEventsEnabled && (
-        <Tab.Screen
-          name={'eventsStack'}
-          component={EventsStackContainer}
-          options={{
-            title: t('events.title'),
-            tabBarLabel: ({ focused }) => <Icon name="calendar" size={14} color={getTabIconColor(focused)} />,
-          }}
-        />
-      )}
-      <Tab.Screen
-        name={'notificationsStack'}
-        component={NotificationsStackContainer}
-        options={{
-          title: t('notifications'),
-          tabBarLabel: ({ focused }) => <NotificationIconComponent color={getTabIconColor(focused)} />,
-        }}
-      />
-      <Tab.Screen
-        name={'mailStack'}
-        component={MailStackContainer}
-        options={{
-          title: t('mail'),
-          tabBarLabel: ({ focused }) => <NotificationIconComponent color={getTabIconColor(focused)} isMail={true} />,
-        }}
-      />
-      <Tab.Screen
-        name={'profile'}
-        component={Profile}
-        options={{
-          title: t('profile.tab'),
-          tabBarLabel: ({ focused }) => <Icon name={'user'} size={14} color={getTabIconColor(focused)} />,
-        }}
-      />
-    </Tab.Navigator>
+      </Tab.Navigator>
+    </TabSwipeContext.Provider>
   )
 }
 
-export const Router = ({ nyx, theme }: Props) => {
-
+export const Router = () => {
+  const nyx = useSessionClient()
+  const theme = useTheme()
   const themeRef = useRef(theme)
   themeRef.current = theme
   const nyxRef = useRef(nyx)
@@ -317,7 +235,7 @@ export const Router = ({ nyx, theme }: Props) => {
                 navigateToNotifications()
                 if (message.discussionId > 0) {
                   await wait()
-                  if (active) rootNav.push('discussion', { discussionId: message.discussionId, postId: message.postId })
+                  if (active) pushRootScreen('discussion', { discussionId: message.discussionId, postId: message.postId })
                 }
                 RNNotificationBanner.Dismiss()
               },
@@ -334,15 +252,10 @@ export const Router = ({ nyx, theme }: Props) => {
         tintColor: rgbToHex(themeRef.current.colors.primary),
         icon: 'check-circle',
         onClick: async () => {
-          if (active && rootNav && typeof rootNav.navigate === 'function') {
-            rootNav.navigate('tabs', { screen: 'profile' })
+          if (active && navigationRef.isReady()) {
+            navigationRef.navigate('tabs', { screen: 'profile' })
             await wait(100)
-            if (!active) return
-            if (typeof rootNav.push === 'function') {
-              rootNav.push('llmLibrary')
-            } else {
-              rootNav.navigate('llmLibrary')
-            }
+            if (active) pushRootScreen('llmLibrary')
           }
           RNNotificationBanner.Dismiss()
         },
@@ -400,12 +313,12 @@ export const Router = ({ nyx, theme }: Props) => {
       />
       <RootStack.Screen
         name={'about'}
-        component={About}
+        component={AboutView}
         options={{ title: t('profile.about') }}
       />
       <RootStack.Screen
         name={'support'}
-        component={Support}
+        component={SupportView}
         options={{ title: t('profile.support') || 'Podpora vývoje' }}
       />
       <RootStack.Screen

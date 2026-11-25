@@ -1,13 +1,14 @@
-import React, { useContext } from 'react'
+import React from 'react'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
-import { MainContext, NavOptions, discussionScreenOptions } from '../lib'
+import { useTheme, NavOptions, discussionScreenOptions } from '../lib'
 import { CustomReminderList, Discussion, LlmAssistant, Reminders } from '../routes'
 
+const RemindersStack = createNativeStackNavigator()
+
 export const RemindersStackContainer = () => {
-  const RemindersStack = createNativeStackNavigator()
-  const context = useContext(MainContext)
+  const theme = useTheme()
   return (
-    <RemindersStack.Navigator initialRouteName={'reminders'} screenOptions={NavOptions.screenOptions(context.theme)}>
+    <RemindersStack.Navigator initialRouteName={'reminders'} screenOptions={NavOptions.screenOptions(theme)}>
       <RemindersStack.Screen name={'reminders'} component={Reminders} options={{ headerShown: false }} />
       <RemindersStack.Screen name={'customReminderList'} component={CustomReminderList} options={discussionScreenOptions} />
       <RemindersStack.Screen name={'discussion'} component={Discussion} options={discussionScreenOptions} />

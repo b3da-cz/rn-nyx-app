@@ -1,9 +1,9 @@
-import React, { useContext, useMemo, useRef } from 'react'
+import React, { useMemo, useRef } from 'react'
 import {
   Image,
   Linking,
   Platform,
-  ScrollView,
+  type ScrollView,
   StyleProp,
   StyleSheet,
   Text,
@@ -11,11 +11,15 @@ import {
   ViewStyle,
 } from 'react-native'
 import { searchMatchRanges } from '../lib/discussionRights'
-import { isTextSelectionEnabled, MainContext } from '../lib/MainContext'
+import { isTextSelectionEnabled } from '../lib/MainContext'
 import type { Nyx } from '../lib/Nyx'
+import { useSessionClient } from '../lib/SessionClientContext'
 import { promptTextFile } from '../lib/textFilePrompt'
 import { useTheme } from '../lib/Theme'
 import { SearchHighlight } from './SearchHighlight'
+import { TabSwipeScrollView } from './TabSwipeScrollView'
+import { useAppSelector } from '../store/hooks'
+import { selectSettings } from '../store/settings'
 
 type Props = {
   content: string
@@ -106,8 +110,10 @@ export const MarkdownViewComponent: React.FC<Props> = ({
 }) => {
   const theme = useTheme()
   const { colors, metrics } = theme
-  const mainContext = useContext(MainContext)
-  const isAvatarsEnabled = showUserAvatars ?? mainContext?.config?.isLlmUserAvatarsEnabled ?? true
+  const client = useSessionClient()
+  const defaultAvatars = useAppSelector(state => selectSettings(state).isLlmUserAvatarsEnabled)
+  const textSelection = useAppSelector(state => isTextSelectionEnabled(selectSettings(state)))
+  const isAvatarsEnabled = showUserAvatars ?? defaultAvatars ?? true
 
   const blocks = useMemo(() => parseMarkdownBlocks(content), [content])
 
@@ -118,7 +124,7 @@ export const MarkdownViewComponent: React.FC<Props> = ({
     }
     const cleanUrl = url.trim().replace(/[.,;:!?]+$/, '')
     const absoluteUrl = cleanUrl.startsWith('/') ? `https://nyx.cz${cleanUrl}` : cleanUrl
-    const api = nyx?.api || mainContext?.nyx?.api
+    const api = (nyx || client)?.api
     if (api && promptTextFile(absoluteUrl, label || cleanUrl, api)) {
       return
     }
@@ -137,8 +143,8 @@ export const MarkdownViewComponent: React.FC<Props> = ({
   const isSelectable = alwaysSelectable
     ? true
     : Platform.OS === 'ios'
-      ? selectable && isTextSelectionEnabled(mainContext?.config)
-      : !isAvatarsEnabled && selectable && isTextSelectionEnabled(mainContext?.config)
+      ? selectable && textSelection
+      : !isAvatarsEnabled && selectable && textSelection
 
   const avatarHeight = Math.min(18, Math.max(14, Math.round(metrics.fontSizes.p * 1.15)))
   const avatarWidth = Math.round(avatarHeight * 0.8)
@@ -419,17 +425,9 @@ export const MarkdownViewComponent: React.FC<Props> = ({
                 })}
               </View>
             )
-            const tableKey = `md_table_${idx}`
             return (
-              <ScrollView
-                horizontal
-                nestedScrollEnabled={true}
-                onTouchStart={() => mainContext?.refs?.setNavSwipeEnabled?.(false, tableKey)}
-                onTouchEnd={() => mainContext?.refs?.setNavSwipeEnabled?.(true, tableKey)}
-                onTouchCancel={() => mainContext?.refs?.setNavSwipeEnabled?.(true, tableKey)}
-                onScrollBeginDrag={() => mainContext?.refs?.setNavSwipeEnabled?.(false, tableKey)}
-                onScrollEndDrag={() => mainContext?.refs?.setNavSwipeEnabled?.(true, tableKey)}
-                onMomentumScrollEnd={() => mainContext?.refs?.setNavSwipeEnabled?.(true, tableKey)}
+              <TabSwipeScrollView
+                key={idx}
                 ref={node => {
                   wideRefs.current[String(idx)] = node
                 }}
@@ -441,7 +439,7 @@ export const MarkdownViewComponent: React.FC<Props> = ({
                     <View key={rowIndex}>{renderRow(row, false, String(rowIndex))}</View>
                   ))}
                 </View>
-              </ScrollView>
+              </TabSwipeScrollView>
             )
           }
 

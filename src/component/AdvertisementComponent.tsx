@@ -1,8 +1,11 @@
-import React, { useContext } from 'react'
-import { ScrollView, View } from 'react-native'
+import React from 'react'
+import { View } from 'react-native'
 import { Text, TouchableRipple } from 'react-native-paper'
 import { ImageComponent } from './ImageComponent'
-import { isTextSelectionEnabled, MainContext, useTheme } from '../lib'
+import { isTextSelectionEnabled, useTheme } from '../lib'
+import { useAppSelector } from '../store/hooks'
+import { selectSettings } from '../store/settings'
+import { TabSwipeScrollView } from './TabSwipeScrollView'
 
 type Props = {
   action: string
@@ -38,21 +41,12 @@ export const AdvertisementComponent = ({
     colors,
     metrics: { blocks, fontSizes },
   } = useTheme()
-  const { config, refs } = useContext(MainContext)
-  const selectable = isTextSelectionEnabled(config)
+  const selectable = useAppSelector(state => isTextSelectionEnabled(selectSettings(state)))
   const imgW = isDetail ? undefined : 100
   const imgH = isDetail ? 200 : 100
   return (
     <View>
-      <ScrollView
-        horizontal={true}
-        nestedScrollEnabled={true}
-        onTouchStart={() => refs?.setNavSwipeEnabled?.(false, 'ad_images')}
-        onTouchEnd={() => refs?.setNavSwipeEnabled?.(true, 'ad_images')}
-        onTouchCancel={() => refs?.setNavSwipeEnabled?.(true, 'ad_images')}
-        onScrollBeginDrag={() => refs?.setNavSwipeEnabled?.(false, 'ad_images')}
-        onScrollEndDrag={() => refs?.setNavSwipeEnabled?.(true, 'ad_images')}
-        onMomentumScrollEnd={() => refs?.setNavSwipeEnabled?.(true, 'ad_images')}>
+      <TabSwipeScrollView>
         {images?.length > 0 &&
           images.map(img => (
             <ImageComponent
@@ -64,7 +58,7 @@ export const AdvertisementComponent = ({
               onPress={() => onImage(img)}
             />
           ))}
-      </ScrollView>
+      </TabSwipeScrollView>
       <TouchableRipple
         disabled={!isActive}
         rippleColor={colors.ripple}

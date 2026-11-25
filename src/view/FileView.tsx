@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Platform, ScrollView, View } from 'react-native'
 import { Text, TouchableRipple } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/Feather'
@@ -8,8 +8,10 @@ import { LoaderComponent } from '../component/LoaderComponent'
 import { countMarkdownSearchHits, MarkdownViewComponent } from '../component/MarkdownViewComponent'
 import { SearchHighlight } from '../component/SearchHighlight'
 import { SourceCodeView } from '../component/SourceCodeView'
-import { MainContext, readCachedText, searchMatchRanges, sourceLangFor, t, textFileExtOf, useTheme } from '../lib'
+import { readCachedText, searchMatchRanges, sourceLangFor, t, textFileExtOf, useTheme } from '../lib'
 import { scrollOffsetForWindowTarget } from '../lib/fileSearchScroll'
+import { useAppSelector } from '../store/hooks'
+import { selectSettings } from '../store/settings'
 
 type Props = {
   path?: string
@@ -30,7 +32,7 @@ export const FileView = ({ path = '', name, source, inline = false }: Props) => 
   const [activeRaw, setActiveRaw] = useState(0)
   const [activeParsed, setActiveParsed] = useState(0)
   const [text, setText] = useState<string | null>(null)
-  const avatars = useContext(MainContext).config?.isLlmUserAvatarsEnabled !== false
+  const avatars = useAppSelector(state => selectSettings(state).isLlmUserAvatarsEnabled !== false)
   const [failed, setFailed] = useState(false)
   const scrollRef = useRef<ScrollView>(null)
   const frameRef = useRef<View>(null)

@@ -1,14 +1,15 @@
-import React, { useContext } from 'react'
+import React from 'react'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import { StackHeaderComponent } from '../component'
-import { MainContext, NavOptions, discussionScreenOptions, t } from '../lib'
+import { useTheme, NavOptions, discussionScreenOptions, t } from '../lib'
 import { Discussion, EventCreate, EventTimeline, Events, LlmAssistant } from '../routes'
 
+const EventsStack = createNativeStackNavigator()
+
 export const EventsStackContainer = () => {
-  const EventsStack = createNativeStackNavigator()
-  const context = useContext(MainContext)
+  const theme = useTheme()
   return (
-    <EventsStack.Navigator initialRouteName={'events'} screenOptions={NavOptions.screenOptions(context.theme)}>
+    <EventsStack.Navigator initialRouteName={'events'} screenOptions={NavOptions.screenOptions(theme)}>
       <EventsStack.Screen name={'events'} component={Events} options={{ headerShown: false }} />
       <EventsStack.Screen
         name={'eventCreate'}
@@ -17,7 +18,7 @@ export const EventsStackContainer = () => {
           title: t('events.create'),
           gestureEnabled: false,
           fullScreenGestureEnabled: false,
-          header: props => <StackHeaderComponent {...props} theme={context.theme} />,
+          header: props => <StackHeaderComponent {...props} theme={theme} />,
         }}
       />
       <EventsStack.Screen
@@ -25,7 +26,7 @@ export const EventsStackContainer = () => {
         component={EventTimeline}
         options={{
           title: t('events.timeline'),
-          header: props => <StackHeaderComponent {...props} theme={context.theme} />,
+          header: props => <StackHeaderComponent {...props} theme={theme} />,
         }}
       />
       <EventsStack.Screen name={'discussion'} component={Discussion} options={discussionScreenOptions} />

@@ -5,11 +5,7 @@ import { RNNotificationBanner } from 'react-native-notification-banner'
 import { FoodPictogramComponent, SectionHeaderComponent } from '../component'
 import { IapService, SUPPORT_PRODUCTS, SupportProduct, Styling, rgbToHex, showNotificationBanner, t, useTheme } from '../lib'
 
-type Props = {
-  navigation: any
-}
-
-export const SupportView: React.FC<Props> = () => {
+export const SupportView = () => {
   const theme = useTheme()
   const {
     colors,

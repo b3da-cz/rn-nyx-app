@@ -12,7 +12,6 @@ type MainContext = {
   filters: string[]
   blockedUsers: string[]
   theme: Theme | any
-  refs: any
   settingsDispatch?: AppDispatch
 }
 
@@ -30,5 +29,4 @@ export const MainContext: Context<MainContext> = createContext<MainContext>({
   filters: [],
   blockedUsers: [],
   theme: {},
-  refs: {},
 })

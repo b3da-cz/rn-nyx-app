@@ -12,6 +12,7 @@ import {
   emptyDiscussionPage,
 } from '../store/discussionPages'
 import { deleteDiscussionPost } from '../store/discussionPostActions'
+import { discussionVisited } from '../store/discussionLists'
 import type { AppDispatch } from '../store/store'
 import type { SharedData } from '../lib/shareReceiver'
 import { getLlmCredentials } from '../settings/persistence'
@@ -241,14 +242,12 @@ export class DiscussionView extends Component<Props> {
   }
 
   markDiscussionVisited() {
-    if (this.mainContext?.refs) {
-      this.mainContext.refs.lastDiscussionViewedAt = Date.now()
-    }
+    if (this.props.readPage()) this.props.dispatch(discussionVisited(Date.now()))
   }
 
   componentWillUnmount() {
-    this.props.dispatch(discussionPageClosed(this.props.scope))
     this.markDiscussionVisited()
+    this.props.dispatch(discussionPageClosed(this.props.scope))
     if (this._postHeightTimer) {
       clearTimeout(this._postHeightTimer)
     }

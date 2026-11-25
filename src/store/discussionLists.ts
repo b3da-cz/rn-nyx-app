@@ -26,13 +26,16 @@ function emptyList() {
   }
 }
 
-const initialState = { history: emptyList(), bookmarks: emptyList() }
+const initialState = { history: emptyList(), bookmarks: emptyList(), lastViewedAt: 0 }
 type Request = { kind: DiscussionListKind; id: string }
 
 const lists = createSlice({
   name: 'discussionLists',
   initialState,
   reducers: {
+    discussionVisited(state, { payload: at }: PayloadAction<number>) {
+      state.lastViewedAt = at
+    },
     listRequested(state, { payload }: PayloadAction<Request & { includeSeen: boolean; force: boolean }>) {
       const list = state[payload.kind]
       list.requestId = payload.id
@@ -64,5 +67,6 @@ const lists = createSlice({
 })
 
 export const discussionListsReducer = lists.reducer
-export const { listRequested, listCacheLoaded, listFinished } = lists.actions
+export const { discussionVisited, listRequested, listCacheLoaded, listFinished } = lists.actions
 export const selectDiscussionList = (state: RootState, kind: DiscussionListKind) => state.discussionLists[kind]
+export const selectDiscussionListsLastVisited = (state: RootState) => state.discussionLists.lastViewedAt

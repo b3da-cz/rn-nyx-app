@@ -5,7 +5,7 @@ import { rememberBookmarksOnList, rememberHistoryOnList } from '../lib/discussio
 import { readDiscussionListCache, updateDiscussionListCache } from '../lib/discussionCacheIo'
 import { shouldFetchSeen } from '../discussions/listPreferences'
 import { runSettingsOperation, settingsGeneration } from '../settings/persistence'
-import { listCacheLoaded, listFinished, listRequested, selectDiscussionList, type DiscussionListData, type DiscussionListKind } from './discussionLists'
+import { listCacheLoaded, listFinished, listRequested, selectDiscussionList, selectDiscussionListsLastVisited, type DiscussionListData, type DiscussionListKind } from './discussionLists'
 import { selectSettings } from './settings'
 import type { SessionRuntime } from './session'
 import type { AppDispatch, RootState } from './store'
@@ -27,7 +27,7 @@ async function fetchList(
   return { data: { rows: [], groups: response.bookmarks }, reminderCount: response.reminder_count || 0 }
 }
 
-export const loadDiscussionList = (nyx: Nyx, kind: DiscussionListKind, force = false) =>
+export const loadDiscussionList = (nyx: Nyx, kind: DiscussionListKind, forceRefresh = false) =>
   async (dispatch: AppDispatch, getState: () => RootState, runtime: SessionRuntime) => {
     if (runtime.client !== nyx) return
     const generation = settingsGeneration()
@@ -36,7 +36,8 @@ export const loadDiscussionList = (nyx: Nyx, kind: DiscussionListKind, force = f
     const state = getState()
     const config = selectSettings(state)
     const includeSeen = shouldFetchSeen(kind, state)
-    const previous = selectDiscussionList(getState(), kind)
+    const previous = selectDiscussionList(state, kind)
+    const force = forceRefresh || selectDiscussionListsLastVisited(state) > previous.fetchedAt
     if (previous.isLoading && previous.includeSeen === includeSeen) return
     const isFresh = previous.fetchedAt && Date.now() - previous.fetchedAt < FRESH_FOR_MS
     if (!previous.isLoading && !force && isFresh && previous.fetchedIncludesSeen === includeSeen) return

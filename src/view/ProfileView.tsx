@@ -8,34 +8,42 @@ import {
   UserIconComponent,
   UserRowComponent,
 } from '../component'
-import { formatDate, MainContext, Nyx, t, Theme, LayoutAnimConf } from '../lib'
+import { formatDate, Nyx, t, Theme, LayoutAnimConf, useTheme } from '../lib'
+import { useSessionClient } from '../lib/SessionClientContext'
+import { useAppSelector } from '../store/hooks'
+import { selectSettings } from '../store/settings'
 
 type Props = {
   navigation: any
+  nyx?: Nyx
+  theme: Theme
+  isLlmEnabled: boolean
 }
 type State = {
   isFetching: boolean
-  username: string
   activeFriends: any[]
-  theme?: Theme
   containerWidth: number
   userInfoWidth: number
 }
-export class ProfileView extends Component<Props> {
-  static contextType = MainContext
+export function ProfileView({ navigation }: Pick<Props, 'navigation'>) {
+  const nyx = useSessionClient()
+  const theme = useTheme()
+  const isLlmEnabled = useAppSelector(state => !!selectSettings(state).isLlmEnabled)
+  return <ProfileContent navigation={navigation} nyx={nyx} theme={theme} isLlmEnabled={isLlmEnabled} />
+}
+
+class ProfileContent extends Component<Props> {
   state: Readonly<State>
-  nyx?: Nyx
   navFocusListener?: Function
   navTabPressListener?: Function
+  scheduledLoad?: ReturnType<typeof InteractionManager.runAfterInteractions>
   isUnmounted = false
   lastFetchAt = 0
   constructor(props) {
     super(props)
     this.state = {
       isFetching: false,
-      username: '',
       activeFriends: [],
-      theme: undefined,
       containerWidth: 0,
       userInfoWidth: 0,
     }
@@ -43,9 +51,6 @@ export class ProfileView extends Component<Props> {
 
   componentDidMount() {
     this.isUnmounted = false
-    this.nyx = (this.context as any).nyx
-    this.getUsername()
-    this.setTheme()
     this.navFocusListener = this.props.navigation?.addListener?.('focus', () => {
       this.scheduleLoad()
     })
@@ -60,7 +65,8 @@ export class ProfileView extends Component<Props> {
   }
 
   scheduleLoad(force = false) {
-    InteractionManager.runAfterInteractions(() => {
+    this.scheduledLoad?.cancel()
+    this.scheduledLoad = InteractionManager.runAfterInteractions(() => {
       if (this.isUnmounted) {
         return
       }
@@ -82,6 +88,7 @@ export class ProfileView extends Component<Props> {
 
   componentWillUnmount() {
     this.isUnmounted = true
+    this.scheduledLoad?.cancel()
     if (this.navFocusListener) {
       this.navFocusListener()
     }
@@ -90,17 +97,9 @@ export class ProfileView extends Component<Props> {
     }
   }
 
-  getUsername() {
-    this.setState({ username: this.nyx?.api.getAuth().username })
-  }
-
-  setTheme() {
-    this.setState({ theme: (this.context as any).theme })
-  }
-
   async getActiveFriends(isAnimated = false) {
     this.setState({ isFetching: true })
-    const res = await this.nyx?.api.getContext()
+    const res = await this.props.nyx?.api.getContext().catch(() => undefined)
     if (this.isUnmounted) {
       return
     }
@@ -112,11 +111,9 @@ export class ProfileView extends Component<Props> {
   }
 
   render() {
-    const theme = (this.context as any)?.theme || this.state.theme
-    const { activeFriends, username } = this.state
-    if (!theme) {
-      return null
-    }
+    const { navigation, nyx, theme, isLlmEnabled } = this.props
+    const { activeFriends } = this.state
+    const username = nyx?.api.getAuth().username ?? ''
     return (
       <View style={{ backgroundColor: theme.colors.background, height: '100%', padding: theme.metrics.blocks.medium }}>
         <View
@@ -130,13 +127,13 @@ export class ProfileView extends Component<Props> {
               <Text style={{ backgroundColor: theme.colors.background, fontSize: theme.metrics.fontSizes.h1 }}>
                 {username}
               </Text>
-              <Text style={{ fontSize: theme.metrics.fontSizes.small, marginTop: -5 }}>{`v${this.nyx?.appVersion}`}</Text>
+              <Text style={{ fontSize: theme.metrics.fontSizes.small, marginTop: -5 }}>{`v${nyx?.appVersion}`}</Text>
             </View>
           </View>
           <ProfileActionsComponent
-            navigation={this.props.navigation}
+            navigation={navigation}
             theme={theme}
-            isLlmEnabled={!!(this.context as any)?.config?.isLlmEnabled}
+            isLlmEnabled={isLlmEnabled}
             availableWidth={
               this.state.containerWidth > 0 && this.state.userInfoWidth > 0
                 ? this.state.containerWidth - this.state.userInfoWidth - 10
@@ -144,7 +141,7 @@ export class ProfileView extends Component<Props> {
             }
           />
         </View>
-        <PurchasedSupportItemsComponent navigation={this.props.navigation} theme={theme} />
+        <PurchasedSupportItemsComponent navigation={navigation} theme={theme} />
         <View>
           <SectionHeaderComponent title={t('friends')} backgroundColor={theme.colors.tertiary} />
         </View>

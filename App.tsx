@@ -20,6 +20,7 @@ import {
   ThemeContext,
 } from './src/lib'
 import { IncomingShareDialog } from './src/feeds/IncomingShareDialog'
+import { SessionClientContext } from './src/lib/SessionClientContext'
 import { Router } from './src/Router'
 import { LoginView } from './src/view'
 import { useAppDispatch, useAppSelector } from './src/store/hooks'
@@ -55,7 +56,6 @@ const AppContent: () => ReactNode = () => {
   const config = useAppSelector(selectSettings)
   const filters = useAppSelector(selectFilters)
   const blockedUsers = useAppSelector(selectBlockedUsers)
-  const refs = useRef<any>({}).current
   const systemTheme = useColorScheme()
   const themeType = config.theme === 'system' ? systemTheme : config.theme
   const [navigationReady, setNavigationReady] = useState(false)
@@ -63,8 +63,7 @@ const AppContent: () => ReactNode = () => {
   useLayoutEffect(() => {
     if (isSignedIn) return
     setNavigationReady(false)
-    Object.keys(refs).forEach(key => delete refs[key])
-  }, [isSignedIn, refs])
+  }, [isSignedIn])
 
   const handleDeepLink = useCallback(async (url: string) => {
     if (url === 'nnn://setdevfilters' || url === 'nnn://setprodfilters') {
@@ -112,54 +111,46 @@ const AppContent: () => ReactNode = () => {
     [config.themeOptions, themeType],
   )
   const mainContextValue = useMemo(
-    () => ({ config, nyx, filters, blockedUsers, theme, refs, settingsDispatch: dispatch }),
-    [config, nyx, filters, blockedUsers, theme, refs, dispatch],
+    () => ({ config, nyx, filters, blockedUsers, theme, settingsDispatch: dispatch }),
+    [config, nyx, filters, blockedUsers, theme, dispatch],
   )
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-    <SafeAreaProvider>
-      <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={['top', 'bottom']}>
-        <StatusBar
-          backgroundColor={theme.colors.background}
-          barStyle={theme.dark ? 'light-content' : 'dark-content'}
-        />
-        <PaperProvider theme={theme}>
-          <ThemeContext.Provider value={theme}>
-            <MainContext.Provider value={mainContextValue}>
-              {isLoading && <LoaderComponent theme={theme} />}
-              {isSignedIn && nyx && (
-                <>
-                  <NavigationContainer ref={navigationRef} theme={theme} onReady={() => setNavigationReady(true)}>
-                    <NestedBackHandler navigationRef={navigationRef} />
-                    <Router
-                      nyx={nyx}
-                      theme={theme}
-                    />
-                  </NavigationContainer>
-                  <RatingPromptComponent
-                    theme={theme}
-                    onSupport={() => {
-                      if (navigationRef.isReady()) {
-                        ;(navigationRef.current as any)?.navigate('support')
-                      }
-                    }}
-                  />
-                  <IncomingShareDialog nyx={nyx} theme={theme} ready={navigationReady} />
-                </>
-              )}
-              {!isLoading && !isSignedIn && <LoginView theme={theme} />}
-            </MainContext.Provider>
-            <AppGuard
-              ready={config.isLoaded}
-              enabled={!!config.isFingerprintLockEnabled}
-              minutes={config.fingerprintLockMinutes}
-              cover={!!config.isAppCoverEnabled}
-              theme={theme}
-            />
-          </ThemeContext.Provider>
-        </PaperProvider>
-      </SafeAreaView>
-    </SafeAreaProvider>
+      <SafeAreaProvider>
+        <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }} edges={['top', 'bottom']}>
+          <StatusBar
+            backgroundColor={theme.colors.background}
+            barStyle={theme.dark ? 'light-content' : 'dark-content'}
+          />
+          <PaperProvider theme={theme}>
+            <ThemeContext.Provider value={theme}>
+              <SessionClientContext.Provider value={nyx}>
+                <MainContext.Provider value={mainContextValue}>
+                  {isLoading && <LoaderComponent theme={theme} />}
+                  {isSignedIn && nyx && (
+                    <>
+                      <NavigationContainer ref={navigationRef} theme={theme} onReady={() => setNavigationReady(true)}>
+                        <NestedBackHandler navigationRef={navigationRef} />
+                        <Router />
+                      </NavigationContainer>
+                      <RatingPromptComponent />
+                      <IncomingShareDialog nyx={nyx} theme={theme} ready={navigationReady} />
+                    </>
+                  )}
+                  {!isLoading && !isSignedIn && <LoginView theme={theme} />}
+                </MainContext.Provider>
+              </SessionClientContext.Provider>
+              <AppGuard
+                ready={config.isLoaded}
+                enabled={!!config.isFingerprintLockEnabled}
+                minutes={config.fingerprintLockMinutes}
+                cover={!!config.isAppCoverEnabled}
+                theme={theme}
+              />
+            </ThemeContext.Provider>
+          </PaperProvider>
+        </SafeAreaView>
+      </SafeAreaProvider>
     </GestureHandlerRootView>
   )
 }

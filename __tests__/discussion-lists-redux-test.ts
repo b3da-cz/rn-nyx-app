@@ -5,7 +5,7 @@ import type { Nyx } from '../src/lib/Nyx'
 import { cycleBookmarkFilter, toggleBookmarkCategory } from '../src/discussions/listPreferences'
 import { selectVisibleBookmarkSections, selectVisibleHistory } from '../src/discussions/listSelectors'
 import { loadDiscussionList } from '../src/store/discussionListActions'
-import { selectDiscussionList } from '../src/store/discussionLists'
+import { discussionVisited, selectDiscussionList, selectDiscussionListsLastVisited } from '../src/store/discussionLists'
 import { sessionPhaseChanged, type SessionRuntime } from '../src/store/session'
 import { hydrateSettings, saveSettings } from '../src/store/settingsActions'
 import { createAppStore } from '../src/store/store'
@@ -91,6 +91,29 @@ it('ignores a response superseded by a coverage change and drops results on logo
   respond({ discussions: [row(3, 3)] })
   await late
   expect(selectDiscussionList(store.getState(), 'history').data.rows).toEqual([])
+})
+
+it('refreshes fresh lists when a discussion was visited and clears that signal on logout', async () => {
+  const { store, client, getHistory, getBookmarks } = openLists()
+  getHistory.mockResolvedValue({ discussions: [row(1)] })
+  getBookmarks.mockResolvedValue({ bookmarks: [group(row(1))] })
+  const loadLists = () => Promise.all([
+    store.dispatch(loadDiscussionList(client, 'history')),
+    store.dispatch(loadDiscussionList(client, 'bookmarks')),
+  ])
+  await loadLists()
+  await loadLists()
+  expect(getHistory).toHaveBeenCalledTimes(1)
+  expect(getBookmarks).toHaveBeenCalledTimes(1)
+
+  const lastFetch = Math.max(...(['history', 'bookmarks'] as const).map(kind => selectDiscussionList(store.getState(), kind).fetchedAt))
+  store.dispatch(discussionVisited(lastFetch + 1))
+  await loadLists()
+  expect(getHistory).toHaveBeenCalledTimes(2)
+  expect(getBookmarks).toHaveBeenCalledTimes(2)
+
+  store.dispatch(sessionPhaseChanged('signingOut'))
+  expect(selectDiscussionListsLastVisited(store.getState())).toBe(0)
 })
 
 it('derives bookmark filtering and local unread marks, and restores an all-collapsed choice', async () => {

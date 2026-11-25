@@ -6,23 +6,20 @@ import { ButtonComponent } from './ButtonComponent'
 import {
   checkAndRecordAppStart,
   recordRatingPromptAction,
-  Storage,
+  navigationRef,
   Styling,
   t,
-  Theme,
+  useTheme,
 } from '../lib'
+import { useSessionClient } from '../lib/SessionClientContext'
 import { buildVersion } from '../../package.json'
 
 const PLAY_STORE_URL = 'market://details?id=net.b3da.nnn'
 const PLAY_STORE_WEB_URL = 'https://play.google.com/store/apps/details?id=net.b3da.nnn'
 
-type Props = {
-  theme: Theme
-  onDismiss?: () => void
-  onSupport?: () => void
-}
-
-export const RatingPromptComponent: React.FC<Props> = ({ theme, onDismiss, onSupport }) => {
+export const RatingPromptComponent = () => {
+  const theme = useTheme()
+  const hasExistingAuth = !!useSessionClient()?.api.getAuth().username
   const [isVisible, setIsVisible] = useState(false)
   const {
     colors,
@@ -31,34 +28,32 @@ export const RatingPromptComponent: React.FC<Props> = ({ theme, onDismiss, onSup
   } = theme
 
   useEffect(() => {
-    let timer: NodeJS.Timeout
-    const init = async () => {
-      const auth = await Storage.getAuth()
-      const shouldShow = await checkAndRecordAppStart(buildVersion, !!auth?.username)
-      if (shouldShow) timer = setTimeout(() => setIsVisible(true), 700)
+    let active = true
+    let timer: ReturnType<typeof setTimeout> | undefined
+    checkAndRecordAppStart(buildVersion, hasExistingAuth).then(shouldShow => {
+      if (active && shouldShow) timer = setTimeout(() => setIsVisible(true), 700)
+    }).catch(error => console.warn(error))
+    return () => {
+      active = false
+      if (timer) clearTimeout(timer)
     }
-    init()
-    return () => clearTimeout(timer)
-  }, [])
+  }, [hasExistingAuth])
 
   const handleRate = async () => {
     setIsVisible(false)
     await recordRatingPromptAction('gplay', buildVersion)
     Linking.openURL(PLAY_STORE_URL).catch(() => Linking.openURL(PLAY_STORE_WEB_URL).catch(() => null))
-    onDismiss?.()
   }
 
   const handleSupport = async () => {
     setIsVisible(false)
     await recordRatingPromptAction('support', buildVersion)
-    onDismiss?.()
-    onSupport?.()
+    if (navigationRef.isReady()) navigationRef.navigate('support')
   }
 
   const handleLater = async () => {
     setIsVisible(false)
     await recordRatingPromptAction('later', buildVersion)
-    onDismiss?.()
   }
 
   if (!isVisible) return null

@@ -10,7 +10,6 @@ import {
   addPostToCustomList,
   isLocalLastReadEnabled,
   LayoutAnimConf,
-  MainContext,
   Nyx,
   removePostFromAllCustomLists,
   rgbToHex,
@@ -18,6 +17,9 @@ import {
   t,
   Theme,
 } from '../lib'
+import { TabSwipeContext } from '../lib/TabSwipeContext'
+import { useAppSelector } from '../store/hooks'
+import { selectSettings } from '../store/settings'
 import { PostHeaderCommonComponent } from './PostHeaderCommonComponent'
 
 type Props = {
@@ -51,13 +53,21 @@ type State = {
   ratingWidth: number
   ratingHeight: number
 }
-export class PostHeaderSwipeableComponent extends Component<Props> {
-  static contextType = MainContext
-  get mainContext(): any {
-    return this.context
-  }
+export function PostHeaderSwipeableComponent(props: Props) {
+  const localLastReadEnabled = useAppSelector(state => isLocalLastReadEnabled(selectSettings(state)))
+  return <SwipeablePostHeader {...props} localLastReadEnabled={localLastReadEnabled} />
+}
+
+class SwipeablePostHeader extends Component<Props & { localLastReadEnabled: boolean }> {
+  static contextType = TabSwipeContext
+  private readonly swipeKey = Symbol('post header')
   state: Readonly<State>
   refSwipeable: any
+
+  get setTabSwipeBlocked() {
+    return this.context as React.ContextType<typeof TabSwipeContext>
+  }
+
   constructor(props) {
     super(props)
     this.state = {
@@ -79,25 +89,18 @@ export class PostHeaderSwipeableComponent extends Component<Props> {
   }
 
   componentWillUnmount() {
-    this.mainContext?.refs?.setNavSwipeEnabled?.(true, `post_${this.props.post?.id}`)
+    this.onSwipeEnd()
   }
 
   handleTouchStart = () => {
     if (!this.props.isInteractive) {
       return
     }
-    this.mainContext?.refs?.setNavSwipeEnabled?.(false, `post_${this.props.post?.id}`)
-  }
-
-  handleTouchEnd = () => {
-    if (!this.props.isInteractive) {
-      return
-    }
-    this.mainContext?.refs?.setNavSwipeEnabled?.(true, `post_${this.props.post?.id}`)
+    this.setTabSwipeBlocked(this.swipeKey, true)
   }
 
   onSwipeEnd = () => {
-    this.mainContext?.refs?.setNavSwipeEnabled?.(true, `post_${this.props.post?.id}`)
+    this.setTabSwipeBlocked(this.swipeKey, false)
   }
 
   onReply() {
@@ -312,17 +315,16 @@ export class PostHeaderSwipeableComponent extends Component<Props> {
     if (post.location === 'header' || post.location === 'home') {
       return null
     }
-    const config = this.context?.config
     const showLocalLastRead =
-      isLocalLastReadEnabled(config) &&
+      this.props.localLastReadEnabled &&
       !this.props.mailMode &&
       !post.parsed?.advertisement &&
       Boolean(post.discussion_id && post.discussion_id > 0)
     return (
       <View
         onTouchStart={this.handleTouchStart}
-        onTouchEnd={this.handleTouchEnd}
-        onTouchCancel={this.handleTouchEnd}>
+        onTouchEnd={this.onSwipeEnd}
+        onTouchCancel={this.onSwipeEnd}>
         <Swipeable
           ref={r => {
             this.refSwipeable = r

@@ -1,10 +1,11 @@
-import React, { Component, useContext } from 'react'
+import React, { Component } from 'react'
 import { Image, View, Linking, LayoutAnimation, ToastAndroid } from 'react-native'
 import { Text, TextInput, TouchableRipple } from 'react-native-paper'
 import Clipboard from '@react-native-clipboard/clipboard'
 import DeviceInfo from 'react-native-device-info'
 import { ButtonComponent, TOSComponent, TutorialComponent } from '../component'
-import { isGplayTestUsername, MainContext, t, Theme } from '../lib'
+import { isGplayTestUsername, t, Theme } from '../lib'
+import { useSessionClient } from '../lib/SessionClientContext'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { selectSessionPhase } from '../store/session'
 import { confirmSession, requestLogin } from '../store/sessionActions'
@@ -227,7 +228,7 @@ class LoginForm extends Component<Props> {
 export function LoginView({ theme }: { theme: Theme }) {
   const dispatch = useAppDispatch()
   const phase = useAppSelector(selectSessionPhase)
-  const { nyx } = useContext(MainContext)
+  const nyx = useSessionClient()
   const confirmation = phase === 'confirmation' || phase === 'confirming'
   const auth = confirmation ? nyx?.api.getAuth() : undefined
   return (
