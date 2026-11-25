@@ -1,9 +1,9 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useState } from 'react'
 import { ActivityIndicator, Keyboard, View } from 'react-native'
 import { Button, Text, TouchableRipple } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/Feather'
 import { LlmRangeSelection } from '../../lib'
-import { isSummaryCopyLocked, LlmProviderId, LlmQueue, Styling, t, useTheme } from '../../lib'
+import { isSummaryCopyLocked, LlmProviderId, Styling, t, useTheme } from '../../lib'
 import { ButtonComponent } from '../ButtonComponent'
 import { LlmDateFilterBar } from './LlmDateFilterBar'
 import { LlmModelBar } from './LlmModelBar'
@@ -29,7 +29,6 @@ type Props = {
   onChangePrompt: (val: string) => void
   onLoadMorePosts?: () => Promise<number>
   onNavigateToPost?: (discussionId: number | string, postId?: number | string) => void
-  onHistoryEntryAdded?: () => void
   onPromptFocus?: () => void
   onPromptLayout?: (y: number) => void
   agentAllowed?: boolean
@@ -54,23 +53,11 @@ export const LlmAssistantTab: React.FC<Props> = props => {
   const [pickerOpen, setPickerOpen] = useState(false)
   const [draft, setDraft] = useState<LlmRangeSelection | null>(null)
   const canPick = a.matchedPosts.length > 0
-  const live = a.activeTask?.status === 'pending' ? a.activeTask.stream : undefined
-  const holdRef = useRef<{ content: string; reasoning: string } | null>(null)
-  const [holdEpoch, setHoldEpoch] = useState(0)
-  // Keep the streamed text mounted until the saved answer replaces it. Dropping
-  // it for that gap collapses the list and the scroll offset clamps to the top.
-  if (a.activeTask?.status === 'pending' && !live) {
-    holdRef.current = null
-  } else if (live) {
-    holdRef.current = live
-  } else if (a.result) {
-    holdRef.current = null
-  }
-  const held = holdEpoch >= 0 && !live && !a.result ? holdRef.current : null
-  const phase: LlmAnswerPhase = live ? 'streaming' : held?.content ? 'holding' : 'idle'
-  const answer = live?.content ?? held?.content ?? a.result?.text ?? ''
-  const reasoning = live?.reasoning || held?.reasoning || a.result?.reasoning
-  const answerPending = !!live || !!held?.content
+  const live = a.stream
+  const phase: LlmAnswerPhase = live ? 'streaming' : 'idle'
+  const answer = live?.content ?? a.result?.response ?? ''
+  const reasoning = live?.reasoning ?? a.result?.reasoning
+  const answerPending = !!live
   const stickActions = !!props.followAnswer && (answerPending || !!a.result)
 
   useLayoutEffect(() => {
@@ -102,12 +89,6 @@ export const LlmAssistantTab: React.FC<Props> = props => {
   }, [pickerOpen, draft, matchedPosts, setSelection, onPostPicker, discussionId, onOpenPost, onOpenImages])
 
   useEffect(() => () => onPostPicker?.(null), [onPostPicker])
-
-  const dismissAnswer = () => {
-    holdRef.current = null
-    setHoldEpoch(epoch => epoch + 1)
-    a.clearResult()
-  }
 
   return (
     <View style={{ paddingBottom: stickActions ? 0 : blocks.xlarge }}>
@@ -212,7 +193,7 @@ export const LlmAssistantTab: React.FC<Props> = props => {
           onRetryPart={taskId => {
             void a.retryPart(taskId)
           }}
-          onDismiss={taskId => LlmQueue.dismissTask(taskId)}
+          onDismiss={a.dismissTask}
         />
       )}
 
@@ -241,7 +222,7 @@ export const LlmAssistantTab: React.FC<Props> = props => {
           durationMs={answerPending ? undefined : a.result?.durationMs}
           expiresAt={answerPending ? undefined : a.result?.expiresAt}
           onExpired={a.expireResult}
-          onNewQuery={dismissAnswer}
+          onNewQuery={a.clearResult}
           onNavigateToPost={props.onNavigateToPost}
           copyLocked={isSummaryCopyLocked({
             clubTtlMs: props.ttlMs,

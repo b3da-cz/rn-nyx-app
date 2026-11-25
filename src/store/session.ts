@@ -21,6 +21,7 @@ export type SessionRuntime = {
   bootstrap?: Promise<void>
   stopUnreadCounts?: () => void
   stopCustomLists?: () => void
+  stopLlm?: () => void
   stopLogout?: () => void
 }
 

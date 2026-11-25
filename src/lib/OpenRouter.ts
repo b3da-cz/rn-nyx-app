@@ -55,6 +55,7 @@ export type OpenRouterChatParams = {
   systemPrompt?: string
   provider?: LlmProviderId
   baseUrl?: string
+  signal?: AbortSignal
   onProgress?: (message: string) => void
   onDelta?: (snapshot: { content: string; reasoning: string }) => void
 }
@@ -513,14 +514,26 @@ function postChatStream(
   headers: Record<string, string>,
   body: string,
   onState: (state: LlmStreamState) => void,
+  signal?: AbortSignal,
 ): Promise<LlmStreamState> {
-  return new Promise((resolve, reject) => {
+  let abort: (() => void) | undefined
+  return new Promise<LlmStreamState>((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new Error('LLM request cancelled'))
+      return
+    }
     const xhr = new XMLHttpRequest()
+    abort = () => {
+      reject(new Error('LLM request cancelled'))
+      xhr.abort()
+    }
+    signal?.addEventListener('abort', abort)
     let seen = 0
     let pending = ''
     let jsonMode = false
     let state = createLlmStreamState()
     const pump = () => {
+      if (signal?.aborted) return
       const text = xhr.responseText || ''
       if (text.length < seen) {
         return
@@ -537,6 +550,7 @@ function postChatStream(
     }
     xhr.onprogress = pump
     xhr.onreadystatechange = () => {
+      if (signal?.aborted) return
       if (xhr.readyState === 3) {
         pump()
       }
@@ -563,6 +577,8 @@ function postChatStream(
     xhr.open('POST', url)
     Object.entries(headers).forEach(([key, value]) => xhr.setRequestHeader(key, value))
     xhr.send(body)
+  }).finally(() => {
+    if (abort) signal?.removeEventListener('abort', abort)
   })
 }
 
@@ -581,6 +597,7 @@ export async function sendOpenRouterChat({
   systemPrompt,
   provider: providerInput,
   baseUrl,
+  signal,
   onProgress,
   onDelta,
 }: OpenRouterChatParams): Promise<OpenRouterChatResult> {
@@ -669,6 +686,7 @@ export async function sendOpenRouterChat({
   if (provider === 'lumo') {
     await assertLumoQuota(resolvedModel)
   }
+  if (signal?.aborted) throw new Error('LLM request cancelled')
 
   onProgress?.(
     provider === 'lumo'
@@ -706,6 +724,7 @@ export async function sendOpenRouterChat({
           ...(provider === 'lumo' ? { lumo: { client_type: 'frontend' } } : {}),
         }),
         publish,
+        signal,
       )
     } catch (err: any) {
       if (err?.body) {
@@ -725,6 +744,7 @@ export async function sendOpenRouterChat({
   const res = await fetch(completionUrl, {
     method: 'POST',
     headers,
+    signal,
     body: JSON.stringify({
       model: resolvedModel,
       messages,

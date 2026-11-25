@@ -1,5 +1,6 @@
 import { isContextLengthError, trimPostsToContext } from './llmPostSelection'
-import { addLlmHistoryEntry } from './LlmHistory'
+import { addLlmHistoryEntry, type LlmHistoryItem } from './LlmHistory'
+import { runSettingsOperation, settingsGeneration } from '../settings/persistence'
 import { LlmProviderId, normalizeLlmProvider, sendOpenRouterChat } from './OpenRouter'
 import { Storage } from './Storage'
 import { t } from './Strings'
@@ -27,39 +28,50 @@ export type LlmPendingTask = {
   stream?: { content: string; reasoning: string }
 }
 
-type LlmQueueListener = (tasks: LlmPendingTask[]) => void
+export type LlmQueueItem = Omit<LlmPendingTask, 'apiKey' | 'baseUrl' | 'posts' | 'systemPrompt' | 'stream'>
+export type LlmTaskStream = NonNullable<LlmPendingTask['stream']>
+type CompletionListener = (task: LlmPendingTask, answer: LlmHistoryItem, history: LlmHistoryItem[]) => void
 
 class LlmQueueService {
   private tasks: LlmPendingTask[] = []
-  private listeners: Set<LlmQueueListener> = new Set()
-  private completionListeners: Set<(task: LlmPendingTask) => void> = new Set()
-  private isInitialized = false
-  private streamNotifiedAt = 0
+  private listeners = new Set<(tasks: LlmPendingTask[]) => void>()
+  private completionListeners = new Set<CompletionListener>()
+  private streamListeners = new Set<(id: string, stream: LlmTaskStream) => void>()
+  private initialization?: Promise<void>
+  private attempts = new Map<string, AbortController>()
+  private epoch = 0
 
-  async init(): Promise<void> {
-    if (this.isInitialized) return
-    this.isInitialized = true
-
-    try {
+  init(): Promise<void> {
+    if (this.initialization) return this.initialization
+    const current = this.sessionGuard()
+    this.initialization = runSettingsOperation(async () => {
+      if (!current()) return
       const persisted = await Storage.getLlmPendingTasks()
-      if (Array.isArray(persisted) && persisted.length > 0) {
-        // Any task that was 'pending' when app was terminated is marked as interrupted
-        this.tasks = persisted.map(task => {
-          if (task.status === 'pending') {
-            return {
-              ...task,
-              status: 'error',
-              error: t('llm.errorInterrupted') || 'Dotaz byl přerušen ukončením aplikace.',
-            }
-          }
-          return task
-        })
-        await Storage.setLlmPendingTasks(this.tasks)
-        this.notify()
-      }
-    } catch (e) {
-      console.warn('Failed to init LlmQueue', e)
-    }
+      if (!current() || !Array.isArray(persisted) || !persisted.length) return
+      this.tasks = persisted.map(({ stream: _stream, ...task }) => task.status === 'pending'
+        ? { ...task, status: 'error', error: t('llm.errorInterrupted') || 'Dotaz byl přerušen ukončením aplikace.' }
+        : task)
+      await Storage.setLlmPendingTasks(this.tasks)
+      if (current()) this.notify()
+    }).catch(error => {
+      if (current()) console.warn('Failed to init LlmQueue', error)
+    })
+    return this.initialization
+  }
+
+  reset() {
+    this.epoch++
+    this.attempts.forEach(controller => controller.abort())
+    this.attempts.clear()
+    this.initialization = undefined
+    this.tasks = []
+    this.notify()
+  }
+
+  private sessionGuard() {
+    const epoch = this.epoch
+    const generation = settingsGeneration()
+    return () => this.epoch === epoch && settingsGeneration() === generation
   }
 
   getPendingTasks(): LlmPendingTask[] {
@@ -72,7 +84,7 @@ class LlmQueueService {
     )
   }
 
-  subscribe(listener: LlmQueueListener): () => void {
+  subscribe(listener: (tasks: LlmPendingTask[]) => void): () => void {
     this.listeners.add(listener)
     listener(this.tasks)
     return () => {
@@ -80,11 +92,16 @@ class LlmQueueService {
     }
   }
 
-  onTaskCompleted(listener: (task: LlmPendingTask) => void): () => void {
+  onTaskCompleted(listener: CompletionListener): () => void {
     this.completionListeners.add(listener)
     return () => {
       this.completionListeners.delete(listener)
     }
+  }
+
+  onStream(listener: (id: string, stream: LlmTaskStream) => void) {
+    this.streamListeners.add(listener)
+    return () => { this.streamListeners.delete(listener) }
   }
 
   private notify() {
@@ -98,22 +115,15 @@ class LlmQueueService {
   }
 
   private async persist() {
+    const current = this.sessionGuard()
+    const stored = this.tasks.map(({ stream: _stream, ...task }) => task)
     try {
-      const stored = this.tasks.map(({ stream, ...task }) => task)
-      await Storage.setLlmPendingTasks(stored)
-    } catch (e) {
-      console.warn('Failed to persist LlmQueue', e)
+      await runSettingsOperation(async () => {
+        if (current()) await Storage.setLlmPendingTasks(stored)
+      })
+    } catch (error) {
+      if (current()) console.warn('Failed to persist LlmQueue', error)
     }
-  }
-
-  private publishStream(taskId: string, content: string, reasoning: string, force = false) {
-    this.tasks = this.tasks.map(task => (task.id === taskId ? { ...task, stream: { content, reasoning } } : task))
-    const now = Date.now()
-    if (!force && now - this.streamNotifiedAt < 80) {
-      return
-    }
-    this.streamNotifiedAt = now
-    this.notify()
   }
 
   private generateId(): string {
@@ -136,7 +146,9 @@ class LlmQueueService {
     provider?: LlmProviderId
     baseUrl?: string
   }): Promise<string> {
+    const current = this.sessionGuard()
     await this.init()
+    if (!current()) return ''
 
     const task: LlmPendingTask = {
       id: this.generateId(),
@@ -160,16 +172,25 @@ class LlmQueueService {
 
     const discussionId = `${params.discussionId}`
     this.tasks = [task, ...this.tasks.filter(item => `${item.discussionId}` !== discussionId || item.status !== 'error')]
-    await this.persist()
     this.notify()
-
-    // Execute in background
-    this.executeTask(task)
+    await this.persist()
+    if (current() && this.tasks.includes(task)) void this.executeTask(task)
 
     return task.id
   }
 
   private async executeTask(task: LlmPendingTask) {
+    const sessionCurrent = this.sessionGuard()
+    const controller = new AbortController()
+    this.attempts.set(task.id, controller)
+    const current = () => sessionCurrent() && this.attempts.get(task.id) === controller
+    let lastUpdate = -Infinity
+    const publish = (stream: LlmTaskStream, force = false) => {
+      const now = Date.now()
+      if (!current() || (!force && now - lastUpdate < 80)) return
+      lastUpdate = now
+      this.streamListeners.forEach(listener => listener(task.id, stream))
+    }
     try {
       const res = await sendOpenRouterChat({
         apiKey: task.apiKey,
@@ -183,9 +204,11 @@ class LlmQueueService {
         systemPrompt: task.systemPrompt,
         provider: task.provider,
         baseUrl: task.baseUrl,
-        onDelta: snapshot => this.publishStream(task.id, snapshot.content, snapshot.reasoning),
+        signal: controller.signal,
+        onDelta: publish,
       })
-      this.publishStream(task.id, res.content, res.reasoning || '', true)
+      if (!current()) return
+      publish({ content: res.content, reasoning: res.reasoning || '' }, true)
 
       const durationMs = Date.now() - task.startedAt
 
@@ -203,41 +226,46 @@ class LlmQueueService {
         durationMs,
         usage: res.usage,
         expiresAt: task.ttlMs && task.ttlMs > 0 ? new Date(Date.now() + task.ttlMs).toISOString() : undefined,
+      }, current, (answer, history) => {
+        this.tasks = this.tasks.filter(item => item.id !== task.id)
+        void this.persist()
+        this.notifyCompletion(task, answer, history)
+        this.notify()
       })
-
-      // Remove completed task from queue
-      this.tasks = this.tasks.filter(t => t.id !== task.id)
-      await this.persist()
-      this.notify()
-
-      if (this.completionListeners.size > 0) {
-        this.completionListeners.forEach(fn => {
-          try {
-            fn(task)
-          } catch (e) {
-            console.warn('LlmQueue completion listener error', e)
-          }
-        })
-      } else {
-        try {
-          showNotificationBanner({
-            title: t('llm.notificationAnsweredTitle') || 'LLM Asistent odpověděl',
-            body: `${task.discussionTitle}: ${t('llm.notificationAnsweredBody') || 'odpověď je připravena v Knihovně'}`,
-            tintColor: '#1E293B',
-            icon: 'check-circle',
-            onClick: () => {},
-          })
-        } catch (bannerErr) {
-          // Notification banner optional
-        }
-      }
     } catch (err: any) {
+      if (!current()) return
       const errorMsg = err?.message || t('llm.errorModelCommunication') || 'Chyba při komunikaci s modelem.'
       this.tasks = this.tasks.map(t =>
         t.id === task.id ? { ...t, status: 'error', error: errorMsg } : t,
       )
-      await this.persist()
       this.notify()
+      await this.persist()
+    } finally {
+      if (this.attempts.get(task.id) === controller) this.attempts.delete(task.id)
+    }
+  }
+
+  private notifyCompletion(task: LlmPendingTask, answer: LlmHistoryItem, history: LlmHistoryItem[]) {
+    if (this.completionListeners.size) {
+      this.completionListeners.forEach(listener => {
+        try {
+          listener(task, answer, history)
+        } catch (error) {
+          console.warn('LlmQueue completion listener error', error)
+        }
+      })
+      return
+    }
+    try {
+      showNotificationBanner({
+        title: t('llm.notificationAnsweredTitle') || 'LLM Asistent odpověděl',
+        body: `${task.discussionTitle}: ${t('llm.notificationAnsweredBody') || 'odpověď je připravena v Knihovně'}`,
+        tintColor: '#1E293B',
+        icon: 'check-circle',
+        onClick: () => {},
+      })
+    } catch {
+      // Notification banner is optional.
     }
   }
 
@@ -246,7 +274,7 @@ class LlmQueueService {
     patch?: { posts?: any[]; dateFrom?: string; dateTo?: string; postCount?: number; trimToContext?: boolean },
   ): Promise<void> {
     const current = this.tasks.find(t => t.id === taskId)
-    if (!current) return
+    if (!current || current.status !== 'error') return
 
     let effectivePatch = patch
     if (patch?.trimToContext || (!patch && isContextLengthError(current.error))) {
@@ -275,10 +303,10 @@ class LlmQueueService {
       startedAt: Date.now(),
     }
     this.tasks = this.tasks.map(item => (item.id === taskId ? task : item))
-    await this.persist()
+    const valid = this.sessionGuard()
     this.notify()
-
-    this.executeTask(task)
+    await this.persist()
+    if (valid() && this.tasks.includes(task)) void this.executeTask(task)
   }
 
   async retryTaskTrimmed(taskId: string): Promise<void> {
@@ -286,9 +314,12 @@ class LlmQueueService {
   }
 
   async dismissTask(taskId: string): Promise<void> {
-    this.tasks = this.tasks.filter(t => t.id !== taskId)
-    await this.persist()
+    const attempt = this.attempts.get(taskId)
+    this.attempts.delete(taskId)
+    attempt?.abort()
+    this.tasks = this.tasks.filter(task => task.id !== taskId)
     this.notify()
+    await this.persist()
   }
 }
 

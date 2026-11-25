@@ -26,6 +26,8 @@ import {
 import { LlmAssistantTab, LlmLibraryTab, LlmSegmentedRow } from '../component/llm'
 import { LlmAnswerDock } from '../component/llm/LlmResultSection'
 import { getLlmCredentials } from '../settings/persistence'
+import { useAppSelector } from '../store/hooks'
+import { selectLlmHistory } from '../store/llm'
 import { useLlmAnswerScroll } from '../component/llm/useLlmAnswerScroll'
 
 const ANSWER_DOCK_MARGIN = 8
@@ -64,7 +66,7 @@ export const LlmAssistantView: React.FC<Props> = ({
   const [posts, setPosts] = useState<any[]>(initialPosts)
   const postsRef = useRef(posts)
   postsRef.current = posts
-  const [historyCount, setHistoryCount] = useState(0)
+  const historyCount = useAppSelector(state => selectLlmHistory(state).length)
   const [keyboardHeight, setKeyboardHeight] = useState(0)
   const [rule, setRule] = useState<AgentRule>(agentRule || defaultAgentRule())
   const [rights, setRights] = useState<ViewerClubRights>(viewerRights || emptyViewerRights(signedInUsername(nyx)))
@@ -400,7 +402,6 @@ export const LlmAssistantView: React.FC<Props> = ({
             setActiveTab('assistant')
           }}
           onNavigateToPost={handleNavigateToPost}
-          onCountChange={setHistoryCount}
         />
       )}
     </View>

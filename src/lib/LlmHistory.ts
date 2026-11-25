@@ -1,5 +1,6 @@
 import { isLlmResultExpired } from './llmAgents'
 import { Storage } from './Storage'
+import { runSettingsOperation, settingsGeneration } from '../settings/persistence'
 
 export type LlmHistoryItem = {
   id: string
@@ -51,13 +52,28 @@ async function readLlmHistory(): Promise<LlmHistoryItem[]> {
   return Array.isArray(list) ? list : []
 }
 
-export async function purgeExpiredLlmHistory(now = Date.now()): Promise<LlmHistoryItem[]> {
-  const list = await readLlmHistory()
-  const kept = list.filter(item => !isLlmResultExpired(item, now))
-  if (kept.length !== list.length) {
-    await Storage.setLlmHistory(kept)
-  }
-  return kept
+const historyListeners = new Set<(history: LlmHistoryItem[]) => void>()
+
+export function subscribeLlmHistory(listener: (history: LlmHistoryItem[]) => void) {
+  historyListeners.add(listener)
+  return () => { historyListeners.delete(listener) }
+}
+
+function publishHistory(history: LlmHistoryItem[]) {
+  historyListeners.forEach(listener => listener(history))
+}
+
+export function purgeExpiredLlmHistory(now = Date.now()): Promise<LlmHistoryItem[]> {
+  const generation = settingsGeneration()
+  return runSettingsOperation(async () => {
+    if (generation !== settingsGeneration()) return []
+    const list = await readLlmHistory()
+    if (generation !== settingsGeneration()) return []
+    const kept = list.filter(item => !isLlmResultExpired(item, now))
+    if (kept.length !== list.length) await Storage.setLlmHistory(kept)
+    if (generation === settingsGeneration()) publishHistory(kept)
+    return kept
+  })
 }
 
 export async function getLlmHistory(): Promise<LlmHistoryItem[]> {
@@ -69,29 +85,57 @@ export async function getLlmHistory(): Promise<LlmHistoryItem[]> {
   }
 }
 
-export async function addLlmHistoryEntry(
-  item: Omit<LlmHistoryItem, 'id' | 'createdAt'>,
-): Promise<LlmHistoryItem> {
-  const fullItem: LlmHistoryItem = {
-    id: generateUuidV4(),
-    createdAt: formatCurrentDateTime(),
-    ...item,
-  }
+type NewHistoryItem = Omit<LlmHistoryItem, 'id' | 'createdAt'>
 
-  const existing = await getLlmHistory()
-  // Newest items first, limit to e.g. 500 entries
-  const updated = [fullItem, ...existing].slice(0, 500)
-  await Storage.setLlmHistory(updated)
-  return fullItem
+export function addLlmHistoryEntry(item: NewHistoryItem): Promise<LlmHistoryItem>
+export function addLlmHistoryEntry(
+  item: NewHistoryItem,
+  current: () => boolean,
+  onSaved: (item: LlmHistoryItem, history: LlmHistoryItem[]) => void,
+): Promise<LlmHistoryItem | undefined>
+export function addLlmHistoryEntry(
+  item: NewHistoryItem,
+  current = () => true,
+  onSaved?: (item: LlmHistoryItem, history: LlmHistoryItem[]) => void,
+) {
+  const generation = settingsGeneration()
+  const valid = () => generation === settingsGeneration() && current()
+  return runSettingsOperation(async () => {
+    if (!valid()) return
+    const existing = await readLlmHistory()
+    if (!valid()) return
+    const fullItem = { id: generateUuidV4(), createdAt: formatCurrentDateTime(), ...item }
+    const updated = [fullItem, ...existing.filter(entry => !isLlmResultExpired(entry))].slice(0, 500)
+    await Storage.setLlmHistory(updated)
+    if (!valid()) {
+      // Logout clears storage itself. A cancellation during the write only rolls back this addition.
+      if (generation === settingsGeneration()) await Storage.setLlmHistory(existing)
+      return
+    }
+    if (onSaved) onSaved(fullItem, updated)
+    else publishHistory(updated)
+    return fullItem
+  })
 }
 
-export async function deleteLlmHistoryEntry(id: string): Promise<LlmHistoryItem[]> {
-  const existing = await getLlmHistory()
-  const updated = existing.filter(it => it.id !== id)
-  await Storage.setLlmHistory(updated)
-  return updated
+export function deleteLlmHistoryEntry(id: string): Promise<LlmHistoryItem[]> {
+  const generation = settingsGeneration()
+  return runSettingsOperation(async () => {
+    if (generation !== settingsGeneration()) return []
+    const existing = await readLlmHistory()
+    if (generation !== settingsGeneration()) return []
+    const updated = existing.filter(item => item.id !== id && !isLlmResultExpired(item))
+    await Storage.setLlmHistory(updated)
+    if (generation === settingsGeneration()) publishHistory(updated)
+    return updated
+  })
 }
 
-export async function clearLlmHistory(): Promise<void> {
-  await Storage.setLlmHistory([])
+export function clearLlmHistory(): Promise<void> {
+  const generation = settingsGeneration()
+  return runSettingsOperation(async () => {
+    if (generation !== settingsGeneration()) return
+    await Storage.setLlmHistory([])
+    if (generation === settingsGeneration()) publishHistory([])
+  })
 }

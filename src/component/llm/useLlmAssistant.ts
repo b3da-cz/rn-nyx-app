@@ -5,14 +5,12 @@ import {
   deleteLlmHistoryEntry,
   filterAndFormatPostsForLlm,
   fitPostsToContext,
-  getLlmHistory,
   getModelMaxContext,
   initialLlmRangeSelection,
   isContextLengthError,
   isoDate,
   llmPostKey,
   llmPostOrder,
-  LlmPendingTask,
   LlmProviderId,
   LlmQueue,
   LlmRangeSelection,
@@ -22,7 +20,9 @@ import {
   t,
   trimPostsToContext,
 } from '../../lib'
-import { useAppDispatch } from '../../store/hooks'
+import { useAppDispatch, useAppSelector } from '../../store/hooks'
+import { llmAnswerDismissed, selectLlmAnswer, selectLlmStream, selectLlmTask } from '../../store/llm'
+import { bindLlmQueue, withLlmSession } from '../../store/llmBinding'
 import { saveSettings } from '../../store/settingsActions'
 import { useLlmDateFilter } from './useLlmDateFilter'
 
@@ -39,7 +39,6 @@ type Params = {
   prompt: string
   onChangePrompt: (val: string) => void
   onLoadMorePosts?: () => Promise<number>
-  onHistoryEntryAdded?: () => void
   agentAllowed?: boolean
   ttlMs?: number
 }
@@ -58,44 +57,17 @@ export function useLlmAssistant(p: Params) {
   const systemPromptRef = useRef(p.systemPrompt)
   const modelTouched = useRef(false)
   const promptTouched = useRef(false)
-  const [pendingTasks, setPendingTasks] = useState<LlmPendingTask[]>([])
   const [isLoadingOlder, setIsLoadingOlder] = useState(false)
-  const [result, setResult] = useState<{
-    id: string
-    text: string
-    reasoning?: string
-    usage: any
-    durationMs: number | null
-    expiresAt: string | null
-  } | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
-  const lastSentTaskIdRef = useRef<string | null>(null)
-  const { discussionId, onHistoryEntryAdded } = p
+  const { discussionId } = p
+  const activeTask = useAppSelector(state => selectLlmTask(state, discussionId))
+  const stream = useAppSelector(state => selectLlmStream(state, activeTask?.id))
+  const result = useAppSelector(state => selectLlmAnswer(state, discussionId))
+  const isSending = activeTask?.status === 'pending'
 
   useEffect(() => {
-    LlmQueue.init()
-    return LlmQueue.subscribe(tasks => {
-      setPendingTasks(tasks)
-      // If we recently sent a task and it completed, load the result
-      if (lastSentTaskIdRef.current && !tasks.some(task => task.id === lastSentTaskIdRef.current)) {
-        lastSentTaskIdRef.current = null
-        getLlmHistory().then(history => {
-          const latest = history.find(it => `${it.discussionId}` === `${discussionId}`)
-          if (latest) {
-            setResult({
-              id: latest.id,
-              text: latest.response,
-              reasoning: latest.reasoning,
-              usage: latest.usage,
-              durationMs: latest.durationMs ?? null,
-              expiresAt: latest.expiresAt ?? null,
-            })
-            onHistoryEntryAdded?.()
-          }
-        })
-      }
-    })
-  }, [discussionId, onHistoryEntryAdded])
+    dispatch(bindLlmQueue())
+  }, [dispatch])
 
   useEffect(() => {
     if (modelTouched.current) {
@@ -161,12 +133,6 @@ export function useLlmAssistant(p: Params) {
       cancelled = true
     }
   }, [p.provider])
-
-  const activeTask = useMemo(
-    () => pendingTasks.find(task => `${task.discussionId}` === `${discussionId}`),
-    [pendingTasks, discussionId],
-  )
-  const isSending = activeTask?.status === 'pending'
 
   const maxContext = useMemo(
     () => getModelMaxContext(modelId, cachedModels),
@@ -340,10 +306,9 @@ export function useLlmAssistant(p: Params) {
       return
     }
     setErrorMessage(null)
-    setResult(null)
     try {
       const model = modelRef.current
-      lastSentTaskIdRef.current = await LlmQueue.enqueueTask({
+      await dispatch(withLlmSession(() => LlmQueue.enqueueTask({
         apiKey: p.apiKey,
         provider: normalizeLlmProvider(p.provider),
         baseUrl: p.baseUrl,
@@ -355,7 +320,7 @@ export function useLlmAssistant(p: Params) {
         systemPrompt: systemPromptRef.current,
         ttlMs: p.ttlMs,
         ...taskPosts(),
-      })
+      })))
     } catch (e: any) {
       setErrorMessage(e?.message || t('llm.errorStartingQuery') || 'Chyba při zahájení dotazu.')
     }
@@ -363,9 +328,8 @@ export function useLlmAssistant(p: Params) {
 
   const retryPart = async (taskId: string) => {
     setErrorMessage(null)
-    setResult(null)
     try {
-      const task = pendingTasks.find(t => t.id === taskId)
+      const task = LlmQueue.getPendingTasks().find(task => task.id === taskId)
       const postsToTrim = task?.posts && task.posts.length > 0 ? task.posts : selectedPosts
       const trimmed = trimPostsToContext({
         posts: postsToTrim,
@@ -384,19 +348,19 @@ export function useLlmAssistant(p: Params) {
         ...prev,
         picked: prev.order.filter(key => trimmedKeys.has(key)),
       }))
-      await LlmQueue.retryTask(taskId, {
+      await dispatch(withLlmSession(() => LlmQueue.retryTask(taskId, {
         posts: trimmed.posts,
         postCount: trimmed.posts.length,
         dateFrom: trimmed.dateFrom || task?.dateFrom,
         dateTo: trimmed.dateTo || task?.dateTo,
-      })
+      })))
     } catch (e: any) {
       setErrorMessage(e?.message || t('llm.errorStartingQuery') || 'Chyba při zahájení dotazu.')
     }
   }
 
   const retry = async (taskId: string) => {
-    const task = pendingTasks.find(t => t.id === taskId)
+    const task = LlmQueue.getPendingTasks().find(task => task.id === taskId)
     if (task && isContextLengthError(task.error)) {
       return retryPart(taskId)
     }
@@ -405,9 +369,8 @@ export function useLlmAssistant(p: Params) {
       return
     }
     setErrorMessage(null)
-    setResult(null)
     try {
-      await LlmQueue.retryTask(taskId, taskPosts())
+      await dispatch(withLlmSession(() => LlmQueue.retryTask(taskId, taskPosts())))
     } catch (e: any) {
       setErrorMessage(e?.message || t('llm.errorStartingQuery') || 'Chyba při zahájení dotazu.')
     }
@@ -432,19 +395,19 @@ export function useLlmAssistant(p: Params) {
     send,
     retry,
     retryPart,
+    stream,
     result,
-    clearResult: () => setResult(null),
+    dismissTask: (taskId: string) => dispatch(withLlmSession(() => LlmQueue.dismissTask(taskId))),
+    clearResult: () => {
+      if (result) dispatch(llmAnswerDismissed({ discussionId, answerId: result.id }))
+    },
     expireResult: async () => {
-      const id = result?.id
-      setResult(null)
-      if (!id) {
-        return
-      }
+      if (!result) return
+      dispatch(llmAnswerDismissed({ discussionId, answerId: result.id }))
       try {
-        await deleteLlmHistoryEntry(id)
-        onHistoryEntryAdded?.()
-      } catch (e) {
-        console.warn('Failed to delete expired LLM result', e)
+        await dispatch(withLlmSession(() => deleteLlmHistoryEntry(result.id)))
+      } catch (error) {
+        console.warn('Failed to delete expired LLM result', error)
       }
     },
     errorMessage,

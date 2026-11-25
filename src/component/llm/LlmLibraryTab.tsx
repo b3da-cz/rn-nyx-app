@@ -1,17 +1,18 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useMemo, useState } from 'react'
 import { FlatList, View } from 'react-native'
+import { useFocusEffect } from '@react-navigation/native'
 import { Text } from 'react-native-paper'
 import {
   clearLlmHistory,
   deleteLlmHistoryEntry,
-  getLlmHistory,
-  LlmHistoryItem,
-  LlmPendingTask,
   LlmQueue,
   notifySecureLayout,
   t,
   useTheme,
 } from '../../lib'
+import { useAppDispatch, useAppSelector } from '../../store/hooks'
+import { selectLlmHistory, selectLlmTasks } from '../../store/llm'
+import { bindLlmQueue, withLlmSession } from '../../store/llmBinding'
 import { DoubleTapDeleteButton } from '../DoubleTapDeleteButton'
 import { LlmLibraryFilterBar, ScopeFilter, SortOrder } from './LlmLibraryFilterBar'
 import { LlmLibraryItemCard } from './LlmLibraryItemCard'
@@ -21,7 +22,6 @@ type Props = {
   activeDiscussionId?: number | string
   onUsePrompt: (prompt: string) => void
   onNavigateToPost?: (discussionId: number | string, postId?: number | string) => void
-  onCountChange?: (count: number) => void
   clubTtlMs?: number
 }
 
@@ -29,46 +29,22 @@ export const LlmLibraryTab: React.FC<Props> = ({
   activeDiscussionId,
   onUsePrompt,
   onNavigateToPost,
-  onCountChange,
   clubTtlMs,
 }) => {
   const {
     colors,
     metrics: { blocks, fontSizes },
   } = useTheme()
-  const [history, setHistory] = useState<LlmHistoryItem[]>([])
-  const [pendingTasks, setPendingTasks] = useState<LlmPendingTask[]>([])
+  const dispatch = useAppDispatch()
+  const history = useAppSelector(selectLlmHistory)
+  const pendingTasks = useAppSelector(selectLlmTasks)
   const [search, setSearch] = useState('')
   const [scope, setScope] = useState<ScopeFilter>(activeDiscussionId ? 'discussion' : 'all')
   const [sort, setSort] = useState<SortOrder>('newest')
 
-  const loadHistory = useCallback(async () => {
-    const list = await getLlmHistory()
-    setHistory(list)
-    onCountChange?.(list.length)
-  }, [onCountChange])
-
-  useEffect(() => {
-    loadHistory()
-    LlmQueue.init()
-    const unsubscribe = LlmQueue.subscribe(tasks => {
-      setPendingTasks(tasks)
-      loadHistory()
-    })
-    return unsubscribe
-  }, [loadHistory])
-
-  const handleDeleteItem = async (id: string) => {
-    const updated = await deleteLlmHistoryEntry(id)
-    setHistory(updated)
-    onCountChange?.(updated.length)
-  }
-
-  const handleClearAll = async () => {
-    await clearLlmHistory()
-    setHistory([])
-    onCountChange?.(0)
-  }
+  useFocusEffect(useCallback(() => {
+    dispatch(bindLlmQueue(true))
+  }, [dispatch]))
 
   const filteredPendingTasks = useMemo(() => {
     let result = pendingTasks
@@ -137,9 +113,9 @@ export const LlmLibraryTab: React.FC<Props> = ({
                 <LlmPendingItemCard
                   key={task.id}
                   task={task}
-                  onRetry={taskId => LlmQueue.retryTask(taskId)}
-                  onRetryPart={taskId => LlmQueue.retryTaskTrimmed(taskId)}
-                  onDismiss={taskId => LlmQueue.dismissTask(taskId)}
+                  onRetry={taskId => dispatch(withLlmSession(() => LlmQueue.retryTask(taskId)))}
+                  onRetryPart={taskId => dispatch(withLlmSession(() => LlmQueue.retryTaskTrimmed(taskId)))}
+                  onDismiss={taskId => dispatch(withLlmSession(() => LlmQueue.dismissTask(taskId)))}
                 />
               ))}
             </View>
@@ -151,7 +127,7 @@ export const LlmLibraryTab: React.FC<Props> = ({
             query={search}
             clubTtlMs={clubTtlMs}
             activeDiscussionId={activeDiscussionId}
-            onDelete={handleDeleteItem}
+            onDelete={id => dispatch(withLlmSession(() => deleteLlmHistoryEntry(id)))}
             onUsePrompt={onUsePrompt}
             onNavigateToPost={onNavigateToPost}
           />
@@ -167,7 +143,7 @@ export const LlmLibraryTab: React.FC<Props> = ({
           history.length > 0 ? (
             <View style={{ alignItems: 'center', marginVertical: blocks.large }}>
               <DoubleTapDeleteButton
-                onDelete={handleClearAll}
+                onDelete={() => dispatch(withLlmSession(clearLlmHistory))}
                 label={t('llm.clearAll')}
                 iconSize={fontSizes.p}
                 textStyle={{ fontSize: fontSizes.p, fontWeight: '400' }}

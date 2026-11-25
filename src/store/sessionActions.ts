@@ -109,6 +109,8 @@ const endSession = () =>
     client.dispose()
     const clearing = clearAccountStorage()
     dispatch(sessionPhaseChanged('signingOut'))
+    runtime.stopLlm?.()
+    runtime.stopLlm = undefined
     runtime.stopCustomLists?.()
     runtime.stopCustomLists = undefined
     runtime.stopUnreadCounts?.()

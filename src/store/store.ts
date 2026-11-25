@@ -10,6 +10,7 @@ import { incomingSharesReducer } from './incomingShares'
 import { eventsListReducer } from './eventsList'
 import { eventTimelineReducer } from './eventTimeline'
 import { eventDetailsReducer } from './eventDetails'
+import { llmReducer } from './llm'
 import { notepadReducer } from './notepad'
 import { feedsReducer } from './feeds'
 import { postListsReducer } from './postLists'
@@ -31,6 +32,7 @@ export const createAppStore = (sessionRuntime: SessionRuntime = {}) => configure
     eventTimeline: eventTimelineReducer,
     eventDetails: eventDetailsReducer,
     notepad: notepadReducer,
+    llm: llmReducer,
     incomingShares: incomingSharesReducer,
   },
   middleware: getDefaultMiddleware => getDefaultMiddleware({ thunk: { extraArgument: sessionRuntime } }),

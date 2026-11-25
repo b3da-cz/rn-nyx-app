@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react'
 import { ActivityIndicator, View } from 'react-native'
 import { Text } from 'react-native-paper'
-import { isContextLengthError, LlmPendingTask, Styling, t, useTheme } from '../../lib'
+import { isContextLengthError, LlmQueueItem, Styling, t, useTheme } from '../../lib'
 import { ButtonComponent } from '../ButtonComponent'
 
 type Props = {
-  task: LlmPendingTask
+  task: LlmQueueItem
   onRetry?: (taskId: string) => void
   onRetryPart?: (taskId: string) => void
   onDismiss?: (taskId: string) => void

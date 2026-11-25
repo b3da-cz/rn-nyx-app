@@ -112,9 +112,7 @@ describe('LlmQueue tests', () => {
       },
     ])
 
-    // Force re-init by calling private init
-    // @ts-ignore
-    LlmQueue.isInitialized = false
+    LlmQueue.reset()
     await LlmQueue.init()
 
     const restored = LlmQueue.getPendingTasks().find(t => t.id === 'old-task-1')
