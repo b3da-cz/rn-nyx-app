@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   applyModelChoice,
   applySystemPromptChoice,
@@ -16,14 +16,14 @@ import {
   LlmProviderId,
   LlmQueue,
   LlmRangeSelection,
-  MainContext,
   normalizeLlmProvider,
   Storage,
   syncLlmSelection,
   t,
   trimPostsToContext,
 } from '../../lib'
-import type { MainContextConfig } from '../../lib'
+import { useAppDispatch } from '../../store/hooks'
+import { saveSettings } from '../../store/settingsActions'
 import { useLlmDateFilter } from './useLlmDateFilter'
 
 type Params = {
@@ -45,7 +45,7 @@ type Params = {
 }
 
 export function useLlmAssistant(p: Params) {
-  const context = useContext(MainContext)
+  const dispatch = useAppDispatch()
   const dateFilter = useLlmDateFilter(p.discussionId)
   const { dateFrom, dateTo } = dateFilter
   const [modelId, setModelId] = useState(p.defaultModelId)
@@ -58,7 +58,6 @@ export function useLlmAssistant(p: Params) {
   const systemPromptRef = useRef(p.systemPrompt)
   const modelTouched = useRef(false)
   const promptTouched = useRef(false)
-  const persistQueue = useRef(Promise.resolve())
   const [pendingTasks, setPendingTasks] = useState<LlmPendingTask[]>([])
   const [isLoadingOlder, setIsLoadingOlder] = useState(false)
   const [result, setResult] = useState<{
@@ -116,23 +115,6 @@ export function useLlmAssistant(p: Params) {
     setSystemPrompt(p.systemPrompt)
   }, [p.systemPrompt])
 
-  const persistLlmConfig = (patch: Partial<MainContextConfig>) => {
-    persistQueue.current = persistQueue.current
-      .catch(() => undefined)
-      .then(async () => {
-        try {
-          const stored = (await Storage.getConfig()) || {}
-          await Storage.setConfig({ ...stored, ...patch })
-          if (context?.config) {
-            Object.assign(context.config, patch)
-          }
-        } catch (e) {
-          console.warn('Failed to save LLM default', e)
-        }
-      })
-    return persistQueue.current
-  }
-
   const chooseModel = (id: string, name: string | undefined, saveAsGlobal: boolean) => {
     const applied = applyModelChoice({ id, name: name || id }, saveAsGlobal)
     modelTouched.current = true
@@ -142,14 +124,14 @@ export function useLlmAssistant(p: Params) {
     setIsGlobalModel(saveAsGlobal)
     if (applied.globalModel) {
       const provider = normalizeLlmProvider(p.provider)
-      return persistLlmConfig({
-        selectedLlmModel: applied.globalModel.id,
-        selectedLlmModelName: applied.globalModel.name,
-        llmModels: {
-          ...(context?.config?.llmModels || {}),
-          [provider]: applied.globalModel,
-        },
-      })
+      const model = applied.globalModel
+      return dispatch(saveSettings(current => ({
+        llmModels: { ...current.llmModels, [provider]: model },
+        ...(current.llmProvider === provider && {
+          selectedLlmModel: model.id,
+          selectedLlmModelName: model.name,
+        }),
+      })))
     }
     return Promise.resolve()
   }
@@ -161,7 +143,7 @@ export function useLlmAssistant(p: Params) {
     setSystemPrompt(applied.prompt)
     setIsGlobalSystemPrompt(saveAsDefault)
     if (applied.globalPrompt !== null) {
-      return persistLlmConfig({ llmSystemPrompt: applied.globalPrompt })
+      return dispatch(saveSettings({ llmSystemPrompt: applied.globalPrompt }))
     }
     return Promise.resolve()
   }

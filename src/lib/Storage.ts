@@ -71,7 +71,7 @@ const StorageKeys = {
   customReminders: 'customReminders',
 }
 
-const set = async (key: string, value: any) => {
+const set = async (key: string, value: any, propagateError = false) => {
   try {
     const jsonValue =
       value == null
@@ -93,13 +93,18 @@ const set = async (key: string, value: any) => {
       }
     }
   } catch (e) {
+    if (propagateError) throw e
     console.warn(e)
   }
 }
 
-const get = async (key: string) => {
+const get = async (key: string, propagateError = false) => {
+  const jsonValue = await readRawStorageItem(key, 1, propagateError).catch(error => {
+    if (propagateError) throw error
+    console.warn(error)
+    return null
+  })
   try {
-    const jsonValue = await readRawStorageItem(key)
     return jsonValue != null ? JSON.parse(jsonValue) : null
   } catch (e) {
     console.warn(e)
@@ -111,17 +116,17 @@ const getAuth = async () => get(StorageKeys.auth)
 
 const setAuth = async auth => set(StorageKeys.auth, auth)
 
-const getBlockedUsers = async () => get(StorageKeys.blockedUsers)
+const getBlockedUsers = async () => get(StorageKeys.blockedUsers, true)
 
-const setBlockedUsers = async users => set(StorageKeys.blockedUsers, users)
+const setBlockedUsers = async users => set(StorageKeys.blockedUsers, users, true)
 
-const getFilters = async () => get(StorageKeys.filters)
+const getFilters = async () => get(StorageKeys.filters, true)
 
-const setFilters = async filters => set(StorageKeys.filters, filters)
+const setFilters = async filters => set(StorageKeys.filters, filters, true)
 
-const getConfig = async () => get(StorageKeys.config)
+const getConfig = async () => get(StorageKeys.config, true)
 
-const setConfig = async conf => set(StorageKeys.config, conf)
+const setConfig = async conf => set(StorageKeys.config, conf, true)
 
 const getUser = async () => get(StorageKeys.user)
 
@@ -211,7 +216,7 @@ const getCustomRemindersStore = async (): Promise<any[]> =>
 const setCustomRemindersStore = async (lists: any[]) =>
   set(StorageKeys.customReminders, lists)
 
-const readRawStorageItem = async (key: string, retries = 1): Promise<string | null> => {
+const readRawStorageItem = async (key: string, retries = 1, propagateError = false): Promise<string | null> => {
   if (mmkvInstance) {
     const val = mmkvInstance.getString(key)
     if (val !== undefined) {
@@ -234,8 +239,9 @@ const readRawStorageItem = async (key: string, retries = 1): Promise<string | nu
   } catch (e) {
     if (retries > 0) {
       await new Promise(r => setTimeout(r, 60))
-      return readRawStorageItem(key, retries - 1)
+      return readRawStorageItem(key, retries - 1, propagateError)
     }
+    if (propagateError) throw e
     console.warn(`Storage.getItem error for key "${key}":`, e)
     return null
   }

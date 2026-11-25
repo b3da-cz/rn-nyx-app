@@ -2,10 +2,13 @@ import React, { Component } from 'react'
 import { LayoutAnimation, ScrollView, View } from 'react-native'
 import { Dialog, FAB, Text, TextInput, IconButton } from 'react-native-paper'
 import { androidStackBottomInset, SafeBottom, UserRowComponent } from '../component'
-import { LayoutAnimConf, MainContext, Nyx, Styling, Storage, t, Theme, ThemeAware } from '../lib'
+import { LayoutAnimConf, MainContext, Nyx, Styling, t, Theme, ThemeAware } from '../lib'
+import { useAppDispatch } from '../store/hooks'
+import { saveFilters } from '../store/settingsActions'
+import type { AppDispatch } from '../store/store'
 
 type Props = {
-  onUpdate: Function
+  dispatch: AppDispatch
 }
 type State = {
   isDialogVisible: boolean
@@ -18,9 +21,13 @@ type State = {
   theme?: Theme
 }
 
-export class FilterSettingsDialog extends Component<Props> {
+class FilterDialog extends Component<Props> {
   static contextType = MainContext
+  get appContext() {
+    return this.context as React.ContextType<typeof MainContext>
+  }
   nyx?: Nyx
+  saving = false
   state: State
   constructor(props) {
     super(props)
@@ -40,18 +47,15 @@ export class FilterSettingsDialog extends Component<Props> {
   }
 
   init() {
-    this.nyx = this.context.nyx
+    this.nyx = this.appContext.nyx
   }
 
   showDialog() {
-    this.setState({ isDialogVisible: true })
-    this.loadStorage()
-  }
-
-  async loadStorage() {
-    const filters = (await Storage.getFilters()) || []
-    const blockedUsers = (await Storage.getBlockedUsers()) || []
-    this.setState({ filters, blockedUsers })
+    this.setState({
+      isDialogVisible: true,
+      filters: this.appContext.filters,
+      blockedUsers: this.appContext.blockedUsers,
+    })
   }
 
   async searchUsername(phrase) {
@@ -92,9 +96,17 @@ export class FilterSettingsDialog extends Component<Props> {
     this.setState({ filters: this.state.filters.filter(u => u !== phrase) })
   }
 
-  onUpdate() {
-    this.setState({ isDialogVisible: false })
-    setTimeout(() => this.props.onUpdate({ filters: this.state.filters, blockedUsers: this.state.blockedUsers }), 300)
+  async onUpdate() {
+    if (this.saving) return
+    this.saving = true
+    const { filters, blockedUsers } = this.state
+    try {
+      if (await this.props.dispatch(saveFilters(filters, blockedUsers))) {
+        this.setState({ isDialogVisible: false })
+      }
+    } finally {
+      this.saving = false
+    }
   }
 
   render() {
@@ -186,4 +198,9 @@ export class FilterSettingsDialog extends Component<Props> {
       </SafeBottom>
     )
   }
+}
+
+export function FilterSettingsDialog() {
+  const dispatch = useAppDispatch()
+  return <FilterDialog dispatch={dispatch} />
 }

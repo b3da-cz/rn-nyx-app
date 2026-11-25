@@ -2,7 +2,7 @@
  * @format
  * @flow
  */
-import React, { useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react'
+import React, { useState, useCallback, useEffect, useLayoutEffect, useRef, useMemo } from 'react'
 import type { ReactNode } from 'react'
 import { Linking, LogBox, Platform, StatusBar, ToastAndroid, UIManager, useColorScheme } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
@@ -15,35 +15,14 @@ import { Bugfender } from '@bugfender/rn-bugfender'
 import { AppGuard, confirm, LoaderComponent, NestedBackHandler, RatingPromptComponent, ShareTargetDialog, ShareDestination } from './src/component'
 import {
   createTheme,
-  defaultThemeOptions,
   getInitialShare,
   hydrateLocalLastRead,
   importTheme,
-  initialConfig,
-  initFCM,
   MainContext,
-  MainContextConfig,
   Nyx,
-  normalizeBookmarkSectionFilters,
-  normalizeDiscussionCacheLimit,
-  FETCH_PROGRESS_ENTER_DEFAULT,
-  FETCH_PROGRESS_LISTS_DEFAULT,
-  FETCH_PROGRESS_MORE_DEFAULT,
-  normalizeFetchProgressMode,
-  resolveFetchProgressGlobal,
-  normalizeFingerprintLockMinutes,
-  normalizeImageDownloadMaxKb,
-  normalizeImageFileTimeoutMs,
-  normalizeImageSizeTimeoutMs,
-  setConfiguredImageTimeouts,
   navigationRef,
-  normalizeTimelineVisibleDays,
   openLocalTextFile,
-  setAppLanguage,
   SharedData,
-  canonicalLumoModelId,
-  canonicalLumoModelName,
-  resolveStoredLlmProvider,
   Storage,
   subscribeShareReceived,
   t,
@@ -52,9 +31,13 @@ import {
 } from './src/lib'
 import { Router } from './src/Router'
 import { LoginView } from './src/view'
-import { useAppDispatch } from './src/store/hooks'
+import { useAppDispatch, useAppSelector } from './src/store/hooks'
 import { createAppStore } from './src/store/store'
 import { subscribeUnreadCounts } from './src/store/unreadCounts'
+import { selectBlockedUsers, selectFilters, selectSettings } from './src/store/settings'
+import { hydrateSettings, saveSettings } from './src/store/settingsActions'
+import { subscribeAccountFcm } from './src/store/fcmSettings'
+import { clearAccountStorage } from './src/settings/persistence'
 
 
 LogBox.ignoreLogs([
@@ -79,9 +62,9 @@ const AppContent: () => ReactNode = () => {
   const [confirmationCode, setConfirmationCode] = useState<string>()
   const [isAuthenticated, setIsAuthenticated] = useState(false)
   const [isAppLoaded, setIsAppLoaded] = useState(false)
-  const [config, setConfig] = useState<MainContextConfig>(initialConfig)
-  const [filters, setFilters] = useState([])
-  const [blockedUsers, setBlockedUsers] = useState([])
+  const config = useAppSelector(selectSettings)
+  const filters = useAppSelector(selectFilters)
+  const blockedUsers = useAppSelector(selectBlockedUsers)
   const refs = useRef<any>({}).current
   const systemTheme = useColorScheme()
   const themeType = config.theme === 'system' ? systemTheme : config.theme
@@ -97,6 +80,7 @@ const AppContent: () => ReactNode = () => {
       setConfirmationCode(undefined)
       setIsAuthenticated(false)
       setNyx(new Nyx())
+      void dispatch(hydrateSettings())
     })
     return () => {
       logoutObserver.unsubscribe()
@@ -104,12 +88,27 @@ const AppContent: () => ReactNode = () => {
     }
   }, [dispatch, isAppLoaded, isAuthenticated, nyx])
 
+  const handleDeepLink = useCallback(async (url: string) => {
+    if (url === 'nnn://setdevfilters' || url === 'nnn://setprodfilters') {
+      alert('dev version without blacklist')
+    } else if (url.includes('nnn://theme::')) {
+      const themeOptions = importTheme(url)
+      if (!themeOptions?.primaryColor) {
+        return alert('Chyba formátu nastavení')
+      }
+      const isConfirmed = await confirm('Nastavit vzhled?', JSON.stringify(themeOptions, undefined, 2))
+      if (themeOptions?.primaryColor && isConfirmed) {
+        await dispatch(saveSettings({ themeOptions }))
+      }
+    }
+  }, [dispatch])
+
   useEffect(() => {
     const sub = Linking.addEventListener('url', ({ url }) => handleDeepLink(url))
     return () => {
       sub.remove()
     }
-  }, [])
+  }, [handleDeepLink])
 
   useEffect(() => {
     if (!isAppLoaded || !isAuthenticated) return
@@ -212,8 +211,11 @@ const AppContent: () => ReactNode = () => {
   const initNyx = async (username?: string, isAutologin = true, testToken?: string) => {
     if (!username) {
       const auth = await Storage.getAuth()
-      if (!auth || (auth && !auth.username)) {
-        await Storage.removeAll()
+      if (!auth?.username) {
+        if (auth) {
+          await clearAccountStorage()
+          await dispatch(hydrateSettings())
+        }
         return
       }
       username = auth.username
@@ -248,170 +250,19 @@ const AppContent: () => ReactNode = () => {
     if (auth) {
       auth.isConfirmed = true
       await Storage.setAuth(auth)
-      await Storage.setConfig(config)
       await wait(300)
-      await initFCM(nyx, config, true, true)
+      await dispatch(subscribeAccountFcm(nyx, true))
     }
     setIsAuthenticated(true)
   }
 
-  const loadConfig = async () => {
-    const stored = await Storage.getConfig()
-    let conf = stored || initialConfig
-    setAppLanguage(conf.language || 'auto')
-    const resolvedProvider = resolveStoredLlmProvider(conf)
-    const canonicalModelId =
-      resolvedProvider === 'lumo'
-        ? canonicalLumoModelId(stored?.llmModels?.lumo?.id || stored?.selectedLlmModel)
-        : stored?.selectedLlmModel
-    const canonicalModelName =
-      resolvedProvider === 'lumo'
-        ? canonicalLumoModelName(canonicalModelId)
-        : stored?.selectedLlmModelName
-    if (
-      stored &&
-      (stored.llmProvider !== resolvedProvider ||
-        !stored.llmProviderChosen ||
-        (resolvedProvider === 'lumo' && stored.selectedLlmModel !== canonicalModelId))
-    ) {
-      const llmModels = stored.llmModels && typeof stored.llmModels === 'object' ? { ...stored.llmModels } : {}
-      if (resolvedProvider === 'lumo') {
-        llmModels.lumo = { id: canonicalModelId, name: canonicalModelName }
-      }
-      const nextStored = {
-        ...stored,
-        llmProvider: resolvedProvider,
-        llmProviderChosen: true,
-        ...(resolvedProvider === 'lumo'
-          ? {
-              selectedLlmModel: canonicalModelId,
-              selectedLlmModelName: canonicalModelName,
-              llmModels,
-            }
-          : {}),
-      }
-      await Storage.setConfig(nextStored)
-      conf = nextStored
-    }
-    setConfiguredImageTimeouts(
-      normalizeImageFileTimeoutMs(conf.imageFileTimeoutMs),
-      normalizeImageSizeTimeoutMs(conf.imageSizeTimeoutMs),
-    )
-    setConfig({
-      isLoaded: true,
-      isBookmarksEnabled: conf.isBookmarksEnabled === undefined ? true : !!conf.isBookmarksEnabled,
-      isBottomTabs: conf.isBottomTabs === undefined ? true : !!conf.isBottomTabs,
-      isNavbarExpandEnabled:
-        conf.isNavbarExpandEnabled === undefined ? false : !!conf.isNavbarExpandEnabled,
-      isHistoryEnabled: conf.isHistoryEnabled === undefined ? true : !!conf.isHistoryEnabled,
-      isSearchEnabled: conf?.isSearchEnabled !== undefined ? !!conf.isSearchEnabled : true,
-      isLastEnabled: conf?.isLastEnabled !== undefined ? !!conf.isLastEnabled : true,
-      isRemindersEnabled: conf?.isRemindersEnabled !== undefined ? !!conf.isRemindersEnabled : true,
-      isEventsEnabled: conf?.isEventsEnabled !== undefined ? !!conf.isEventsEnabled : true,
-      isEventFriendBadgesEnabled:
-        conf?.isEventFriendBadgesEnabled !== undefined ? !!conf.isEventFriendBadgesEnabled : true,
-      isEventSelfIconEnabled: conf?.isEventSelfIconEnabled !== undefined ? !!conf.isEventSelfIconEnabled : true,
-      eventTimelineVisibleDays: normalizeTimelineVisibleDays(conf?.eventTimelineVisibleDays),
-      isNavGesturesEnabled: conf.isNavGesturesEnabled === undefined ? false : !!conf.isNavGesturesEnabled,
-      isShowingReadOnLists: conf.isShowingReadOnLists === undefined ? true : !!conf.isShowingReadOnLists,
-      isSwipeablePostHeader: conf.isSwipeablePostHeader === undefined ? true : !!conf.isSwipeablePostHeader,
-      isLocalLastReadEnabled: conf.isLocalLastReadEnabled === undefined ? true : !!conf.isLocalLastReadEnabled,
-      isTextSelectionEnabled: conf.isTextSelectionEnabled === undefined ? true : !!conf.isTextSelectionEnabled,
-      isPostMarkdownEnabled: conf.isPostMarkdownEnabled === undefined ? true : !!conf.isPostMarkdownEnabled,
-      isUploadVideoTagEnabled:
-        conf.isUploadVideoTagEnabled === undefined ? true : !!conf.isUploadVideoTagEnabled,
-      isFingerprintLockEnabled: !!conf.isFingerprintLockEnabled,
-      fingerprintLockMinutes: normalizeFingerprintLockMinutes(conf.fingerprintLockMinutes),
-      isAppCoverEnabled: !!conf.isAppCoverEnabled,
-      isUnreadToggleEnabled: conf.isUnreadToggleEnabled === undefined ? true : !!conf.isUnreadToggleEnabled,
-      isBookmarkSectionReadFilterEnabled:
-        conf.isBookmarkSectionReadFilterEnabled === undefined ? true : !!conf.isBookmarkSectionReadFilterEnabled,
-      imageDownloadMaxKb: normalizeImageDownloadMaxKb(conf.imageDownloadMaxKb),
-      imageFileTimeoutMs: normalizeImageFileTimeoutMs(conf.imageFileTimeoutMs),
-      imageSizeTimeoutMs: normalizeImageSizeTimeoutMs(conf.imageSizeTimeoutMs),
-      isDiscussionCacheEnabled: conf.isDiscussionCacheEnabled !== false,
-      discussionCacheLimit: normalizeDiscussionCacheLimit(conf.discussionCacheLimit),
-      isFetchProgressEnabled: resolveFetchProgressGlobal(conf) !== 'off',
-      fetchProgress: resolveFetchProgressGlobal(conf),
-      fetchProgressEnter: normalizeFetchProgressMode(conf.fetchProgressEnter, FETCH_PROGRESS_ENTER_DEFAULT),
-      fetchProgressMore: normalizeFetchProgressMode(conf.fetchProgressMore, FETCH_PROGRESS_MORE_DEFAULT),
-      fetchProgressLists: normalizeFetchProgressMode(conf.fetchProgressLists, FETCH_PROGRESS_LISTS_DEFAULT),
-      settingsSectionsOpen:
-        conf.settingsSectionsOpen && typeof conf.settingsSectionsOpen === 'object' ? conf.settingsSectionsOpen : {},
-      initialRouteName: conf.initialRouteName === undefined ? 'historyStack' : conf.initialRouteName,
-      shownCategories: conf.shownCategories || [],
-      bookmarkSectionFilters: normalizeBookmarkSectionFilters(conf.bookmarkSectionFilters),
-      fcmToken: conf.fcmToken,
-      isFCMSubscribed: conf.isFCMSubscribed === undefined ? false : !!conf.isFCMSubscribed,
-      isLlmEnabled: conf.isLlmEnabled === undefined ? false : !!conf.isLlmEnabled,
-      isLlmUserAvatarsEnabled: conf.isLlmUserAvatarsEnabled === undefined ? true : !!conf.isLlmUserAvatarsEnabled,
-      llmProvider: resolvedProvider,
-      llmProviderChosen: true,
-      openRouterApiKey: conf.openRouterApiKey || '',
-      openaiApiKey: conf.openaiApiKey || '',
-      openaiBaseUrl: conf.openaiBaseUrl || '',
-      llmModels: conf.llmModels && typeof conf.llmModels === 'object' ? conf.llmModels : {},
-      selectedLlmModel:
-        resolvedProvider === 'lumo' ? canonicalLumoModelId(conf.selectedLlmModel) : conf.selectedLlmModel || '',
-      selectedLlmModelName:
-        resolvedProvider === 'lumo' ? canonicalLumoModelName(conf.selectedLlmModel) : conf.selectedLlmModelName || '',
-      llmSystemPrompt: conf.llmSystemPrompt || '',
-      theme: conf.theme === undefined ? 'system' : conf.theme,
-      themeOptions: conf.themeOptions === undefined ? { ...defaultThemeOptions } : conf.themeOptions,
-      language: conf.language || 'auto',
-    })
-    return conf
-  }
-
-  const loadFilters = async () => {
-    const f = (await Storage.getFilters()) || []
-    setFilters(f)
-    return f
-  }
-
-  const loadBlockedUsers = async () => {
-    const f = (await Storage.getBlockedUsers()) || []
-    setBlockedUsers(f)
-    return f
-  }
-
-  const loadStorage = async ({ getConfig = true, getFilters = true, getBlockedUsers = true }) => {
-    await hydrateLocalLastRead().catch(() => {})
-    return {
-      config: getConfig ? await loadConfig() : config,
-      filters: getFilters ? await loadFilters() : filters,
-      blockedUsers: getBlockedUsers ? await loadBlockedUsers() : blockedUsers,
-    }
-  }
-
-  const handleDeepLink = async (url: string) => {
-    if (url === 'nnn://setdevfilters' || url === 'nnn://setprodfilters') {
-      alert('dev version without blacklist')
-    } else if (url.includes('nnn://theme::')) {
-      // const themeOptions = JSON.parse(decodeURIComponent(url.split('::')[1]))
-      const themeOptions = importTheme(url)
-      if (!themeOptions?.primaryColor) {
-        return alert('Chyba formátu nastavení')
-      }
-      const isConfirmed = await confirm('Nastavit vzhled?', JSON.stringify(themeOptions, undefined, 2))
-      if (themeOptions?.primaryColor && isConfirmed) {
-        const c = (await Storage.getConfig()) || []
-        const nextC = { ...c, themeOptions }
-        await Storage.setConfig(nextC)
-        setConfig(nextC)
-        await wait(300)
-      }
-    }
-  }
-
   const init = async () => {
     await hydrateLocalLastRead().catch(() => {})
-    const conf = await loadConfig()
+    await dispatch(hydrateSettings())
     const isAuth = await initNyx()
     if (isAuth) {
-      await initFCM(nyx, conf, isAuth)
+      await dispatch(subscribeAccountFcm(nyx))
     }
-    await loadStorage({ getConfig: false })
     setIsAppLoaded(true)
     setTimeout(() => {
       RNBootSplash.hide({ fade: true })
@@ -422,17 +273,20 @@ const AppContent: () => ReactNode = () => {
     }
   }
 
-  if (!config.isLoaded) {
-    init()
-  }
+  const bootstrap = useRef<(() => Promise<void>) | null>(init)
+  useEffect(() => {
+    const start = bootstrap.current
+    bootstrap.current = null
+    void start?.()
+  }, [])
 
   const theme = useMemo(
     () => createTheme({ ...config.themeOptions, isDarkTheme: themeType === 'dark' }),
     [config.themeOptions, themeType],
   )
   const mainContextValue = useMemo(
-    () => ({ config, nyx, filters, blockedUsers, theme, refs }),
-    [config, nyx, filters, blockedUsers, theme, refs],
+    () => ({ config, nyx, filters, blockedUsers, theme, refs, settingsDispatch: dispatch }),
+    [config, nyx, filters, blockedUsers, theme, refs, dispatch],
   )
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -453,8 +307,6 @@ const AppContent: () => ReactNode = () => {
                     nyx={nyx}
                     refs={refs}
                     theme={theme}
-                    onConfigReload={() => loadConfig()}
-                    onFiltersReload={() => loadStorage({ getConfig: false })}
                   />
                 </NavigationContainer>
                 <RatingPromptComponent

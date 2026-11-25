@@ -1,3 +1,4 @@
+import { saveSettings } from '../store/settingsActions'
 import React from 'react'
 import { LayoutAnimation, SectionList, View } from 'react-native'
 import { DiscussionRowComponent, SectionHeaderComponent } from '../component'
@@ -16,7 +17,6 @@ import {
   readDiscussionListCache,
   recountDiscussionList,
   rememberBookmarksOnList,
-  Storage,
   updateDiscussionListCache,
   Theme,
 } from '../lib'
@@ -61,7 +61,7 @@ export class BookmarksView extends BaseDiscussionListView<Props> {
   }
 
   featureEnabled() {
-    const value = this.context?.config?.isBookmarkSectionReadFilterEnabled
+    const value = this.appContext?.config?.isBookmarkSectionReadFilterEnabled
     if (value === undefined) {
       return this.sectionFilterEnabled
     }
@@ -73,7 +73,7 @@ export class BookmarksView extends BaseDiscussionListView<Props> {
       return
     }
     this.ready = true
-    const config = this.context?.config || this.config || {}
+    const config = this.appContext?.config || this.config || {}
     this.showingRead = config.isShowingReadOnLists === undefined ? true : !!config.isShowingReadOnLists
     this.sectionFilters = normalizeBookmarkSectionFilters(config.bookmarkSectionFilters)
     this.sectionFilterEnabled = config.isBookmarkSectionReadFilterEnabled !== false
@@ -82,7 +82,7 @@ export class BookmarksView extends BaseDiscussionListView<Props> {
   }
 
   syncSharedSettings() {
-    const config = this.context?.config
+    const config = this.appContext?.config
     if (!config?.isLoaded) {
       return
     }
@@ -118,7 +118,7 @@ export class BookmarksView extends BaseDiscussionListView<Props> {
   }
 
   cacheOn() {
-    return this.context?.config?.isDiscussionCacheEnabled !== false
+    return this.appContext?.config?.isDiscussionCacheEnabled !== false
   }
 
   showBookmarks(bookmarks, reminderCount, includeSeen, isAnimated = false) {
@@ -128,7 +128,7 @@ export class BookmarksView extends BaseDiscussionListView<Props> {
       title: b.category.category_name,
       data: applyLocalLastReadToDiscussions(
         filterDiscussions(recountDiscussionList(b.bookmarks), this.filters),
-        this.context?.config,
+        this.appContext?.config,
       ),
     }))
     if (this.shownCategories.length === 0) {
@@ -169,7 +169,7 @@ export class BookmarksView extends BaseDiscussionListView<Props> {
     }
     const includeSeen =
       bookmarkFetchIncludesSeen(this.sectionFilterEnabled, this.showingRead, this.sectionFilters) ||
-      hasAnyLocalLastRead(this.context?.config)
+      hasAnyLocalLastRead(this.appContext?.config)
     this.nyx?.holdErrors()
     let servedFromCache = false
     try {
@@ -220,7 +220,7 @@ export class BookmarksView extends BaseDiscussionListView<Props> {
       if (this.state.sectionedBookmarks?.some(section => section.data?.length)) {
         const sectionedBookmarks = this.state.sectionedBookmarks.map(section => ({
           ...section,
-          data: applyLocalLastReadToDiscussions(section.data, this.context?.config),
+          data: applyLocalLastReadToDiscussions(section.data, this.appContext?.config),
         }))
         this.setState({ sectionedBookmarks, isFetching: false })
         servedFromCache = true
@@ -250,15 +250,6 @@ export class BookmarksView extends BaseDiscussionListView<Props> {
     this.setState({ shownCategories })
   }
 
-  async persistSectionReadFilters(sectionReadFilters) {
-    if (this.context?.config) {
-      this.context.config.bookmarkSectionFilters = sectionReadFilters
-    }
-    const config = await Storage.getConfig()
-    config.bookmarkSectionFilters = sectionReadFilters
-    await Storage.setConfig(config)
-  }
-
   cycleSectionFilter(title: string) {
     if (!this.featureEnabled()) {
       return
@@ -272,7 +263,12 @@ export class BookmarksView extends BaseDiscussionListView<Props> {
       sectionFilters[title] = next
     }
     this.sectionFilters = sectionFilters
-    this.persistSectionReadFilters(sectionFilters)
+    void this.appContext.settingsDispatch?.(saveSettings(({ bookmarkSectionFilters }) => {
+      const filters = { ...bookmarkSectionFilters }
+      if (next === 'all') delete filters[title]
+      else filters[title] = next
+      return { bookmarkSectionFilters: filters }
+    }))
     LayoutAnimation.configureNext(LayoutAnimConf.easeInEaseOut)
     const needsSeen = bookmarkFetchIncludesSeen(true, this.showingRead, sectionFilters)
     this.setState({ sectionReadFilters: sectionFilters }, () => {
@@ -319,7 +315,7 @@ export class BookmarksView extends BaseDiscussionListView<Props> {
   )
 
   render() {
-    const theme = this.context?.theme || this.state.theme
+    const theme = this.appContext?.theme || this.state.theme
     const { shownCategories, sectionedBookmarks, sectionReadFilters, isShowingRead, isFetching } = this.state
     if (!theme) {
       return null

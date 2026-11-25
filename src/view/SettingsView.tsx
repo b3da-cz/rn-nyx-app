@@ -1,5 +1,12 @@
 import React, { Component } from 'react'
 import { ActivityIndicator, Dimensions, FlatList, Keyboard, LayoutAnimation, Modal, SafeAreaView, ScrollView, TextInput, TouchableOpacity, View } from 'react-native'
+import { useAppDispatch, useAppSelector } from '../store/hooks'
+import { selectSettings } from '../store/settings'
+import { saveSettings, type SettingsUpdate } from '../store/settingsActions'
+import { subscribeAccountFcm, unsubscribeAccountFcm } from '../store/fcmSettings'
+import type { AppDispatch } from '../store/store'
+import type { AppSettings } from '../settings/config'
+import { getLlmCredentials } from '../settings/persistence'
 import { Text, TouchableRipple } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/Feather'
 import {
@@ -23,7 +30,6 @@ import {
   LlmSavedModels,
   normalizeLlmProvider,
   normalizeOpenAiBaseUrl,
-  resolveStoredLlmProvider,
   openAiBaseUrlError,
   IMAGE_DOWNLOAD_LIMITS_KB,
   IMAGE_DOWNLOAD_OFF,
@@ -32,8 +38,6 @@ import {
   Storage,
   t,
   Theme,
-  initFCM,
-  unregisterFCM,
   Nyx,
   authenticateFingerprint,
   FINGERPRINT_LOCK_MINUTES,
@@ -56,16 +60,13 @@ import {
   FeedCacheKind,
   normalizeDiscussionCacheLimit,
   normalizeFetchProgressMode,
-  resolveFetchProgressGlobal,
   normalizeFingerprintLockMinutes,
   normalizeImageDownloadMaxKb,
   normalizeImageFileTimeoutMs,
   normalizeImageSizeTimeoutMs,
-  setConfiguredImageTimeouts,
   IMAGE_BYTE_FETCH_TIMEOUT_MS,
   IMAGE_SIZE_TIMEOUT_MS,
   normalizeTimelineVisibleDays,
-  setAppLanguage,
   uploadSizeLabel,
   timelineVisibleDayOptions,
   useTheme,
@@ -151,40 +152,15 @@ const SettingsSelectRow = ({
 }
 
 type Props = {
-  config: any
+  config: AppSettings
+  dispatch: AppDispatch
   navigation?: any
-  onConfigChange: Function
-  onFiltersChange: Function
 }
 type State = {
   isFetching: boolean
-  isBookmarksEnabled: boolean
-  isBottomTabs: boolean
-  isNavbarExpandEnabled: boolean
-  isHistoryEnabled: boolean
-  isSearchEnabled: boolean
-  isLastEnabled: boolean
-  isRemindersEnabled: boolean
-  isEventsEnabled: boolean
-  isEventFriendBadgesEnabled: boolean
-  isEventSelfIconEnabled: boolean
-  eventTimelineVisibleDays: number
-  isNavGesturesEnabled: boolean
-  isUnreadToggleEnabled: boolean
-  isBookmarkSectionReadFilterEnabled: boolean
-  isSwipeablePostHeader: boolean
-  isLocalLastReadEnabled: boolean
-  isTextSelectionEnabled: boolean
-  isPostMarkdownEnabled: boolean
-  isUploadVideoTagEnabled: boolean
-  isFingerprintLockEnabled: boolean
-  fingerprintLockMinutes: number
-  isAppCoverEnabled: boolean
   hasFingerprint: boolean
-  imageDownloadMaxKb: number | null
   imageFileTimeoutMs: number | string
   imageSizeTimeoutMs: number | string
-  isDiscussionCacheEnabled: boolean
   discussionCacheLimit: number | string
   discussionCacheReport: {
     bytes: number
@@ -198,22 +174,9 @@ type State = {
   } | null
   isDiscussionCacheClubsVisible: boolean
   confirmingCacheClubId?: string | null
-  isFetchProgressEnabled: boolean
-  fetchProgress: string
-  fetchProgressEnter: string
-  fetchProgressMore: string
-  fetchProgressLists: string
-  settingsSectionsOpen: Record<string, boolean>
-  initialRouteName: string
-  isLlmEnabled: boolean
-  isLlmUserAvatarsEnabled: boolean
-  llmProvider: LlmProviderId
   openRouterApiKey: string
   openaiApiKey: string
   openaiBaseUrl: string
-  llmModels: LlmSavedModels
-  selectedLlmModel: string
-  selectedLlmModelName: string
   isFetchingModels: boolean
   keyboardPad: number
   models: OpenRouterModel[]
@@ -223,9 +186,8 @@ type State = {
   theme: Theme
   username: string
   isVisible: boolean
-  language: string
 }
-export class SettingsView extends Component<Props> {
+class SettingsScreen extends Component<Props> {
   static contextType = MainContext
   nyx?: Nyx
   unsubscribeFocus?: () => void
@@ -241,10 +203,21 @@ export class SettingsView extends Component<Props> {
   keyboardFrame?: { screenY?: number; height?: number }
   keyboardShowSub?: { remove: () => void }
   keyboardHideSub?: { remove: () => void }
-  state: Readonly<Partial<State>> = {}
-  constructor(props) {
-    super(props)
-    this.loadSettings()
+  state: Readonly<Partial<State>> = {
+    isFetching: false,
+    hasFingerprint: false,
+    discussionCacheReport: null,
+    isDiscussionCacheClubsVisible: false,
+    confirmingCacheClubId: null,
+    ...getLlmCredentials(),
+    isFetchingModels: false,
+    keyboardPad: 0,
+    models: [],
+    isModelPickerVisible: false,
+    isSystemPromptDialogVisible: false,
+    llmError: null,
+    username: '',
+    isVisible: true,
   }
 
   componentDidMount() {
@@ -265,14 +238,13 @@ export class SettingsView extends Component<Props> {
     hasFingerprintSensor().then(hasFingerprint => this.setState({ hasFingerprint }))
     this.loadDiscussionCacheReport()
     this.unsubscribeFocus = this.props.navigation?.addListener('focus', () => {
-      this.refreshTimelineDays()
       this.loadDiscussionCacheReport()
       this.loadCachedModels()
     })
   }
 
   llmProvider(): LlmProviderId {
-    return normalizeLlmProvider(this.state.llmProvider)
+    return normalizeLlmProvider(this.props.config.llmProvider)
   }
 
   async loadCachedModels() {
@@ -482,114 +454,8 @@ export class SettingsView extends Component<Props> {
     return many
   }
 
-  async refreshTimelineDays() {
-    const conf = await Storage.getConfig()
-    const days = normalizeTimelineVisibleDays(conf?.eventTimelineVisibleDays)
-    if (days !== this.state.eventTimelineVisibleDays) {
-      this.setState({ eventTimelineVisibleDays: days })
-    }
-  }
-
   setTheme() {
     this.setState({ theme: this.context.theme })
-  }
-
-  async loadSettings() {
-    let { config } = this.props
-    if (!config) {
-      config = await Storage.getConfig()
-    }
-    this.state = {
-      isFetching: false,
-      isBookmarksEnabled: config?.isBookmarksEnabled !== undefined ? !!config.isBookmarksEnabled : true,
-      isBottomTabs: config?.isBottomTabs !== undefined ? !!config.isBottomTabs : true,
-      isNavbarExpandEnabled:
-        config?.isNavbarExpandEnabled !== undefined ? !!config.isNavbarExpandEnabled : false,
-      isHistoryEnabled: config?.isHistoryEnabled !== undefined ? !!config.isHistoryEnabled : true,
-      isSearchEnabled: config?.isSearchEnabled !== undefined ? !!config.isSearchEnabled : true,
-      isLastEnabled: config?.isLastEnabled !== undefined ? !!config.isLastEnabled : true,
-      isRemindersEnabled: config?.isRemindersEnabled !== undefined ? !!config.isRemindersEnabled : true,
-      isEventsEnabled: config?.isEventsEnabled !== undefined ? !!config.isEventsEnabled : true,
-      isEventFriendBadgesEnabled:
-        config?.isEventFriendBadgesEnabled !== undefined ? !!config.isEventFriendBadgesEnabled : true,
-      isEventSelfIconEnabled: config?.isEventSelfIconEnabled !== undefined ? !!config.isEventSelfIconEnabled : true,
-      eventTimelineVisibleDays: normalizeTimelineVisibleDays(config?.eventTimelineVisibleDays),
-      isNavGesturesEnabled: config.isNavGesturesEnabled === undefined ? false : !!config.isNavGesturesEnabled,
-      isUnreadToggleEnabled: config.isUnreadToggleEnabled === undefined ? true : !!config.isUnreadToggleEnabled,
-      isBookmarkSectionReadFilterEnabled:
-        config.isBookmarkSectionReadFilterEnabled === undefined ? true : !!config.isBookmarkSectionReadFilterEnabled,
-      isSwipeablePostHeader: config.isSwipeablePostHeader === undefined ? true : !!config.isSwipeablePostHeader,
-      isLocalLastReadEnabled: config.isLocalLastReadEnabled === undefined ? true : !!config.isLocalLastReadEnabled,
-      isTextSelectionEnabled: config.isTextSelectionEnabled === undefined ? true : !!config.isTextSelectionEnabled,
-      isPostMarkdownEnabled: config.isPostMarkdownEnabled === undefined ? true : !!config.isPostMarkdownEnabled,
-      isUploadVideoTagEnabled:
-        config.isUploadVideoTagEnabled === undefined ? true : !!config.isUploadVideoTagEnabled,
-      isFingerprintLockEnabled: !!config?.isFingerprintLockEnabled,
-      fingerprintLockMinutes: normalizeFingerprintLockMinutes(config?.fingerprintLockMinutes),
-      isAppCoverEnabled: !!config?.isAppCoverEnabled,
-      hasFingerprint: false,
-      imageDownloadMaxKb: normalizeImageDownloadMaxKb(config?.imageDownloadMaxKb),
-      imageFileTimeoutMs: normalizeImageFileTimeoutMs(config?.imageFileTimeoutMs),
-      imageSizeTimeoutMs: normalizeImageSizeTimeoutMs(config?.imageSizeTimeoutMs),
-      isDiscussionCacheEnabled: config?.isDiscussionCacheEnabled !== false,
-      discussionCacheLimit: normalizeDiscussionCacheLimit(config?.discussionCacheLimit),
-      discussionCacheReport: null,
-      isDiscussionCacheClubsVisible: false,
-      confirmingCacheClubId: null,
-      isFetchProgressEnabled: resolveFetchProgressGlobal(config) !== 'off',
-      fetchProgress: resolveFetchProgressGlobal(config),
-      fetchProgressEnter: normalizeFetchProgressMode(config?.fetchProgressEnter, FETCH_PROGRESS_ENTER_DEFAULT),
-      fetchProgressMore: normalizeFetchProgressMode(config?.fetchProgressMore, FETCH_PROGRESS_MORE_DEFAULT),
-      fetchProgressLists: normalizeFetchProgressMode(config?.fetchProgressLists, FETCH_PROGRESS_LISTS_DEFAULT),
-      settingsSectionsOpen:
-        config?.settingsSectionsOpen && typeof config.settingsSectionsOpen === 'object'
-          ? config.settingsSectionsOpen
-          : {},
-      initialRouteName: config?.initialRouteName || 'historyStack',
-      isLlmEnabled: !!config?.isLlmEnabled,
-      isLlmUserAvatarsEnabled:
-        config?.isLlmUserAvatarsEnabled !== undefined ? !!config.isLlmUserAvatarsEnabled : true,
-      llmProvider: resolveStoredLlmProvider(config),
-      openRouterApiKey: config?.openRouterApiKey || '',
-      openaiApiKey: config?.openaiApiKey || '',
-      openaiBaseUrl: config?.openaiBaseUrl || '',
-      llmModels: this.llmModelsFromConfig(config),
-      selectedLlmModel:
-        resolveStoredLlmProvider(config) === 'lumo'
-          ? canonicalLumoModelId(config?.llmModels?.lumo?.id || config?.selectedLlmModel)
-          : config?.selectedLlmModel || '',
-      selectedLlmModelName:
-        resolveStoredLlmProvider(config) === 'lumo'
-          ? canonicalLumoModelName(config?.llmModels?.lumo?.id || config?.selectedLlmModel)
-          : config?.selectedLlmModelName || '',
-      isFetchingModels: false,
-      keyboardPad: 0,
-      models: [],
-      isModelPickerVisible: false,
-      isSystemPromptDialogVisible: false,
-      llmError: null,
-      username: '',
-      isVisible: true,
-      language: config?.language || 'auto',
-    }
-  }
-
-  llmModelsFromConfig(config?: any): LlmSavedModels {
-    const stored: LlmSavedModels =
-      config?.llmModels && typeof config.llmModels === 'object' ? { ...config.llmModels } : {}
-    const provider = resolveStoredLlmProvider(config)
-    if (provider === 'lumo') {
-      const id = canonicalLumoModelId(stored?.lumo?.id || config?.selectedLlmModel)
-      stored.lumo = { id, name: canonicalLumoModelName(id) }
-      return stored
-    }
-    if (!stored[provider] && config?.selectedLlmModel) {
-      stored[provider] = {
-        id: config.selectedLlmModel,
-        name: config.selectedLlmModelName || config.selectedLlmModel,
-      }
-    }
-    return stored
   }
 
   llmProviderLabel(provider: LlmProviderId = this.llmProvider()): string {
@@ -602,11 +468,11 @@ export class SettingsView extends Component<Props> {
     return t('profile.llm.providerOpenRouter') || 'OpenRouter'
   }
 
-  async fetchModels(options?: { keepSelection?: boolean }): Promise<OpenRouterModel[] | null> {
-    const provider = this.llmProvider()
+  async fetchModels(options?: { keepSelection?: boolean; provider?: LlmProviderId }): Promise<OpenRouterModel[] | null> {
+    const provider = options?.provider || this.llmProvider()
     this.llmListProvider = provider
     const apiKey = provider === 'openai' ? this.state.openaiApiKey || '' : this.state.openRouterApiKey || ''
-    const baseUrl = this.state.openaiBaseUrl || ''
+    const baseUrl = (this.state.openaiBaseUrl ?? this.props.config.openaiBaseUrl) || ''
     if (provider === 'openai') {
       const endpointError = openAiBaseUrlError(baseUrl)
       if (endpointError) {
@@ -644,9 +510,9 @@ export class SettingsView extends Component<Props> {
       if (
         !options?.keepSelection &&
         this.llmListProvider === provider &&
-        (ignoreStored || !this.state.selectedLlmModel)
+        (ignoreStored || !this.props.config.selectedLlmModel)
       ) {
-        await this.onSelectModel(models[0])
+        await this.onSelectModel(models[0], provider)
       }
       return models
     } catch (e: any) {
@@ -661,45 +527,39 @@ export class SettingsView extends Component<Props> {
     }
   }
 
-  async onSelectModel(model: OpenRouterModel) {
-    const provider = this.llmProvider()
-    const llmModels: LlmSavedModels = {
-      ...(this.state.llmModels || {}),
-      [provider]: { id: model.id, name: model.name || model.id },
-    }
-    await this.setOptions({
-      selectedLlmModel: model.id,
-      selectedLlmModelName: model.name || model.id,
-      llmModels,
-    })
-    this.setState({ isModelPickerVisible: false })
+  async onSelectModel(model: OpenRouterModel, provider = this.llmProvider()) {
+    const selected = { id: model.id, name: model.name || model.id }
+    const saved = await this.setOptions(current => ({
+      llmModels: { ...current.llmModels, [provider]: selected },
+      ...(current.llmProvider === provider && {
+        selectedLlmModel: selected.id,
+        selectedLlmModelName: selected.name,
+      }),
+    }))
+    if (saved) this.setState({ isModelPickerVisible: false })
   }
 
   async persistOpenAiCredentials() {
-    const nextUrl = this.state.openaiBaseUrl || ''
-    const nextKey = this.state.openaiApiKey || ''
-    const conf = (await Storage.getConfig()) || {}
-    const urlChanged = normalizeOpenAiBaseUrl(nextUrl) !== normalizeOpenAiBaseUrl(conf.openaiBaseUrl || '')
-    const patch: Record<string, any> = {
-      openaiBaseUrl: nextUrl,
-      openaiApiKey: nextKey,
-    }
+    const openaiBaseUrl = this.state.openaiBaseUrl ?? this.props.config.openaiBaseUrl ?? ''
+    const openaiApiKey = this.state.openaiApiKey || ''
+    const urlChanged = normalizeOpenAiBaseUrl(openaiBaseUrl) !== normalizeOpenAiBaseUrl(this.props.config.openaiBaseUrl || '')
     if (urlChanged) {
       await Storage.setCachedLlmModels([], 'openai')
-      const llmModels: LlmSavedModels = { ...(this.state.llmModels || conf.llmModels || {}) }
-      delete llmModels.openai
-      patch.llmModels = llmModels
-      if (this.llmProvider() === 'openai') {
-        patch.selectedLlmModel = ''
-        patch.selectedLlmModelName = ''
-      }
     }
-    if (urlChanged && this.llmProvider() === 'openai') {
+    const saved = await this.setOptions(current => {
+      const patch = { openaiBaseUrl, openaiApiKey }
+      if (!urlChanged) return patch
+      const llmModels = { ...current.llmModels }
+      delete llmModels.openai
+      return {
+        ...patch,
+        llmModels,
+        ...(current.llmProvider === 'openai' && { selectedLlmModel: '', selectedLlmModelName: '' }),
+      }
+    })
+    if (saved && urlChanged && this.llmProvider() === 'openai') {
       this.llmIgnoreStoredModel = true
       this.llmListProvider = 'openai'
-    }
-    await this.setOptions(patch)
-    if (urlChanged && this.llmProvider() === 'openai') {
       this.setState({ models: [], llmError: null, isModelPickerVisible: false })
     }
   }
@@ -712,25 +572,28 @@ export class SettingsView extends Component<Props> {
     }
     this.llmListProvider = next
     this.llmIgnoreStoredModel = false
-    const llmModels: LlmSavedModels = { ...(this.state.llmModels || {}) }
-    if (this.state.selectedLlmModel) {
-      llmModels[current] = {
-        id: this.state.selectedLlmModel,
-        name: this.state.selectedLlmModelName || this.state.selectedLlmModel,
+    const saved = await this.setOptions(config => {
+      const previous = normalizeLlmProvider(config.llmProvider)
+      const llmModels: LlmSavedModels = { ...config.llmModels }
+      if (config.selectedLlmModel) {
+        llmModels[previous] = {
+          id: config.selectedLlmModel,
+          name: config.selectedLlmModelName || config.selectedLlmModel,
+        }
       }
-    }
-    if (next === 'lumo') {
-      const id = canonicalLumoModelId(llmModels.lumo?.id || this.state.selectedLlmModel)
-      llmModels.lumo = { id, name: canonicalLumoModelName(id) }
-    }
-    const restored = next === 'lumo' ? llmModels.lumo : llmModels[next]
-    await this.setOptions({
-      llmProvider: next,
-      llmProviderChosen: true,
-      llmModels,
-      selectedLlmModel: restored?.id || '',
-      selectedLlmModelName: restored?.name || '',
+      if (next === 'lumo') {
+        const id = canonicalLumoModelId(llmModels.lumo?.id || config.selectedLlmModel)
+        llmModels.lumo = { id, name: canonicalLumoModelName(id) }
+      }
+      return {
+        llmProvider: next,
+        llmProviderChosen: true,
+        llmModels,
+        selectedLlmModel: llmModels[next]?.id || '',
+        selectedLlmModelName: llmModels[next]?.name || '',
+      }
     })
+    if (!saved || this.llmListProvider !== next) return
     this.setState({ models: [], llmError: null, isModelPickerVisible: false })
     try {
       const cached = await Storage.getCachedLlmModels(next)
@@ -738,7 +601,7 @@ export class SettingsView extends Component<Props> {
       if (this.llmListProvider === next && Array.isArray(cached) && hasLumo && cached.length > 0) {
         this.setState({ models: cached })
       } else if (next === 'lumo') {
-        void this.fetchModels({ keepSelection: true })
+        void this.fetchModels({ keepSelection: true, provider: next })
       }
     } catch (e) {
       console.warn('Failed to load cached LLM models', e)
@@ -746,53 +609,37 @@ export class SettingsView extends Component<Props> {
   }
 
   settingsSectionOpen(id: string) {
-    return this.state.settingsSectionsOpen?.[id] !== false
+    return this.props.config.settingsSectionsOpen?.[id] !== false
   }
 
   toggleSettingsSection(id: string) {
-    const current = this.state.settingsSectionsOpen || {}
-    const next = { ...current, [id]: current[id] === false }
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut)
-    this.setOption('settingsSectionsOpen', next)
+    void this.setOptions(({ settingsSectionsOpen }) => ({
+      settingsSectionsOpen: { ...settingsSectionsOpen, [id]: settingsSectionsOpen[id] === false },
+    }))
   }
 
-  async setOptions(patch: Record<string, any>) {
-    const conf = (await Storage.getConfig()) || {}
-    this.setState(patch)
-    Object.assign(conf, patch)
-    if (patch.imageFileTimeoutMs !== undefined || patch.imageSizeTimeoutMs !== undefined) {
-      setConfiguredImageTimeouts(conf.imageFileTimeoutMs, conf.imageSizeTimeoutMs)
-    }
-    await Storage.setConfig(conf)
-    this.props.onConfigChange()
+  setOptions(update: SettingsUpdate) {
+    return this.props.dispatch(saveSettings(update))
   }
 
   async setOption(name, val) {
-    const conf = await Storage.getConfig()
-    if (name === 'imageFileTimeoutMs' || name === 'imageSizeTimeoutMs') {
-      setConfiguredImageTimeouts(
-        name === 'imageFileTimeoutMs' ? val : conf?.imageFileTimeoutMs,
-        name === 'imageSizeTimeoutMs' ? val : conf?.imageSizeTimeoutMs,
-      )
+    await this.setOptions(config => {
+      const isBookmarksCollision =
+        name === 'isBookmarksEnabled' && !val && config.initialRouteName === 'bookmarksStack'
+      const isHistoryCollision =
+        name === 'isHistoryEnabled' && !val && config.initialRouteName === 'historyStack'
+      if (isBookmarksCollision) {
+        return { [name]: val, initialRouteName: config.isHistoryEnabled ? 'historyStack' : 'mailStack' }
+      }
+      if (isHistoryCollision) {
+        return { [name]: val, initialRouteName: config.isBookmarksEnabled ? 'bookmarksStack' : 'mailStack' }
+      }
+      return { [name]: val }
+    })
+    if (name === 'imageFileTimeoutMs' || name === 'imageSizeTimeoutMs' || name === 'discussionCacheLimit') {
+      this.setState({ [name]: undefined })
     }
-    const isBookmarksCollision =
-      name === 'isBookmarksEnabled' && !val && this.state.initialRouteName === 'bookmarksStack'
-    const isHistoryCollision = name === 'isHistoryEnabled' && !val && this.state.initialRouteName === 'historyStack'
-    if (isBookmarksCollision || isHistoryCollision) {
-      const nextInitialRoute =
-        isBookmarksCollision || !this.state.isBookmarksEnabled
-          ? isHistoryCollision || !this.state.isHistoryEnabled
-            ? 'mailStack'
-            : 'historyStack'
-          : 'bookmarksStack'
-      this.setState({ [name]: val, initialRouteName: nextInitialRoute })
-      conf.initialRouteName = nextInitialRoute
-    } else {
-      this.setState({ [name]: val })
-      conf[name] = val
-    }
-    await Storage.setConfig(conf)
-    this.props.onConfigChange()
   }
 
   languageLabel(lang?: string) {
@@ -816,7 +663,6 @@ export class SettingsView extends Component<Props> {
   }
 
   async onSelectLanguage(lang: string) {
-    setAppLanguage(lang)
     await this.setOption('language', lang)
   }
 
@@ -878,12 +724,7 @@ export class SettingsView extends Component<Props> {
 
   async setFetchProgress(mode: string) {
     const next = mode === 'off' ? 'off' : 'detailed'
-    const conf = await Storage.getConfig()
-    conf.fetchProgress = next
-    conf.isFetchProgressEnabled = next !== 'off'
-    this.setState({ fetchProgress: next, isFetchProgressEnabled: next !== 'off' })
-    await Storage.setConfig(conf)
-    this.props.onConfigChange()
+    await this.setOptions({ fetchProgress: next, isFetchProgressEnabled: next !== 'off' })
   }
 
   imageDownloadOptions() {
@@ -897,19 +738,13 @@ export class SettingsView extends Component<Props> {
     ]
   }
 
-  async setFilters({ filters, blockedUsers }) {
-    await Storage.setFilters(filters)
-    await Storage.setBlockedUsers(blockedUsers)
-    this.props.onFiltersChange()
-  }
-
   async subscribeFCM() {
     const isConfirmed = await confirm(t('confirm'), t('profile.fcm.subscribe.message'))
     if (!isConfirmed) {
       return
     }
     this.setState({ isFetching: true })
-    await initFCM(this.nyx!, this.props.config, true, true)
+    if (this.nyx) await this.props.dispatch(subscribeAccountFcm(this.nyx, true))
     this.setState({ isFetching: false })
   }
 
@@ -919,8 +754,7 @@ export class SettingsView extends Component<Props> {
       return
     }
     this.setState({ isFetching: true })
-    const res = await unregisterFCM(this.nyx, this.props.config, true)
-    console.warn(res) // TODO: remove
+    if (this.nyx) await this.props.dispatch(unsubscribeAccountFcm(this.nyx))
     this.setState({ isFetching: false })
   }
 
@@ -979,7 +813,7 @@ export class SettingsView extends Component<Props> {
             <SettingsSelectRow
               rowHeight={rowHeight}
               label={t('profile.language')}
-              value={this.languageLabel(this.state.language)}
+              value={this.languageLabel(this.props.config.language)}
               onSelect={val => this.onSelectLanguage(val)}
               options={this.languageOptions()}
             />
@@ -988,20 +822,20 @@ export class SettingsView extends Component<Props> {
             title={t('profile.security')}
             open={this.settingsSectionOpen('security')}
             onToggle={() => this.toggleSettingsSection('security')}>
-            {(this.state.hasFingerprint || this.state.isFingerprintLockEnabled) && (
+            {(this.state.hasFingerprint || this.props.config.isFingerprintLockEnabled) && (
               <FormRowToggleComponent
                 card
               rowHeight={rowHeight}
                 label={t('profile.fingerprintLock')}
-                value={!!this.state.isFingerprintLockEnabled}
+                value={!!this.props.config.isFingerprintLockEnabled}
                 onChange={val => this.onFingerprintLock(val)}
               />
             )}
-            {!!this.state.isFingerprintLockEnabled && (
+            {!!this.props.config.isFingerprintLockEnabled && (
               <SettingsSelectRow
                 rowHeight={rowHeight}
                 label={t('profile.fingerprintAfter')}
-                value={this.fingerprintAfterLabel(this.state.fingerprintLockMinutes)}
+                value={this.fingerprintAfterLabel(this.props.config.fingerprintLockMinutes)}
                 onSelect={val => this.setOption('fingerprintLockMinutes', normalizeFingerprintLockMinutes(val))}
                 options={FINGERPRINT_LOCK_MINUTES.map(minutes => ({
                   value: `${minutes}`,
@@ -1013,7 +847,7 @@ export class SettingsView extends Component<Props> {
               card
               rowHeight={rowHeight}
               label={t('profile.appCover')}
-              value={!!this.state.isAppCoverEnabled}
+              value={!!this.props.config.isAppCoverEnabled}
               onChange={val => this.setOption('isAppCoverEnabled', val)}
             />
           </SettingsSection>
@@ -1025,21 +859,21 @@ export class SettingsView extends Component<Props> {
               card
               rowHeight={rowHeight}
               label={t('profile.tabsOnBottom')}
-              value={!!this.state.isBottomTabs}
+              value={!!this.props.config.isBottomTabs}
               onChange={val => this.setOption('isBottomTabs', val)}
             />
             <FormRowToggleComponent
               card
               rowHeight={rowHeight}
               label={t('profile.navbarExpand')}
-              value={!!this.state.isNavbarExpandEnabled}
+              value={!!this.props.config.isNavbarExpandEnabled}
               onChange={val => this.setOption('isNavbarExpandEnabled', val)}
             />
             <FormRowToggleComponent
               card
               rowHeight={rowHeight}
               label={t('profile.navGestures')}
-              value={!!this.state.isNavGesturesEnabled}
+              value={!!this.props.config.isNavGesturesEnabled}
               onChange={val => this.setOption('isNavGesturesEnabled', val)}
             />
           </SettingsSection>
@@ -1051,42 +885,42 @@ export class SettingsView extends Component<Props> {
               card
               rowHeight={rowHeight}
               label={t('profile.isUnreadToggleEnabled')}
-              value={!!this.state.isUnreadToggleEnabled}
+              value={!!this.props.config.isUnreadToggleEnabled}
               onChange={val => this.setOption('isUnreadToggleEnabled', val)}
             />
             <FormRowToggleComponent
               card
               rowHeight={rowHeight}
               label={t('profile.bookmarkSectionReadFilter')}
-              value={this.state.isBookmarkSectionReadFilterEnabled !== false}
+              value={this.props.config.isBookmarkSectionReadFilterEnabled !== false}
               onChange={val => this.setOption('isBookmarkSectionReadFilterEnabled', val)}
             />
             <FormRowToggleComponent
               card
               rowHeight={rowHeight}
               label={t('profile.isSwipeablePostHeader')}
-              value={!!this.state.isSwipeablePostHeader}
+              value={!!this.props.config.isSwipeablePostHeader}
               onChange={val => this.setOption('isSwipeablePostHeader', val)}
             />
             <FormRowToggleComponent
               card
               rowHeight={rowHeight}
               label={t('profile.isLocalLastReadEnabled')}
-              value={this.state.isLocalLastReadEnabled !== false}
+              value={this.props.config.isLocalLastReadEnabled !== false}
               onChange={val => this.setOption('isLocalLastReadEnabled', val)}
             />
             <FormRowToggleComponent
               card
               rowHeight={rowHeight}
               label={t('profile.isTextSelectionEnabled')}
-              value={this.state.isTextSelectionEnabled !== false}
+              value={this.props.config.isTextSelectionEnabled !== false}
               onChange={val => this.setOption('isTextSelectionEnabled', val)}
             />
             <FormRowToggleComponent
               card
               rowHeight={rowHeight}
               label={t('profile.isPostMarkdownEnabled')}
-              value={this.state.isPostMarkdownEnabled !== false}
+              value={this.props.config.isPostMarkdownEnabled !== false}
               onChange={val => this.setOption('isPostMarkdownEnabled', val)}
             />
           </SettingsSection>
@@ -1098,13 +932,13 @@ export class SettingsView extends Component<Props> {
               card
               rowHeight={rowHeight}
               label={t('profile.uploadVideoTag')}
-              value={this.state.isUploadVideoTagEnabled !== false}
+              value={this.props.config.isUploadVideoTagEnabled !== false}
               onChange={val => this.setOption('isUploadVideoTagEnabled', val)}
             />
             <SettingsSelectRow
               rowHeight={rowHeight}
               label={t('profile.imageDownload')}
-              value={this.imageDownloadLabel(this.state.imageDownloadMaxKb)}
+              value={this.imageDownloadLabel(this.props.config.imageDownloadMaxKb)}
               onSelect={val => this.setOption('imageDownloadMaxKb', normalizeImageDownloadMaxKb(val))}
               options={this.imageDownloadOptions()}
             />
@@ -1123,13 +957,13 @@ export class SettingsView extends Component<Props> {
                 {t('profile.imageFileTimeout')}
               </Text>
               <TextInput
-                value={String(this.state.imageFileTimeoutMs ?? IMAGE_BYTE_FETCH_TIMEOUT_MS)}
+                value={String((this.state.imageFileTimeoutMs ?? this.props.config.imageFileTimeoutMs) ?? IMAGE_BYTE_FETCH_TIMEOUT_MS)}
                 keyboardType="number-pad"
                 onChangeText={val => this.setState({ imageFileTimeoutMs: val.replace(/[^0-9]/g, '') })}
                 onBlur={() =>
                   this.setOption(
                     'imageFileTimeoutMs',
-                    normalizeImageFileTimeoutMs(this.state.imageFileTimeoutMs),
+                    normalizeImageFileTimeoutMs((this.state.imageFileTimeoutMs ?? this.props.config.imageFileTimeoutMs)),
                   )
                 }
                 style={{
@@ -1156,13 +990,13 @@ export class SettingsView extends Component<Props> {
                 {t('profile.imageDimensionsTimeout')}
               </Text>
               <TextInput
-                value={String(this.state.imageSizeTimeoutMs ?? IMAGE_SIZE_TIMEOUT_MS)}
+                value={String((this.state.imageSizeTimeoutMs ?? this.props.config.imageSizeTimeoutMs) ?? IMAGE_SIZE_TIMEOUT_MS)}
                 keyboardType="number-pad"
                 onChangeText={val => this.setState({ imageSizeTimeoutMs: val.replace(/[^0-9]/g, '') })}
                 onBlur={() =>
                   this.setOption(
                     'imageSizeTimeoutMs',
-                    normalizeImageSizeTimeoutMs(this.state.imageSizeTimeoutMs),
+                    normalizeImageSizeTimeoutMs((this.state.imageSizeTimeoutMs ?? this.props.config.imageSizeTimeoutMs)),
                   )
                 }
                 style={{
@@ -1178,19 +1012,19 @@ export class SettingsView extends Component<Props> {
               rowHeight={rowHeight}
               label={t('profile.fetchProgress')}
               value={
-                this.state.fetchProgress === 'off'
+                this.props.config.fetchProgress === 'off'
                   ? t('profile.fetchProgressNone')
                   : t('profile.fetchProgressDetailed')
               }
               onSelect={val => this.setFetchProgress(val)}
               options={this.fetchProgressGlobalOptions()}
             />
-            {this.state.fetchProgress !== 'off' && (
+            {this.props.config.fetchProgress !== 'off' && (
               <View>
                 <SettingsSelectRow
                   rowHeight={rowHeight}
                   label={t('profile.fetchProgressEnter')}
-                  value={this.fetchProgressLabel(this.state.fetchProgressEnter)}
+                  value={this.fetchProgressLabel(this.props.config.fetchProgressEnter)}
                   onSelect={val =>
                     this.setOption('fetchProgressEnter', normalizeFetchProgressMode(val, FETCH_PROGRESS_ENTER_DEFAULT))
                   }
@@ -1199,7 +1033,7 @@ export class SettingsView extends Component<Props> {
                 <SettingsSelectRow
                   rowHeight={rowHeight}
                   label={t('profile.fetchProgressMore')}
-                  value={this.fetchProgressLabel(this.state.fetchProgressMore)}
+                  value={this.fetchProgressLabel(this.props.config.fetchProgressMore)}
                   onSelect={val =>
                     this.setOption('fetchProgressMore', normalizeFetchProgressMode(val, FETCH_PROGRESS_MORE_DEFAULT))
                   }
@@ -1208,7 +1042,7 @@ export class SettingsView extends Component<Props> {
                 <SettingsSelectRow
                   rowHeight={rowHeight}
                   label={t('profile.fetchProgressLists')}
-                  value={this.fetchProgressLabel(this.state.fetchProgressLists)}
+                  value={this.fetchProgressLabel(this.props.config.fetchProgressLists)}
                   onSelect={val =>
                     this.setOption('fetchProgressLists', normalizeFetchProgressMode(val, FETCH_PROGRESS_LISTS_DEFAULT))
                   }
@@ -1220,10 +1054,10 @@ export class SettingsView extends Component<Props> {
               card
               rowHeight={rowHeight}
               label={t('profile.discussionCache')}
-              value={this.state.isDiscussionCacheEnabled !== false}
+              value={this.props.config.isDiscussionCacheEnabled !== false}
               onChange={val => this.setOption('isDiscussionCacheEnabled', val)}
             />
-            {this.state.isDiscussionCacheEnabled !== false && (
+            {this.props.config.isDiscussionCacheEnabled !== false && (
               <View
                 style={{
                   flexDirection: 'row',
@@ -1239,13 +1073,13 @@ export class SettingsView extends Component<Props> {
                   {t('profile.discussionCacheLimit')}
                 </Text>
                 <TextInput
-                  value={String(this.state.discussionCacheLimit ?? 30)}
+                  value={String((this.state.discussionCacheLimit ?? this.props.config.discussionCacheLimit) ?? 30)}
                   keyboardType="number-pad"
                   onChangeText={val => this.setState({ discussionCacheLimit: val.replace(/[^0-9]/g, '') })}
                   onBlur={() =>
                     this.setOption(
                       'discussionCacheLimit',
-                      normalizeDiscussionCacheLimit(this.state.discussionCacheLimit),
+                      normalizeDiscussionCacheLimit((this.state.discussionCacheLimit ?? this.props.config.discussionCacheLimit)),
                     )
                   }
                   style={{
@@ -1258,7 +1092,7 @@ export class SettingsView extends Component<Props> {
                 />
               </View>
             )}
-            {this.state.isDiscussionCacheEnabled !== false && this.state.discussionCacheReport && (
+            {this.props.config.isDiscussionCacheEnabled !== false && this.state.discussionCacheReport && (
               <View>
                 <View
                   style={{
@@ -1321,20 +1155,20 @@ export class SettingsView extends Component<Props> {
               card
               rowHeight={rowHeight}
               label={t('events.friendBadges')}
-              value={this.state.isEventFriendBadgesEnabled !== false}
+              value={this.props.config.isEventFriendBadgesEnabled !== false}
               onChange={val => this.setOption('isEventFriendBadgesEnabled', val)}
             />
             <FormRowToggleComponent
               card
               rowHeight={rowHeight}
               label={t('events.selfIcon')}
-              value={this.state.isEventSelfIconEnabled !== false}
+              value={this.props.config.isEventSelfIconEnabled !== false}
               onChange={val => this.setOption('isEventSelfIconEnabled', val)}
             />
             <SettingsSelectRow
               rowHeight={rowHeight}
               label={t('events.timelineDays')}
-              value={`${normalizeTimelineVisibleDays(this.state.eventTimelineVisibleDays)}`}
+              value={`${normalizeTimelineVisibleDays(this.props.config.eventTimelineVisibleDays)}`}
               onSelect={val => this.setOption('eventTimelineVisibleDays', normalizeTimelineVisibleDays(val))}
               options={timelineVisibleDayOptions()}
             />
@@ -1347,52 +1181,52 @@ export class SettingsView extends Component<Props> {
               card
               rowHeight={rowHeight}
               label={t('bookmarks')}
-              value={!!this.state.isBookmarksEnabled}
+              value={!!this.props.config.isBookmarksEnabled}
               onChange={val => this.setOption('isBookmarksEnabled', val)}
             />
             <FormRowToggleComponent
               card
               rowHeight={rowHeight}
               label={t('history')}
-              value={!!this.state.isHistoryEnabled}
+              value={!!this.props.config.isHistoryEnabled}
               onChange={val => this.setOption('isHistoryEnabled', val)}
             />
             <FormRowToggleComponent
               card
               rowHeight={rowHeight}
               label={t('search.title')}
-              value={!!this.state.isSearchEnabled}
+              value={!!this.props.config.isSearchEnabled}
               onChange={val => this.setOption('isSearchEnabled', val)}
             />
             <FormRowToggleComponent
               card
               rowHeight={rowHeight}
               label={t('last')}
-              value={!!this.state.isLastEnabled}
+              value={!!this.props.config.isLastEnabled}
               onChange={val => this.setOption('isLastEnabled', val)}
             />
             <FormRowToggleComponent
               card
               rowHeight={rowHeight}
               label={t('reminders.title')}
-              value={!!this.state.isRemindersEnabled}
+              value={!!this.props.config.isRemindersEnabled}
               onChange={val => this.setOption('isRemindersEnabled', val)}
             />
             <FormRowToggleComponent
               card
               rowHeight={rowHeight}
               label={t('events.title')}
-              value={this.state.isEventsEnabled !== false}
+              value={this.props.config.isEventsEnabled !== false}
               onChange={val => this.setOption('isEventsEnabled', val)}
             />
             <SettingsSelectRow
               rowHeight={rowHeight}
               label={t('profile.initialView')}
-              value={t(`${this.state.initialRouteName}`.replace('Stack', ''))}
+              value={t(`${this.props.config.initialRouteName}`.replace('Stack', ''))}
               onSelect={route => this.setOption('initialRouteName', route)}
               options={[
-                { value: 'historyStack', label: t('history'), disabled: !this.state.isHistoryEnabled },
-                { value: 'bookmarksStack', label: t('bookmarks'), disabled: !this.state.isBookmarksEnabled },
+                { value: 'historyStack', label: t('history'), disabled: !this.props.config.isHistoryEnabled },
+                { value: 'bookmarksStack', label: t('bookmarks'), disabled: !this.props.config.isBookmarksEnabled },
                 { value: 'mailStack', label: t('mail') },
               ]}
             />
@@ -1405,16 +1239,16 @@ export class SettingsView extends Component<Props> {
             card
               rowHeight={rowHeight}
             label={t('profile.llm.enable') || 'Povolit LLM podporu'}
-            value={!!this.state.isLlmEnabled}
+            value={!!this.props.config.isLlmEnabled}
             onChange={val => this.setOption('isLlmEnabled', val)}
           />
-          {this.state.isLlmEnabled && (
+          {this.props.config.isLlmEnabled && (
             <View>
               <FormRowToggleComponent
                 card
               rowHeight={rowHeight}
                 label={t('profile.llm.showUserAvatars') || 'Zobrazovat avatary uživatelů'}
-                value={this.state.isLlmUserAvatarsEnabled !== undefined ? !!this.state.isLlmUserAvatarsEnabled : true}
+                value={this.props.config.isLlmUserAvatarsEnabled !== undefined ? !!this.props.config.isLlmUserAvatarsEnabled : true}
                 onChange={val => this.setOption('isLlmUserAvatarsEnabled', val)}
               />
               <SettingsSelectRow
@@ -1444,7 +1278,7 @@ export class SettingsView extends Component<Props> {
                     paddingHorizontal: theme.metrics.blocks.medium,
                   }}>
                   <TextInput
-                    value={this.state.openaiBaseUrl}
+                    value={this.state.openaiBaseUrl ?? this.props.config.openaiBaseUrl}
                     onChangeText={val => this.setState({ openaiBaseUrl: val })}
                     onFocus={() => this.focusLlmField(this.endpointField)}
                     onBlur={() => this.persistOpenAiCredentials()}
@@ -1609,15 +1443,15 @@ export class SettingsView extends Component<Props> {
                           fontWeight: '600',
                           marginTop: 2,
                         }}>
-                        {this.state.selectedLlmModelName || canonicalLumoModelName(this.state.selectedLlmModel)}
+                        {this.props.config.selectedLlmModelName || canonicalLumoModelName(this.props.config.selectedLlmModel)}
                       </Text>
                     </View>
                     <Icon name="chevron-right" size={20} color={theme.colors.faded} />
                   </TouchableOpacity>
-                  <LlmLumoQuota modelId={this.state.selectedLlmModel} />
+                  <LlmLumoQuota modelId={this.props.config.selectedLlmModel} />
                 </>
               ) : (this.llmProvider() !== 'openai' ||
-                (!!(this.state.openaiBaseUrl || '').trim() && !!(this.state.openaiApiKey || '').trim())) && (
+                (!!((this.state.openaiBaseUrl ?? this.props.config.openaiBaseUrl) || '').trim() && !!(this.state.openaiApiKey || '').trim())) && (
               <TouchableOpacity
                 onPress={async () => {
                   let models = this.state.models || []
@@ -1650,13 +1484,13 @@ export class SettingsView extends Component<Props> {
                   <Text
                     numberOfLines={1}
                     style={{
-                      color: this.state.selectedLlmModel ? theme.colors.text : theme.colors.faded,
+                      color: this.props.config.selectedLlmModel ? theme.colors.text : theme.colors.faded,
                       fontSize: theme.metrics.fontSizes.p,
                       fontWeight: '600',
                       marginTop: 2,
                     }}>
-                    {this.state.selectedLlmModelName ||
-                      this.state.selectedLlmModel ||
+                    {this.props.config.selectedLlmModelName ||
+                      this.props.config.selectedLlmModel ||
                       t('profile.llm.selectModel') ||
                       'Vyberte model...'}
                   </Text>
@@ -1711,7 +1545,7 @@ export class SettingsView extends Component<Props> {
           catalog={this.llmProvider()}
           isLoading={!!this.state.isFetchingModels}
           loadError={this.state.llmError}
-          selectedModelId={this.state.selectedLlmModel || ''}
+          selectedModelId={this.props.config.selectedLlmModel || ''}
           onReload={() => {
             void this.fetchModels({ keepSelection: true })
           }}
@@ -1720,14 +1554,14 @@ export class SettingsView extends Component<Props> {
         />
         <LlmSystemPromptDialog
           isVisible={!!this.state.isSystemPromptDialogVisible}
-          initialPrompt={this.context?.config?.llmSystemPrompt}
+          initialPrompt={this.props.config.llmSystemPrompt}
           onSave={async prompt => {
             await this.setOption('llmSystemPrompt', prompt)
             this.setState({ isSystemPromptDialogVisible: false })
           }}
           onCancel={() => this.setState({ isSystemPromptDialogVisible: false })}
         />
-        <FilterSettingsDialog onUpdate={filters => this.setFilters(filters)} />
+        <FilterSettingsDialog />
         <Modal
           visible={!!this.state.isDiscussionCacheClubsVisible}
           animationType="slide"
@@ -1801,4 +1635,10 @@ export class SettingsView extends Component<Props> {
       </View>
     )
   }
+}
+
+export function SettingsView({ navigation }: Pick<Props, 'navigation'>) {
+  const config = useAppSelector(selectSettings)
+  const dispatch = useAppDispatch()
+  return <SettingsScreen navigation={navigation} config={config} dispatch={dispatch} />
 }

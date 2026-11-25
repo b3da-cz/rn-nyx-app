@@ -54,8 +54,6 @@ type Props = {
   nyx: Nyx
   refs: any
   theme: Theme
-  onConfigReload: Function
-  onFiltersReload: Function
 }
 
 const FileScreen = ({ route }) => (
@@ -97,31 +95,9 @@ const Tab = createMaterialTopTabNavigator()
 
 let rootNav: any = null
 
-const routerHandlers: { onConfigReload: Function; onFiltersReload: Function } = {
-  onConfigReload: () => {},
-  onFiltersReload: () => {},
-}
-
 const Profile = ({ navigation }) => <ProfileView navigation={navigation} />
 const About = ({ navigation }) => <AboutView navigation={navigation} />
 const Support = ({ navigation }) => <SupportView navigation={navigation} />
-
-const Settings = ({ navigation }) => {
-  const { config } = useContext(MainContext)
-  return (
-    <SettingsView
-      navigation={navigation}
-      config={config}
-      onConfigChange={() => routerHandlers.onConfigReload()}
-      onFiltersChange={() => routerHandlers.onFiltersReload()}
-    />
-  )
-}
-
-const ThemeScreen = ({ navigation }) => {
-  const { config } = useContext(MainContext)
-  return <ThemeView navigation={navigation} config={config} onConfigChange={() => routerHandlers.onConfigReload()} />
-}
 
 const TabContainer = ({ navigation }) => {
   rootNav = navigation
@@ -310,9 +286,7 @@ const TabContainer = ({ navigation }) => {
   )
 }
 
-export const Router = ({ nyx, refs, theme, onConfigReload, onFiltersReload }: Props) => {
-  routerHandlers.onConfigReload = onConfigReload
-  routerHandlers.onFiltersReload = onFiltersReload
+export const Router = ({ nyx, refs, theme }: Props) => {
 
   const themeRef = useRef(theme)
   themeRef.current = theme
@@ -449,12 +423,12 @@ export const Router = ({ nyx, refs, theme, onConfigReload, onFiltersReload }: Pr
       />
       <RootStack.Screen
         name={'settings'}
-        component={Settings}
+        component={SettingsView}
         options={{ title: t('profile.settings') }}
       />
       <RootStack.Screen
         name={'theme'}
-        component={ThemeScreen}
+        component={ThemeView}
         options={{ title: t('profile.theme') }}
       />
       <RootStack.Screen

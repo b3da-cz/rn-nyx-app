@@ -1,37 +1,25 @@
 import messaging from '@react-native-firebase/messaging'
-import { Nyx, Storage } from '../lib'
+import type { Nyx } from './Nyx'
 
 // Same app id subscribeForFCM already sends. unregisterFromFCM requires it as the second argument.
 export const FCM_APP_ID = 'Nnn'
 
-export const initFCM = async (nyx: Nyx, config: any, isAuthenticated: boolean, isForced?: boolean) => {
-  if (!isAuthenticated) {
-    return
-  }
+export const requestFcmRegistration = async (nyx: Nyx) => {
   try {
-    if (!config.isFCMSubscribed || isForced) {
-      await messaging().requestPermission() // POST_NOTIFICATIONS runtime prompt on Android 13+
-      const fcmToken = await messaging().getToken()
-      const subFCMRes = await nyx.api.subscribeForFCM(fcmToken, FCM_APP_ID)
-      config.fcmToken = fcmToken
-      config.isFCMSubscribed = !subFCMRes.error
-      await Storage.setConfig(config)
-    }
+    await messaging().requestPermission() // POST_NOTIFICATIONS runtime prompt on Android 13+
+    const fcmToken = await messaging().getToken()
+    const result = await nyx.api.subscribeForFCM(fcmToken, FCM_APP_ID)
+    return { fcmToken, isFCMSubscribed: !result.error }
   } catch (e) {
     console.warn(e)
   }
 }
 
-export const unregisterFCM = async (nyx, config, isAuthenticated) => {
-  if (!isAuthenticated) {
-    return
-  }
+export const requestFcmRemoval = async (nyx: Nyx) => {
   try {
     const fcmToken = await messaging().getToken()
-    const unsubFCMRes = await nyx.api.unregisterFromFCM(fcmToken, FCM_APP_ID)
-    config.isFCMSubscribed = false
-    await Storage.setConfig(config)
-    return unsubFCMRes
+    await nyx.api.unregisterFromFCM(fcmToken, FCM_APP_ID)
+    return { isFCMSubscribed: false }
   } catch (e) {
     console.warn(e)
   }

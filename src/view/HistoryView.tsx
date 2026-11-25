@@ -39,14 +39,14 @@ export class HistoryView extends BaseDiscussionListView<Props> {
 
   init() {
     super.init()
-    const configShowingRead = this.context?.config?.isShowingReadOnLists
+    const configShowingRead = this.appContext?.config?.isShowingReadOnLists
     if (typeof configShowingRead === 'boolean') {
       this.setState({ isShowingRead: configShowingRead })
     }
   }
 
   cacheOn() {
-    return this.context?.config?.isDiscussionCacheEnabled !== false
+    return this.appContext?.config?.isDiscussionCacheEnabled !== false
   }
 
   showDiscussions(discussions, isAnimated = false) {
@@ -56,9 +56,9 @@ export class HistoryView extends BaseDiscussionListView<Props> {
     }
     const withLocal = applyLocalLastReadToDiscussions(
       filterDiscussions(recountDiscussionList(discussions || []), this.filters),
-      this.context?.config,
+      this.appContext?.config,
     )
-    const configShowingRead = this.context?.config?.isShowingReadOnLists
+    const configShowingRead = this.appContext?.config?.isShowingReadOnLists
     const showingRead = typeof configShowingRead === 'boolean' ? configShowingRead : this.state.isShowingRead
     this.setState({
       discussions: showingRead
@@ -97,7 +97,7 @@ export class HistoryView extends BaseDiscussionListView<Props> {
 
   async getList(isAnimated = false, force = false) {
     await hydrateLocalLastRead().catch(() => {})
-    const configShowingRead = this.context?.config?.isShowingReadOnLists
+    const configShowingRead = this.appContext?.config?.isShowingReadOnLists
     const showingRead = typeof configShowingRead === 'boolean' ? configShowingRead : this.state.isShowingRead
     if (showingRead !== this.state.isShowingRead) {
       this.setState({ isShowingRead: showingRead })
@@ -106,7 +106,7 @@ export class HistoryView extends BaseDiscussionListView<Props> {
     if (!hasData || force) {
       this.setState({ isFetching: true })
     }
-    const fetchRead = showingRead || hasAnyLocalLastRead(this.context?.config)
+    const fetchRead = showingRead || hasAnyLocalLastRead(this.appContext?.config)
     this.nyx?.holdErrors()
     let servedFromCache = false
     try {
@@ -140,7 +140,7 @@ export class HistoryView extends BaseDiscussionListView<Props> {
         return
       }
       if (this.state.discussions?.length) {
-        const withLocal = applyLocalLastReadToDiscussions(this.state.discussions, this.context?.config)
+        const withLocal = applyLocalLastReadToDiscussions(this.state.discussions, this.appContext?.config)
         this.setState({
           discussions: showingRead
             ? withLocal
@@ -157,7 +157,7 @@ export class HistoryView extends BaseDiscussionListView<Props> {
   }
 
   render() {
-    const theme = this.context?.theme || this.state.theme
+    const theme = this.appContext?.theme || this.state.theme
     if (!theme) {
       return null
     }

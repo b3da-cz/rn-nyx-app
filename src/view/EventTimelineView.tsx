@@ -1,5 +1,8 @@
 import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { NativeScrollEvent, NativeSyntheticEvent, ScrollView, Text, View } from 'react-native'
+import { useAppDispatch, useAppSelector } from '../store/hooks'
+import { selectSettings } from '../store/settings'
+import { saveSettings } from '../store/settingsActions'
 import type { EventListItem } from 'nyx-api'
 import { EventTimelineBlock, EventTimelineDay, FormRowSelectComponent, StackHeaderComponent } from '../component'
 import type { TimelineBlockModel } from '../component'
@@ -17,7 +20,6 @@ import {
   mergeTimelineEvents,
   normalizeTimelineVisibleDays,
   placeTimelineEvents,
-  Storage,
   TimelineCoverage,
   TimelineDay,
   t,
@@ -63,11 +65,7 @@ const TimelineHeader = ({
   onSelect: (days: number) => void
 }) => {
   const context = useContext(MainContext)
-  const configured = normalizeTimelineVisibleDays(context.config?.eventTimelineVisibleDays)
-  const [days, setDays] = useState(configured)
-  useEffect(() => {
-    setDays(configured)
-  }, [configured])
+  const days = useAppSelector(state => selectSettings(state).eventTimelineVisibleDays)
   return (
     <StackHeaderComponent
       navigation={navigation}
@@ -81,7 +79,6 @@ const TimelineHeader = ({
           options={timelineVisibleDayOptions()}
           onSelect={(value: string) => {
             const next = normalizeTimelineVisibleDays(value)
-            setDays(next)
             onSelect(next)
           }}
         />
@@ -112,8 +109,8 @@ export const EventTimelineView = ({ navigation }: Props) => {
   const coverageRef = useRef<TimelineCoverage[]>([])
   const readyRef = useRef(false)
   const daysRef = useRef<TimelineDay[]>([])
-  const configuredDays = normalizeTimelineVisibleDays(context.config?.eventTimelineVisibleDays)
-  const [visibleDays, setVisibleDays] = useState(configuredDays)
+  const visibleDays = useAppSelector(state => selectSettings(state).eventTimelineVisibleDays)
+  const dispatch = useAppDispatch()
   const [nowMs, setNowMs] = useState(() => Date.now())
   const [zeroLabelWidth, setZeroLabelWidth] = useState(0)
   const [listWidth, setListWidth] = useState(0)
@@ -131,10 +128,6 @@ export const EventTimelineView = ({ navigation }: Props) => {
   daysRef.current = days
 
   useEffect(() => {
-    setVisibleDays(configuredDays)
-  }, [configuredDays])
-
-  useEffect(() => {
     const tick = () => setNowMs(Date.now())
     const id = setInterval(tick, 30000)
     const focus = navigation.addListener('focus', tick)
@@ -144,25 +137,11 @@ export const EventTimelineView = ({ navigation }: Props) => {
     }
   }, [navigation])
 
-  const persistTimelineDays = useCallback(
-    async (days: number) => {
-      const next = normalizeTimelineVisibleDays(days)
-      if (context.config) {
-        context.config.eventTimelineVisibleDays = next
-      }
-      const conf = (await Storage.getConfig()) || {}
-      conf.eventTimelineVisibleDays = next
-      await Storage.setConfig(conf)
-    },
-    [context.config],
-  )
-
   const onTimelineDays = useCallback(
-    (days: number) => {
-      setVisibleDays(days)
-      void persistTimelineDays(days)
+    (eventTimelineVisibleDays: number) => {
+      void dispatch(saveSettings({ eventTimelineVisibleDays }))
     },
-    [persistTimelineDays],
+    [dispatch],
   )
   const onTimelineDaysRef = useRef(onTimelineDays)
   onTimelineDaysRef.current = onTimelineDays

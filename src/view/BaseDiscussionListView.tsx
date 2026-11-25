@@ -1,17 +1,23 @@
 import React, { Component } from 'react'
 import { InteractionManager } from 'react-native'
 import { FAB } from 'react-native-paper'
-import { MainContext, Nyx, Storage, Styling } from '../lib'
+import { MainContext, Nyx, Styling } from '../lib'
+import { saveSettings } from '../store/settingsActions'
 
 type Props = {
   navigation: any
 }
 export class BaseDiscussionListView<P> extends Component<Props> {
   static contextType = MainContext
+  get appContext() {
+    return this.context as React.ContextType<typeof MainContext>
+  }
   state: Readonly<any> = {}
   config: any
   nyx?: Nyx
-  filters: string[] = []
+  get filters(): string[] {
+    return [...this.appContext.filters, ...this.appContext.blockedUsers]
+  }
   navFocusListener?: Function
   navTabPressListener?: Function
   listRequest = 0
@@ -29,11 +35,10 @@ export class BaseDiscussionListView<P> extends Component<Props> {
 
   componentDidMount() {
     this.isUnmounted = false
-    this.config = this.context.config
-    this.nyx = this.context.nyx
-    this.filters = [...this.context.filters, ...this.context.blockedUsers]
+    this.config = this.appContext.config
+    this.nyx = this.appContext.nyx
     this.navFocusListener = this.props.navigation.addListener('focus', () => {
-      const lastDiscussionViewedAt = this.context?.refs?.lastDiscussionViewedAt || 0
+      const lastDiscussionViewedAt = this.appContext?.refs?.lastDiscussionViewedAt || 0
       const returnedFromDiscussion =
         this.pendingDiscussionReturn || (lastDiscussionViewedAt > 0 && lastDiscussionViewedAt > this.lastFetchAt)
       this.pendingDiscussionReturn = false
@@ -86,7 +91,7 @@ export class BaseDiscussionListView<P> extends Component<Props> {
       isShowingRead: this.config?.isShowingReadOnLists,
       isUnreadToggleEnabled: this.config?.isUnreadToggleEnabled,
       shownCategories: this.config?.shownCategories,
-      theme: this.context.theme,
+      theme: this.appContext.theme,
     })
   }
 
@@ -94,29 +99,20 @@ export class BaseDiscussionListView<P> extends Component<Props> {
 
   async toggleRead(isShowingRead) {
     const next = !isShowingRead
-    if (this.context?.config) {
-      this.context.config.isShowingReadOnLists = next
+    if (await this.appContext.settingsDispatch?.(saveSettings({ isShowingReadOnLists: next }))) {
+      this.setState({ isShowingRead: next })
+      await this.getList()
     }
-    const config = await Storage.getConfig()
-    config.isShowingReadOnLists = next
-    this.setState({ isShowingRead: next })
-    await Storage.setConfig(config)
-    await this.getList()
   }
 
   async persistShownCategories(shownCategories) {
-    if (this.context?.config) {
-      this.context.config.shownCategories = shownCategories
-    }
-    const config = await Storage.getConfig()
-    config.shownCategories = shownCategories
-    await Storage.setConfig(config)
+    return this.appContext.settingsDispatch?.(saveSettings({ shownCategories }))
   }
 
   showDiscussion(discussionId, lastSeenPostId?) {
     this.pendingDiscussionReturn = true
-    if (this.context?.refs) {
-      this.context.refs.lastDiscussionViewedAt = Date.now()
+    if (this.appContext?.refs) {
+      this.appContext.refs.lastDiscussionViewedAt = Date.now()
     }
     this.props.navigation.push('discussion', { discussionId, jumpToLastSeen: true, lastSeenPostId })
   }
@@ -127,7 +123,7 @@ export class BaseDiscussionListView<P> extends Component<Props> {
   }
 
   renderFAB() {
-    if (!this.state.isUnreadToggleEnabled) {
+    if (!this.appContext.config.isUnreadToggleEnabled) {
       return null
     }
     const { theme } = this.state

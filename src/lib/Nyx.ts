@@ -4,6 +4,7 @@ import { confirm } from '../component'
 import { t, showNotificationBanner, Storage } from '../lib'
 import { resetMessageDraftMemory } from './messageDrafts'
 import { NyxEventsApi } from './NyxEventsApi'
+import { clearAccountStorage } from '../settings/persistence'
 // @ts-ignore
 import { gplayTestId } from '../../keys.json'
 
@@ -90,7 +91,7 @@ export class Nyx {
   }
 
   logout() {
-    Storage.removeAll()
+    void clearAccountStorage()
     resetMessageDraftMemory()
     this.api.deleteAuthToken()
     this.api.logout()

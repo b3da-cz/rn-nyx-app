@@ -25,6 +25,7 @@ import {
 } from '../lib'
 import { LlmAssistantTab, LlmLibraryTab, LlmSegmentedRow } from '../component/llm'
 import { LlmAnswerDock } from '../component/llm/LlmResultSection'
+import { getLlmCredentials } from '../settings/persistence'
 import { useLlmAnswerScroll } from '../component/llm/useLlmAnswerScroll'
 
 const ANSWER_DOCK_MARGIN = 8
@@ -54,7 +55,7 @@ export const LlmAssistantView: React.FC<Props> = ({
   } = useTheme()
   const context = useContext(MainContext)
   const config = context?.config || {}
-  const llmConnection = llmConnectionFromConfig(config)
+  const llmConnection = llmConnectionFromConfig({ ...config, ...getLlmCredentials() })
   const activeModel = activeLlmModel(config)
   const nyx = context?.nyx
 

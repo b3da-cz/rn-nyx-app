@@ -1,3 +1,4 @@
+import { getLlmCredentials } from '../settings/persistence'
 import React, { Component } from 'react'
 import { ActivityIndicator, FlatList, Platform, RefreshControl, ToastAndroid, View } from 'react-native'
 import {
@@ -1395,7 +1396,7 @@ export class DiscussionView extends Component<Props> {
       onPress: () => this.bookmarkDiscussion(),
     })
 
-    if (isLlmAssistantAvailable(this.context?.config || this.config)) {
+    if (isLlmAssistantAvailable({ ...(this.context?.config || this.config), ...getLlmCredentials() })) {
       actions.push({
         key: 'llm',
         icon: 'chip',
