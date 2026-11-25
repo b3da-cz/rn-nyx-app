@@ -1,5 +1,19 @@
+import { recountPostOffsets } from '../lib/imageDownload'
+
 export const copyDiscussionPosts = (posts: any[]) =>
   posts.map(post => post?.parsed ? { ...post, parsed: { ...post.parsed } } : { ...post })
+
+export function applyMeasuredPostHeight(posts: any[], postId: number | string, height: number) {
+  if (!Number.isFinite(height) || height <= 0) return posts
+  const index = posts.findIndex(post => String(post?.id) === String(postId))
+  const parsed = posts[index]?.parsed
+  if (!parsed) return posts
+  const change = height - (parsed.height || 0)
+  if (Math.abs(change) <= 2 || (change < 0 && !parsed.images?.length)) return posts
+  const resized = copyDiscussionPosts(posts)
+  resized[index].parsed.height = height
+  return recountPostOffsets(resized)
+}
 
 export function withDiscussionUnreadFlags(posts: any[], postId: number | string, strict = false) {
   const id = Number(postId)

@@ -1,5 +1,5 @@
 import { loadDiscussionPage, writeDiscussionPage } from '../src/discussions/discussionPageCache'
-import { copyDiscussionPosts, withDiscussionUnreadFlags } from '../src/discussions/discussionPostLayout'
+import { applyMeasuredPostHeight, copyDiscussionPosts, withDiscussionUnreadFlags } from '../src/discussions/discussionPostLayout'
 import { invalidateDiscussionCache, readCachedDiscussion } from '../src/lib/discussionCacheIo'
 import { clearAccountStorage, settingsGeneration } from '../src/settings/persistence'
 import {
@@ -16,6 +16,22 @@ const nested = 'discussion:15:nested'
 const older = { scope: main, id: 'older' }
 const filtered = { scope: main, id: 'filtered' }
 const nestedRequest = { scope: nested, id: 'replies' }
+
+it('shrinks an overestimated image post and updates the following offsets without mutating the previous page', () => {
+  const posts = [
+    { id: 1, parsed: { height: 100, offset: 100 } },
+    { id: 2, parsed: { height: 1560, offset: 1660, images: [{ width: 1080, height: 2400 }] } },
+    { id: 3, parsed: { height: 200, offset: 1860 } },
+  ]
+
+  const resized = applyMeasuredPostHeight(posts, '2', 780)
+  expect(resized.map(post => post.parsed.offset)).toEqual([100, 880, 1080])
+  expect(resized[1].parsed.height).toBe(780)
+  expect(posts[1].parsed.height).toBe(1560)
+  expect(applyMeasuredPostHeight(resized, 2, 781)).toBe(resized)
+  expect(applyMeasuredPostHeight(resized, 2, 820)[2].parsed.offset).toBe(1120)
+  expect(applyMeasuredPostHeight(resized, 3, 140)).toBe(resized)
+})
 
 it('keeps requests and posts independent across two routes for the same discussion', () => {
   const store = createAppStore()

@@ -4,7 +4,7 @@ import { eventDetailReceived } from '../store/eventDetails'
 import { consumeLocalLastRead, hydrateLocalLastRead, toggleLocalLastRead } from '../store/localLastReadActions'
 import { nanoid } from '@reduxjs/toolkit'
 import { loadDiscussionPage, readDiscussionPageCache, writeDiscussionPage } from '../discussions/discussionPageCache'
-import { applyDiscussionPostChanges, copyDiscussionPosts, withDiscussionUnreadFlags } from '../discussions/discussionPostLayout'
+import { applyDiscussionPostChanges, applyMeasuredPostHeight, copyDiscussionPosts, withDiscussionUnreadFlags } from '../discussions/discussionPostLayout'
 import { runSettingsOperation, settingsGeneration } from '../settings/persistence'
 import {
   discussionContentPublished, discussionLoadFinished, discussionLoadProgressed, discussionLoadStarted, discussionOlderMissCleared,
@@ -789,18 +789,11 @@ export class DiscussionView extends Component<Props> {
     return this.posts.find(post => String(post.id) === String(postId))
   }
 
-  onPostHeight(postId, height) {
-    const update = (posts: any[]) => {
-      const index = posts.findIndex(post => post?.id == postId)
-      if (index < 0 || !posts[index]?.parsed || height <= posts[index].parsed.height + 2) return posts
-      const resized = copyDiscussionPosts(posts)
-      resized[index].parsed.height = height
-      return assignPostOffsets(resized)
-    }
+  onPostHeight(postId: number | string, height: number) {
     const previousPosts = this.posts
     const previousHeader = this.header
-    const posts = update(previousPosts)
-    const header = update(previousHeader)
+    const posts = applyMeasuredPostHeight(previousPosts, postId, height)
+    const header = applyMeasuredPostHeight(previousHeader, postId, height)
     if (posts === previousPosts && header === previousHeader) return
     this.publishPosts(posts, header)
     if (this._postHeightTimer) return

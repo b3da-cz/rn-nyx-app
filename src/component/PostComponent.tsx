@@ -512,10 +512,11 @@ class PostContent extends Component<PostContentProps> {
     }
     const formatMarkdown = this.props.markdownEnabled && postCanFormatMarkdown(post)
     const showFormatted = formatMarkdown && !this.state.markdownRaw
+    const hasImages = images?.length > 0
     return (
       <View
         onLayout={
-          showFormatted || images?.length > 0
+          (showFormatted || hasImages) && this.props.onPostHeight
             ? event => {
                 const height = event.nativeEvent.layout.height
                 if (post?.id != null && height > 0) {
@@ -525,8 +526,9 @@ class PostContent extends Component<PostContentProps> {
             : undefined
         }
         style={{
-          minHeight: post?.parsed?.height,
-          paddingBottom: post?.parsed?.height > 0 ? undefined : 10,
+          // The image supplies its own placeholder size and may shrink once loaded.
+          minHeight: hasImages ? undefined : post.parsed.height,
+          paddingBottom: hasImages || post.parsed.height > 0 ? undefined : 10,
           backgroundColor: colors.background,
           // borderWidth: post?.parsed?.height > 0 && post?.parsed?.height !== 300 ? 1 : 0,
         }}
