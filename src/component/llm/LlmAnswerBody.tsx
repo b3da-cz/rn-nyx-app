@@ -1,8 +1,10 @@
-import React, { useContext } from 'react'
+import React from 'react'
 import { Text, View } from 'react-native'
-import { isTextSelectionEnabled, MainContext, useTheme } from '../../lib'
+import { useTheme } from '../../lib'
 import { MarkdownViewComponent } from '../MarkdownViewComponent'
 import { SearchHighlight } from '../SearchHighlight'
+import { selectSettings, selectTextSelectionEnabled } from '../../store/settings'
+import { useAppSelector } from '../../store/hooks'
 
 type Props = {
   content: string
@@ -19,9 +21,9 @@ export const LlmAnswerBody = ({ content, pending, isRaw, query, copyLocked, onNa
     colors,
     metrics: { blocks, fontSizes },
   } = useTheme()
-  const { config } = useContext(MainContext)
-  const selectable = !copyLocked && isTextSelectionEnabled(config)
-  const showUserAvatars = config?.isLlmUserAvatarsEnabled !== false
+  const textSelectionEnabled = useAppSelector(selectTextSelectionEnabled)
+  const selectable = !copyLocked && textSelectionEnabled
+  const showUserAvatars = useAppSelector(state => selectSettings(state).isLlmUserAvatarsEnabled !== false)
   return (
     <View style={{ paddingHorizontal: blocks.medium, paddingTop: blocks.small }}>
       {isRaw ? (

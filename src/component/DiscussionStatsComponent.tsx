@@ -2,51 +2,51 @@ import React, { Component } from 'react'
 import { View, LayoutAnimation, FlatList } from 'react-native'
 import { Text } from 'react-native-paper'
 import { UserRowComponent } from '../component'
-import { formatDate, LayoutAnimConf, MainContext, Nyx, Styling, t, Theme, ThemeAware } from '../lib'
+import { formatDate, LayoutAnimConf, Styling, t, useTheme, type Nyx, type Theme } from '../lib'
+
+import { useSessionClient } from '../lib/SessionClientContext'
 
 type Props = {
   id: number
 }
 type State = {
   visits: any[]
-  theme?: Theme
   isFetching: boolean
 }
-export class DiscussionStatsComponent extends Component<Props> {
-  static contextType = MainContext
-  nyx?: Nyx
+export function DiscussionStatsComponent(props: Props) {
+  const nyx = useSessionClient()
+  const theme = useTheme()
+  return <DiscussionStats {...props} nyx={nyx} theme={theme} />
+}
+
+class DiscussionStats extends Component<Props & { nyx?: Nyx; theme: Theme }, State> {
   state: Readonly<State>
   constructor(props) {
     super(props)
     this.state = {
       visits: [],
-      theme: undefined,
       isFetching: false,
     }
   }
 
   componentDidMount() {
-    this.nyx = this.context.nyx
     this.getVisits(true)
   }
 
   async getVisits(isAnimated = false) {
     this.setState({ isFetching: true })
-    const res = await this.nyx?.api.getDiscussionStats(this.props.id)
+    const res = await this.props.nyx?.api.getDiscussionStats(this.props.id)
     if (isAnimated) {
       LayoutAnimation.configureNext(LayoutAnimConf.easeInEaseOut)
     }
-    this.setState({ visits: res?.visits, isFetching: false })
+    this.setState({ visits: res?.visits || [], isFetching: false })
   }
 
   render() {
-    if (!this.state.theme) {
-      return <ThemeAware setTheme={theme => this.setState({ theme })} />
-    }
     const {
       colors,
       metrics: { blocks, fontSizes },
-    } = this.state.theme
+    } = this.props.theme
     return (
       <View style={{ height: '100%' }}>
         {this.state.visits?.length > 0 && (

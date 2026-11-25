@@ -1,15 +1,17 @@
-import React, { useCallback, useContext, useState } from 'react'
+import React, { useCallback, useState } from 'react'
 import { RefreshControl, SectionList, View } from 'react-native'
 import { FAB, Portal, Text, TouchableRipple } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/Feather'
 import { useFocusEffect, useIsFocused } from '@react-navigation/native'
 import { androidStackBottomInset, SafeBottom, SearchFieldComponent, SectionHeaderComponent } from '../component'
 import { NotepadListFallback } from '../component/NotepadListFallback'
-import { foldSearch, formatDate, MainContext, Styling, NOTEPAD_CREATE_URL, t } from '../lib'
+import { foldSearch, formatDate, Styling, NOTEPAD_CREATE_URL, t } from '../lib'
 import type { NotepadListEntry } from '../lib'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { selectNotepadList, selectNotepadSource } from '../store/notepad'
 import { loadNotepadList } from '../store/notepadActions'
+import { useSessionClient } from '../lib/SessionClientContext'
+import { useTheme } from '../lib/Theme'
 
 const SOURCE_LABEL = {
   api: 'z api',
@@ -29,9 +31,8 @@ const when = (entry: NotepadListEntry) => {
 }
 
 export const NotepadView = ({ navigation }) => {
-  const context = useContext(MainContext)
-  const nyx = context.nyx
-  const theme = context.theme
+  const nyx = useSessionClient()
+  const theme = useTheme()
   const isFocused = useIsFocused()
   const dispatch = useAppDispatch()
   const { sections, error: loadError, load: request } = useAppSelector(selectNotepadList)

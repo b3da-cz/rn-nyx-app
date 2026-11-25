@@ -1,4 +1,4 @@
-import React, { useContext } from 'react'
+import React from 'react'
 import { Image, View } from 'react-native'
 import { Text, TouchableRipple } from 'react-native-paper'
 import type { EventListItem } from 'nyx-api'
@@ -8,11 +8,13 @@ import {
   eventIconRow,
   eventMetaParts,
   eventThumbUrl,
-  MainContext,
   otherAttendeesNoun,
   useTheme,
 } from '../lib'
 import { UserIconComponent } from './UserIconComponent'
+import { selectSettings } from '../store/settings'
+import { useAppSelector } from '../store/hooks'
+import { useSessionClient } from '../lib/SessionClientContext'
 
 type Props = {
   event: EventListItem
@@ -24,9 +26,9 @@ export const EventRowComponent = ({ event, onPress }: Props) => {
     colors,
     metrics: { blocks, fontSizes },
   } = useTheme()
-  const context = useContext(MainContext)
-  const username = context.nyx?.username || context.nyx?.api.getAuth()?.username || ''
-  const showSelf = context.config.isEventSelfIconEnabled !== false
+  const nyx = useSessionClient()
+  const username = nyx?.username || nyx?.api.getAuth()?.username || ''
+  const showSelf = useAppSelector(state => selectSettings(state).isEventSelfIconEnabled !== false)
   const thumb = eventThumbUrl(event.thumbnail_id)
   const phrase = attendancePhrase(event.going_people || 0, event.duration?.end)
   const meta = eventMetaParts(event)

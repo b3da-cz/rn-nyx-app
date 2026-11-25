@@ -1,17 +1,19 @@
-import React, { useContext } from 'react'
+import React from 'react'
 import { FlatList, View } from 'react-native'
 import { Text } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/Feather'
 import { DoubleTapDeleteButton, PostComponent, StackHeaderComponent } from '../component'
 import { deleteCustomReminderList, removePostFromCustomList } from '../lib/customReminders'
-import { MainContext } from '../lib/MainContext'
 import { galleryImagesFromPosts, toGalleryImages } from '../lib/Util'
 import { showGallery } from '../routes/showGallery'
 import { selectCustomLists } from '../store/feeds'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
+import { useSessionClient } from '../lib/SessionClientContext'
+import { useTheme } from '../lib/Theme'
 
 export function CustomReminderListView({ navigation, route }: { navigation: any; route: any }) {
-  const { theme, nyx } = useContext(MainContext)
+  const nyx = useSessionClient()
+  const theme = useTheme()
   const listId = route?.params?.listId
   const list = useAppSelector(state => selectCustomLists(state).find(item => item.id === listId))
   const dispatch = useAppDispatch()

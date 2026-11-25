@@ -33,3 +33,4 @@ export const settingsReducer = settings.reducer
 export const selectSettings = (state: RootState) => state.settings.config
 export const selectFilters = (state: RootState) => state.settings.filters
 export const selectBlockedUsers = (state: RootState) => state.settings.blockedUsers
+export const selectTextSelectionEnabled = (state: RootState) => selectSettings(state).isTextSelectionEnabled !== false

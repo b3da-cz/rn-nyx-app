@@ -27,6 +27,7 @@ import {
   FabComponent,
   FetchProgressComponent,
   MessageBoxDialog,
+  type MessageBoxDialogInstance,
   PostComponent,
   androidStackBottomInset,
 } from '../component'
@@ -54,7 +55,6 @@ import {
   isDiscussionPermitted,
   isLlmAssistantAvailable,
   isListingDiscussion,
-  MainContext,
   Nyx,
   agentRuleSource,
   parseAgentRule,
@@ -72,10 +72,16 @@ import {
   wait,
 } from '../lib'
 import { showGallery } from '../routes/showGallery'
+import type { AppSettings } from '../settings/config'
 
 type DiscussionPage = typeof emptyDiscussionPage
 
 type Props = {
+  config: AppSettings
+  nyx?: Nyx
+  theme: Theme
+  filters: string[]
+  blockedUsers: string[]
   scope: string
   page: DiscussionPage
   localLastReadPostId?: number
@@ -119,16 +125,10 @@ type State = {
   isListing: boolean
   listEpoch: number
   initialScrollIndex?: number
-  theme?: Theme
 }
 // todo refactor
 export class DiscussionView extends Component<Props> {
-  static contextType = MainContext
   state: Readonly<State>
-  config: any
-  nyx?: Nyx
-  filters: any[] = []
-  blockedUsers: any[] = []
   _lastSeenPostId?: number
   _sessionInitialLastSeenPostId?: number
   _pendingDiscussion: any = null
@@ -138,7 +138,7 @@ export class DiscussionView extends Component<Props> {
   _postHeightTimer: ReturnType<typeof setTimeout> | null = null
   _revealQueue: Promise<void> = Promise.resolve()
   refScroll: any
-  refMsgBoxDialog: any
+  refMsgBoxDialog: MessageBoxDialogInstance | null = null
   navFocusListener?: Function
   navBlurListener?: Function
   constructor(props) {
@@ -165,24 +165,15 @@ export class DiscussionView extends Component<Props> {
       isScreenFocused: true,
       listEpoch: 0,
       initialScrollIndex: undefined,
-      theme: undefined,
     }
     this._lastSeenPostId = props.lastSeenPostId ? Number(props.lastSeenPostId) : undefined
     this._sessionInitialLastSeenPostId =
       props.lastSeenPostId && Number(props.lastSeenPostId) > 0 ? Number(props.lastSeenPostId) : undefined
   }
 
-  get mainContext() {
-    return this.context as React.ContextType<typeof MainContext>
-  }
-
   componentDidMount() {
     this.props.dispatch(discussionPageOpened({ scope: this.props.scope, discussionId: String(this.props.id) }))
     this.markDiscussionVisited()
-    this.config = this.mainContext.config
-    this.nyx = this.mainContext.nyx
-    this.filters = [...this.mainContext.filters]
-    this.blockedUsers = [...this.mainContext.blockedUsers]
     this.navFocusListener = this.props.navigation.addListener('focus', () => {
       this.setState({ isScreenFocused: true })
       if (!this.state.isMsgBoxVisible) {
@@ -196,7 +187,6 @@ export class DiscussionView extends Component<Props> {
       this.setState({ isScreenFocused: false, isSubmenuVisible: false })
     })
     this.setFocusOnStart()
-    this.setTheme()
     if (this.props.postId || this.props.showBoard || this.props.showRights || this.props.showStats) {
       void this.consumeOpeningLastRead()
     }
@@ -228,9 +218,6 @@ export class DiscussionView extends Component<Props> {
   }
 
   componentDidUpdate() {
-    if (this.mainContext?.theme && this.mainContext.theme !== this.state.theme) {
-      this.setTheme()
-    }
     this.handleSharedContent()
   }
 
@@ -264,16 +251,12 @@ export class DiscussionView extends Component<Props> {
     this.setState({ isSubmenuVisible: isFocused })
   }
 
-  setTheme() {
-    this.setState({ theme: this.mainContext.theme })
-  }
-
   imageDownloadMaxKb() {
-    return this.mainContext?.config?.imageDownloadMaxKb ?? this.config?.imageDownloadMaxKb
+    return this.props.config.imageDownloadMaxKb
   }
 
   discussionCacheOn() {
-    return this.mainContext?.config?.isDiscussionCacheEnabled !== false
+    return this.props.config.isDiscussionCacheEnabled !== false
   }
 
   startRequest(event?: FetchProgressEvent, reset = false): DiscussionRequest | null {
@@ -353,7 +336,7 @@ export class DiscussionView extends Component<Props> {
       this._lastSeenPostId = Number(knownLastSeenPostId)
       this._sessionInitialLastSeenPostId = Number(knownLastSeenPostId)
     }
-    this.nyx?.holdErrors()
+    this.props.nyx?.holdErrors()
     this.setState({ lastSeenPostId: knownLastSeenPostId })
     try {
       let lastSeenPostId = knownLastSeenPostId ?? this._lastSeenPostId
@@ -403,7 +386,7 @@ export class DiscussionView extends Component<Props> {
       if (this.isCurrentRequest(request)) this.commitDeferredDiscussion(request, true)
     } finally {
       this.finishRequest(request)
-      this.nyx?.releaseErrors(false)
+      this.props.nyx?.releaseErrors(false)
     }
   }
 
@@ -496,7 +479,7 @@ export class DiscussionView extends Component<Props> {
       post_type: 'text',
       new: false,
     }
-    const fontSize = this.state.theme?.metrics?.fontSizes?.p || this.mainContext?.theme?.metrics?.fontSizes?.p || 15
+    const fontSize = this.props.theme.metrics.fontSizes.p
     const prepared = await preparePosts([marker], [], true, fontSize, this.imageDownloadMaxKb())
     if (generation !== this.props.readPage()?.generation || this.posts.some(post => post?.isClubStart)) {
       return
@@ -547,7 +530,7 @@ export class DiscussionView extends Component<Props> {
     const eventRevision = this.props.dispatch(readEventDetailRevision(eventKey))
     const generation = settingsGeneration()
     let servedFromCache = false
-    this.nyx?.holdErrors()
+    this.props.nyx?.holdErrors()
     try {
       if (filterUser?.length) {
         idOrQueryString = `${idOrQueryString}${`${idOrQueryString}`.includes('?') ? '&' : '?'}user=${filterUser}`
@@ -560,7 +543,7 @@ export class DiscussionView extends Component<Props> {
       }
       const { discussionId, pageKey, cacheEntry, response: res, fromCache } = await loadDiscussionPage(
         idOrQueryString,
-        () => this.nyx?.api.getDiscussion(idOrQueryString),
+        () => this.props.nyx?.api.getDiscussion(idOrQueryString),
         this.discussionCacheOn(),
       )
       servedFromCache = fromCache
@@ -571,7 +554,7 @@ export class DiscussionView extends Component<Props> {
       if (res?.discussion_common) {
         this._agentPolicy = {
           rule: parseAgentRule(agentRuleSource(res.discussion_common.discussion_specific_data?.header)),
-          rights: viewerRightsFromDiscussion(res.discussion_common, signedInUsername(this.nyx)),
+          rights: viewerRightsFromDiscussion(res.discussion_common, signedInUsername(this.props.nyx)),
         }
       }
       if (res?.discussion_common && !res.error && discussionId === eventKey) {
@@ -586,9 +569,9 @@ export class DiscussionView extends Component<Props> {
         res?.discussion_common?.advertisement_specific_data?.attachments,
       )
       const matchingPosts =
-        this.blockedUsers?.length > 0
-          ? filterPostsByContent(filterPostsByAuthor(res.posts, this.blockedUsers), this.filters)
-          : filterPostsByContent(res.posts, this.filters)
+        this.props.blockedUsers.length > 0
+          ? filterPostsByContent(filterPostsByAuthor(res.posts, this.props.blockedUsers), this.props.filters)
+          : filterPostsByContent(res.posts, this.props.filters)
       if (
         this.props.jumpToLastSeen &&
         !this._sessionInitialLastSeenPostId &&
@@ -601,7 +584,7 @@ export class DiscussionView extends Component<Props> {
       }
       const filteredPosts = copyDiscussionPosts(matchingPosts)
       applyUnreadFlags(filteredPosts, this._sessionInitialLastSeenPostId)
-      const themeBaseFontSize = this.state.theme!.metrics.fontSizes.p
+      const themeBaseFontSize = this.props.theme.metrics.fontSizes.p
       const nextPosts = await preparePosts(
         filteredPosts,
         clearPosts ? [] : copyDiscussionPosts((this._pendingDiscussion?.posts ?? this.posts).filter(post => !post?.isClubStart)),
@@ -617,7 +600,7 @@ export class DiscussionView extends Component<Props> {
       const title = disc?.name_static
         ? `${disc.name_static}${disc.name_dynamic ? ' ' + disc.name_dynamic : ''}`
         : this.state.title || String(this.state.discussionId || this.props.id || '')
-      if (!isDiscussionPermitted(title, this.filters)) {
+      if (!isDiscussionPermitted(title, this.props.filters)) {
         alert('Blocked content')
         this.props.navigation.goBack()
         return -1
@@ -674,7 +657,7 @@ export class DiscussionView extends Component<Props> {
         const changes = this.props.readPage()?.changesDuringLoad || []
         const pagePosts = applyDiscussionPostChanges(nextPosts.filter(post => pageIds.has(String(post.id))), changes)
         const cacheHeader = header ? applyDiscussionPostChanges(header, changes) : undefined
-        writeDiscussionPage(generation, discussionId, pageKey, res, pagePosts, cacheHeader, this.mainContext?.config?.discussionCacheLimit)
+        writeDiscussionPage(generation, discussionId, pageKey, res, pagePosts, cacheHeader, this.props.config.discussionCacheLimit)
           .catch(e => console.warn(e))
       }
       return res?.posts?.length || 0
@@ -684,7 +667,7 @@ export class DiscussionView extends Component<Props> {
       throw e
     } finally {
       if (!opts.request) this.finishRequest(request)
-      this.nyx?.releaseErrors(servedFromCache)
+      this.props.nyx?.releaseErrors(servedFromCache)
     }
   }
 
@@ -692,7 +675,7 @@ export class DiscussionView extends Component<Props> {
     const request = this.startRequest()
     if (!request) return
     try {
-      const res = await this.nyx?.api.getDiscussion(this.props.id)
+      const res = await this.props.nyx?.api.getDiscussion(this.props.id)
       if (!this.isCurrentRequest(request)) return
       const discussion = res?.discussion_common?.discussion
       if (!discussion?.name_static) return
@@ -715,7 +698,7 @@ export class DiscussionView extends Component<Props> {
     const discussionId = this.props.id
     const cacheOn = this.discussionCacheOn()
     const cacheEntryPromise = readDiscussionPageCache(discussionId, cacheOn)
-    this.nyx?.holdErrors()
+    this.props.nyx?.holdErrors()
     let servedFromCache = false
     let visible = this.state.isBoardVisible ? this.posts || [] : []
     try {
@@ -723,7 +706,7 @@ export class DiscussionView extends Component<Props> {
       if (!this.isCurrentRequest(request)) return
       const cachedPosts = exactCachedPosts(cacheEntry, 'board')
       if (!visible.length && cachedPosts.length) {
-        const themeBaseFontSize = this.state.theme!.metrics.fontSizes.p
+        const themeBaseFontSize = this.props.theme.metrics.fontSizes.p
         visible = await preparePosts(
           copyDiscussionPosts(cachedPosts),
           [],
@@ -737,7 +720,7 @@ export class DiscussionView extends Component<Props> {
         servedFromCache = true
         this.publishPosts(visible, undefined, request.id)
       }
-      const res = await this.nyx?.api.getDiscussionBoard(discussionId)
+      const res = await this.props.nyx?.api.getDiscussionBoard(discussionId)
       if (!this.isCurrentRequest(request)) return
       progress({ ...event, done: 1 })
       if (!res || res?.error || !res.items || !res.discussion_common) {
@@ -745,7 +728,7 @@ export class DiscussionView extends Component<Props> {
         console.warn(res)
         return
       }
-      const themeBaseFontSize = this.state.theme!.metrics.fontSizes.p
+      const themeBaseFontSize = this.props.theme.metrics.fontSizes.p
       const board = await preparePosts(
         copyDiscussionPosts(res.items),
         copyDiscussionPosts(visible),
@@ -769,7 +752,7 @@ export class DiscussionView extends Component<Props> {
       })
       this.onDiscussionFetched(title)
       if (this.discussionCacheOn()) {
-        writeDiscussionPage(generation, discussionId, 'board', res, this.posts, undefined, this.mainContext?.config?.discussionCacheLimit)
+        writeDiscussionPage(generation, discussionId, 'board', res, this.posts, undefined, this.props.config.discussionCacheLimit)
           .catch(e => console.warn(e))
       }
     } catch (e) {
@@ -777,7 +760,7 @@ export class DiscussionView extends Component<Props> {
       servedFromCache = servedFromCache || visible.length > 0
     } finally {
       this.finishRequest(request)
-      this.nyx?.releaseErrors(servedFromCache)
+      this.props.nyx?.releaseErrors(servedFromCache)
     }
   }
 
@@ -933,7 +916,7 @@ export class DiscussionView extends Component<Props> {
     if (next.every((post, index) => post === posts[index])) {
       return
     }
-    const fontSize = this.state.theme?.metrics?.fontSizes?.p
+    const fontSize = this.props.theme.metrics.fontSizes.p
     this.publishPosts(fontSize ? applyRevealedImageLayout(copyDiscussionPosts(next), fontSize) : next)
     revealedImages.forEach(img => this.revealPostImage(img))
   }
@@ -941,7 +924,7 @@ export class DiscussionView extends Component<Props> {
   async revealPostImageNow(image) {
     if (!this.props.readPage()) return
     const posts = this.posts
-    const themeBaseFontSize = this.state.theme!.metrics.fontSizes.p
+    const themeBaseFontSize = this.props.theme.metrics.fontSizes.p
     const immediate = applyRevealedImageToPosts(posts, image)
     if (immediate.some((post, index) => post !== posts[index])) {
       this.publishPosts(applyRevealedImageLayout(copyDiscussionPosts(immediate), themeBaseFontSize))
@@ -1039,7 +1022,7 @@ export class DiscussionView extends Component<Props> {
     const newIsBooked = !this.state.isBooked
     if (newIsBooked && categoryId === undefined) {
       if (!this.state.bookmarkCategories?.length) {
-        const bookmarksRes = await this.nyx?.api.getBookmarks(false)
+        const bookmarksRes = await this.props.nyx?.api.getBookmarks(false)
         const categories = bookmarksRes?.bookmarks?.filter(c => c.category?.id > -2).map(c => c.category) || []
         this.setState({ bookmarkCategories: categories })
       }
@@ -1049,7 +1032,7 @@ export class DiscussionView extends Component<Props> {
     const request = this.startRequest()
     this.setState({ isBooked: newIsBooked })
     try {
-      await this.nyx?.api.bookmarkDiscussion(this.props.id, newIsBooked, categoryId)
+      await this.props.nyx?.api.bookmarkDiscussion(this.props.id, newIsBooked, categoryId)
       if (!this.props.readPage()) return
       this.markDiscussionVisited()
       this.setState({ isCategoryPickerVisible: false })
@@ -1088,7 +1071,7 @@ export class DiscussionView extends Component<Props> {
     const request = this.startRequest()
     if (!request) return
     try {
-      const res = await this.nyx?.api.getDiscussion(`${discussionId}/id/${postId}/replies`) // todo replies endpoint for proper type check
+      const res = await this.props.nyx?.api.getDiscussion(`${discussionId}/id/${postId}/replies`) // todo replies endpoint for proper type check
       if (!this.isCurrentRequest(request)) return
       const replies = getDistinctPosts(Array.isArray(res) ? res : [], [])
       const posts = parsePostsContent(replies)
@@ -1131,7 +1114,7 @@ export class DiscussionView extends Component<Props> {
       onPress: () => this.bookmarkDiscussion(),
     })
 
-    if (isLlmAssistantAvailable({ ...(this.mainContext?.config || this.config), ...getLlmCredentials() })) {
+    if (isLlmAssistantAvailable({ ...this.props.config, ...getLlmCredentials() })) {
       actions.push({
         key: 'llm',
         icon: 'chip',
@@ -1194,7 +1177,7 @@ export class DiscussionView extends Component<Props> {
     <PostComponent
       key={item.id}
       post={item}
-      nyx={this.nyx!}
+      nyx={this.props.nyx!}
       isHeaderInteractive={!item.isClubStart}
       isReply={false}
       isUnread={!!item.new && !item.isClubStart}
@@ -1220,17 +1203,14 @@ export class DiscussionView extends Component<Props> {
     if (this.props.showRights) {
       return <DiscussionRightsComponent id={this.props.id} />
     }
-    const { theme } = this.state
-    if (!theme) {
-      return null
-    }
+    const { theme } = this.props
     const { requestId, progress, posts, header } = this.props.page
     const isListing = this.state.isListing || isListingDiscussion(this.state.title, posts)
     const listData = this.state.isHeaderVisible ? header : posts
     const listEmpty = !listData.length
     const isFetching = requestId !== null
     const loadSteps = progress.steps
-    const progressMode = resolveFetchProgressMode(this.mainContext?.config, listEmpty ? 'enter' : 'more')
+    const progressMode = resolveFetchProgressMode(this.props.config, listEmpty ? 'enter' : 'more')
     const showProgress = progressMode !== 'off' && isFetching
     const loadActive = showProgress && loadSteps.length > 0
     return (
@@ -1244,7 +1224,7 @@ export class DiscussionView extends Component<Props> {
         <FabComponent
           isVisible={Boolean(this.state.isSubmenuVisible && this.state.isScreenFocused && this.props.navigation.isFocused())}
           iconOpen={isListing ? 'arrow-left' : 'message'}
-          paddingBottom={this.config?.isBottomTabs ? 45 : 0}
+          paddingBottom={this.props.config.isBottomTabs ? 45 : 0}
           actions={this.getFabActions()}
           backgroundColor={theme.colors.primary}
           onPress={isOpen => {
@@ -1254,7 +1234,7 @@ export class DiscussionView extends Component<Props> {
           }}
         />
         <DiscussionFilterBarComponent
-          nyx={this.nyx!}
+          nyx={this.props.nyx!}
           discussionTitle={this.state.title}
           onFilter={({ user, text, rating }) => this.setFilters({ user, text, rating })}
           onBack={() => this.props.navigation.goBack()}
@@ -1286,7 +1266,7 @@ export class DiscussionView extends Component<Props> {
           key={this.state.listEpoch || 'discussion'}
           ref={r => (this.refScroll = r)}
           data={listData}
-          extraData={`${this.props.localLastReadPostId || ''}_${this.state.theme?.isDark ? '1' : '0'}`}
+          extraData={`${this.props.localLastReadPostId || ''}_${this.props.theme.dark ? '1' : '0'}`}
           nestedScrollEnabled={true}
           removeClippedSubviews={Platform.OS === 'android'}
           windowSize={7}
@@ -1356,7 +1336,7 @@ export class DiscussionView extends Component<Props> {
         <MessageBoxDialog
           dispatch={this.props.dispatch}
           ref={r => { this.refMsgBoxDialog = r }}
-          nyx={this.nyx!}
+          nyx={this.props.nyx!}
           params={{ discussionId: this.props.id }}
           isVisible={false}
           onDismiss={() => this.setState({ isSubmenuVisible: true, isMsgBoxVisible: false })}

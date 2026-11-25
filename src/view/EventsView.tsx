@@ -1,4 +1,4 @@
-import React, { useContext, useMemo, useRef } from 'react'
+import React, { useMemo, useRef } from 'react'
 import { FlatList, RefreshControl, View } from 'react-native'
 import { Text } from 'react-native-paper'
 import { useIsFocused } from '@react-navigation/native'
@@ -8,14 +8,16 @@ import { useListFocus } from '../discussions/useListFocus'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { selectActiveEventsQuery, selectEventAreas, selectEventCalendar, selectEventCategories, selectEventFilters } from '../store/eventsList'
 import { changeEventFilters, loadEventsList } from '../store/eventsListActions'
-import { filterEventsByAttendance, MainContext, t, useTheme, type EventListFilters } from '../lib'
+import { filterEventsByAttendance, t, useTheme, type EventListFilters } from '../lib'
+import { selectSettings } from '../store/settings'
+import { useSessionClient } from '../lib/SessionClientContext'
 
 type Props = {
   navigation: any
 }
 
 export const EventsView = ({ navigation }: Props) => {
-  const context = useContext(MainContext)
+  const isBottomTabs = useAppSelector(state => selectSettings(state).isBottomTabs)
   const theme = useTheme()
   const isFocused = useIsFocused()
   const dispatch = useAppDispatch()
@@ -30,7 +32,7 @@ export const EventsView = ({ navigation }: Props) => {
   )
   const isFetching = query?.fetching ?? true
   const listRef = useRef<FlatList<EventListItem>>(null)
-  const nyx = context.nyx
+  const nyx = useSessionClient()
   const load = (silent: boolean) => {
     if (nyx) void dispatch(loadEventsList(nyx, silent))
   }
@@ -49,7 +51,6 @@ export const EventsView = ({ navigation }: Props) => {
         categories={categories}
         areas={areas}
         calendar={calendar}
-        navigation={navigation}
         onChange={onChange}
       />
       <FlatList
@@ -85,7 +86,7 @@ export const EventsView = ({ navigation }: Props) => {
         isVisible={isFocused}
         iconOpen={'close'}
         iconClosed={'plus'}
-        paddingBottom={context.config?.isBottomTabs ? 45 : 0}
+        paddingBottom={isBottomTabs ? 45 : 0}
         backgroundColor={theme.colors.primary}
         onPress={() => {}}
         actions={[

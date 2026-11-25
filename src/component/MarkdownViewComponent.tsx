@@ -11,7 +11,6 @@ import {
   ViewStyle,
 } from 'react-native'
 import { searchMatchRanges } from '../lib/discussionRights'
-import { isTextSelectionEnabled } from '../lib/MainContext'
 import type { Nyx } from '../lib/Nyx'
 import { useSessionClient } from '../lib/SessionClientContext'
 import { promptTextFile } from '../lib/textFilePrompt'
@@ -19,7 +18,7 @@ import { useTheme } from '../lib/Theme'
 import { SearchHighlight } from './SearchHighlight'
 import { TabSwipeScrollView } from './TabSwipeScrollView'
 import { useAppSelector } from '../store/hooks'
-import { selectSettings } from '../store/settings'
+import { selectSettings, selectTextSelectionEnabled } from '../store/settings'
 
 type Props = {
   content: string
@@ -112,7 +111,7 @@ export const MarkdownViewComponent: React.FC<Props> = ({
   const { colors, metrics } = theme
   const client = useSessionClient()
   const defaultAvatars = useAppSelector(state => selectSettings(state).isLlmUserAvatarsEnabled)
-  const textSelection = useAppSelector(state => isTextSelectionEnabled(selectSettings(state)))
+  const textSelection = useAppSelector(selectTextSelectionEnabled)
   const isAvatarsEnabled = showUserAvatars ?? defaultAvatars ?? true
 
   const blocks = useMemo(() => parseMarkdownBlocks(content), [content])

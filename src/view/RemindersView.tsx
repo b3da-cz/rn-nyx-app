@@ -1,17 +1,20 @@
-import React, { Component, useContext } from 'react'
+import React, { Component } from 'react'
 import { FlatList, TextInput, View } from 'react-native'
 import { Button, Dialog, FAB, Portal, Text, TouchableRipple } from 'react-native-paper'
 import { useIsFocused } from '@react-navigation/native'
 import Icon from 'react-native-vector-icons/Feather'
 import { FetchProgressComponent, PostComponent } from '../component'
-import { confirm, createCustomReminderList, deleteCustomReminderList, formatTimestamp, galleryImagesFromPosts, MainContext, resolveFetchProgressMode, t, toGalleryImages } from '../lib'
+import { confirm, createCustomReminderList, deleteCustomReminderList, formatTimestamp, galleryImagesFromPosts, resolveFetchProgressMode, t, toGalleryImages } from '../lib'
 import type { CustomReminderList, Nyx, Theme } from '../lib'
 import { useListFocus } from '../discussions/useListFocus'
 import { showGallery } from '../routes/showGallery'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
+import { selectSettings } from '../store/settings'
 import { selectCustomLists, selectFeed, type emptyFeed } from '../store/feeds'
 import { loadReminders, removeReminder } from '../store/reminderActions'
 import type { AppDispatch } from '../store/store'
+import { useSessionClient } from '../lib/SessionClientContext'
+import { useTheme } from '../lib/Theme'
 
 type TabType = 'mail' | 'discussions' | 'custom'
 type Props = {
@@ -20,6 +23,8 @@ type Props = {
   nyx: Nyx
   theme: Theme
   isFocused: boolean
+  progressMode: ReturnType<typeof resolveFetchProgressMode>
+  isBottomTabs: boolean
   bookmarks: typeof emptyFeed
   mail: typeof emptyFeed
   customLists: CustomReminderList[]
@@ -27,10 +32,6 @@ type Props = {
 type State = { activeTab: TabType; isCreateDialogOpen: boolean; newListName: string }
 
 class RemindersContent extends Component<Props, State> {
-  static contextType = MainContext
-  get config() {
-    return (this.context as React.ContextType<typeof MainContext>).config
-  }
   state: State = { activeTab: 'mail', isCreateDialogOpen: false, newListName: '' }
 
   getReminders() {
@@ -217,14 +218,13 @@ class RemindersContent extends Component<Props, State> {
     const colors = theme?.colors || ({} as any)
     const fontSizes = theme?.metrics?.fontSizes || { h3: 16, p: 14, small: 12 }
     const { activeTab } = this.state
-    const config = this.config
+    const { progressMode, isBottomTabs } = this.props
 
     const feed = activeTab === 'mail' ? this.props.mail : this.props.bookmarks
     const currentPosts = feed.items
     const listEmpty = activeTab === 'custom' ? this.props.customLists.length === 0 : currentPosts.length === 0
 
     const loadSteps = feed.progress?.steps || []
-    const progressMode = resolveFetchProgressMode(config, 'lists')
     const showProgress = progressMode !== 'off' && feed.fetching
     const loadActive = showProgress && loadSteps.length > 0 && activeTab !== 'custom'
 
@@ -249,7 +249,7 @@ class RemindersContent extends Component<Props, State> {
             contentContainerStyle={
               listEmpty
                 ? { flexGrow: 1 }
-                : { paddingBottom: (config?.isBottomTabs ? 45 : 0) + 70 }
+                : { paddingBottom: (isBottomTabs ? 45 : 0) + 70 }
             }
             ListEmptyComponent={
               <View
@@ -472,17 +472,20 @@ class RemindersContent extends Component<Props, State> {
 }
 
 export function RemindersView({ navigation }: { navigation: any }) {
-  const { nyx, theme } = useContext(MainContext)
+  const nyx = useSessionClient()
+  const theme = useTheme()
   const dispatch = useAppDispatch()
   const isFocused = useIsFocused()
   const bookmarks = useAppSelector(state => selectFeed(state, 'bookmarks'))
   const mail = useAppSelector(state => selectFeed(state, 'reminderMail'))
   const customLists = useAppSelector(selectCustomLists)
+  const progressMode = useAppSelector(state => resolveFetchProgressMode(selectSettings(state), 'lists'))
+  const isBottomTabs = useAppSelector(state => selectSettings(state).isBottomTabs)
   useListFocus(navigation, () => {
     if (!nyx || !theme?.metrics) return
     void dispatch(loadReminders(nyx, theme.metrics.fontSizes.p, 'bookmarks'))
     void dispatch(loadReminders(nyx, theme.metrics.fontSizes.p, 'reminderMail'))
   })
   if (!nyx || !theme?.colors) return null
-  return <RemindersContent {...{ navigation, dispatch, nyx, theme, isFocused, bookmarks, mail, customLists }} />
+  return <RemindersContent {...{ navigation, dispatch, nyx, theme, isFocused, bookmarks, mail, customLists, progressMode, isBottomTabs }} />
 }

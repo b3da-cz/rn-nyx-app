@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useLayoutEffect, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useState } from 'react'
 import { Image, StyleSheet, View } from 'react-native'
 import { Text, TouchableRipple } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/Feather'
@@ -10,13 +10,14 @@ import {
   isImageCached,
   isImageDownloadOff,
   isImageDownloadUnlimited,
-  MainContext,
   rememberLoadedImageUrl,
   shouldSkipImageDownload,
   subscribeLoadedImageUrls,
   useTheme,
 } from '../lib'
 import { ImageLoaderComponent } from './ImageLoaderComponent'
+import { selectSettings } from '../store/settings'
+import { useAppSelector } from '../store/hooks'
 
 type Props = {
   src: string
@@ -38,8 +39,9 @@ export const ImageComponent = ({
   byteLength,
   onPress,
 }: Props) => {
-  const { config } = useContext(MainContext) as any
-  const maxKb = config?.imageDownloadMaxKb
+  const maxKb = useAppSelector(state => selectSettings(state).imageDownloadMaxKb)
+  const fileTimeoutMs = useAppSelector(state => selectSettings(state).imageFileTimeoutMs)
+  const sizeTimeoutMs = useAppSelector(state => selectSettings(state).imageSizeTimeoutMs)
   const [blocked, setBlocked] = useState(() => {
     if (skipDownload === false || hasLoadedImageUrl(src)) {
       return false
@@ -111,7 +113,7 @@ export const ImageComponent = ({
           }
           return
         }
-        const bytes = await fetchImageByteLength(src, config?.imageFileTimeoutMs)
+        const bytes = await fetchImageByteLength(src, fileTimeoutMs)
         if (!cancelled) {
           setSizeLabel(formatImageSizeKb(bytes))
         }
@@ -123,7 +125,7 @@ export const ImageComponent = ({
         }
         return
       }
-      const bytes = await fetchImageByteLength(src, config?.imageFileTimeoutMs)
+      const bytes = await fetchImageByteLength(src, fileTimeoutMs)
       if (!cancelled) {
         setBlocked(hasLoadedImageUrl(src) ? false : shouldSkipImageDownload(bytes, maxKb))
         setSizeLabel(formatImageSizeKb(bytes))
@@ -133,7 +135,7 @@ export const ImageComponent = ({
     return () => {
       cancelled = true
     }
-  }, [byteLength, config?.imageFileTimeoutMs, maxKb, skipDownload, src])
+  }, [byteLength, fileTimeoutMs, maxKb, skipDownload, src])
 
   useLayoutEffect(() => {
     let cancelled = false
@@ -148,7 +150,7 @@ export const ImageComponent = ({
         setImgWidth(width)
         setImgHeight(height)
       } else {
-        getImageSize(src, config?.imageSizeTimeoutMs)
+        getImageSize(src, sizeTimeoutMs)
           .then(({ width: natW, height: natH }) => {
             if (cancelled || !(natW > 0) || !(natH > 0)) {
               return
@@ -173,7 +175,7 @@ export const ImageComponent = ({
     return () => {
       cancelled = true
     }
-  }, [blocked, config?.imageSizeTimeoutMs, height, src, useExactSize, width])
+  }, [blocked, sizeTimeoutMs, height, src, useExactSize, width])
 
   const {
     colors,

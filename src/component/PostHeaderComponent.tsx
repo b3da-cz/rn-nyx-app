@@ -8,7 +8,6 @@ import {
   addPostToCustomList,
   isLocalLastReadEnabled,
   LayoutAnimConf,
-  MainContext,
   Nyx,
   removePostFromAllCustomLists,
   rgbToHex,
@@ -17,6 +16,8 @@ import {
   Theme,
 } from '../lib'
 import { PostHeaderCommonComponent } from './PostHeaderCommonComponent'
+import { useAppSelector } from '../store/hooks'
+import { selectSettings } from '../store/settings'
 
 type Props = {
   post: any
@@ -48,8 +49,12 @@ type State = {
   ratingHeight: number
   headerHeight: number
 }
-export class PostHeaderComponent extends Component<Props> {
-  static contextType = MainContext
+export function PostHeaderComponent(props: Props) {
+  const localLastReadEnabled = useAppSelector(state => isLocalLastReadEnabled(selectSettings(state)))
+  return <PostHeader {...props} localLastReadEnabled={localLastReadEnabled} />
+}
+
+class PostHeader extends Component<Props & { localLastReadEnabled: boolean }> {
   state: Readonly<State>
 
   constructor(props) {
@@ -236,9 +241,8 @@ export class PostHeaderComponent extends Component<Props> {
       return null
     }
     let visibleBtns = 4
-    const config = this.context?.config
     const showLocalLastRead =
-      isLocalLastReadEnabled(config) &&
+      this.props.localLastReadEnabled &&
       this.props.isInteractive &&
       !post.parsed?.advertisement &&
       Boolean(post.discussion_id && post.discussion_id > 0)

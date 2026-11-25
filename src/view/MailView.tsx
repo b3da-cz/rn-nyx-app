@@ -1,8 +1,7 @@
-import React, { useContext, useEffect, useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { FlatList, View } from 'react-native'
 import { useIsFocused } from '@react-navigation/native'
-import { FetchProgressComponent, FormRowSelectComponent, MessageBoxDialog, PostComponent } from '../component'
-import { MainContext } from '../lib/MainContext'
+import { FetchProgressComponent, FormRowSelectComponent, MessageBoxDialog, PostComponent, type MessageBoxDialogInstance } from '../component'
 import { galleryImagesFromPosts, toGalleryImages } from '../lib/Util'
 import { resolveFetchProgressMode } from '../lib/fetchProgress'
 import { useListFocus } from '../discussions/useListFocus'
@@ -12,6 +11,8 @@ import { claimShare } from '../store/incomingShares'
 import { mailFeedKey, mailReminderChanged, selectFeed, selectMailConversations, selectMailRecipient } from '../store/feeds'
 import { loadMail, selectMailConversation } from '../store/mailActions'
 import { selectSettings } from '../store/settings'
+import { useSessionClient } from '../lib/SessionClientContext'
+import { useTheme } from '../lib/Theme'
 
 type Props = {
   navigation: any
@@ -22,14 +23,15 @@ type Props = {
 
 export function MailView({ navigation, shareId, composeUsername, composeAt }: Props) {
   const dispatch = useAppDispatch()
-  const { nyx, theme } = useContext(MainContext)
+  const nyx = useSessionClient()
+  const theme = useTheme()
   const focused = useIsFocused()
   const recipient = useAppSelector(selectMailRecipient)
   const conversations = useAppSelector(selectMailConversations)
   const key = mailFeedKey(recipient)
   const feed = useAppSelector(state => selectFeed(state, key))
   const mode = useAppSelector(state => resolveFetchProgressMode(selectSettings(state), 'lists'))
-  const composer = useRef<MessageBoxDialog | null>(null)
+  const composer = useRef<MessageBoxDialogInstance | null>(null)
   const lastComposeAt = useRef<number | undefined>(undefined)
   const [replyTo, setReplyTo] = useState<string>()
   const fontSize = theme?.metrics?.fontSizes?.p

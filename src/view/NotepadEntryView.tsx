@@ -1,4 +1,4 @@
-import React, { useCallback, useContext, useLayoutEffect } from 'react'
+import React, { useCallback, useLayoutEffect } from 'react'
 import { Platform, ScrollView, Text as NativeText, ToastAndroid, View } from 'react-native'
 import Clipboard from '@react-native-clipboard/clipboard'
 import { ActivityIndicator, Text } from 'react-native-paper'
@@ -6,7 +6,6 @@ import { useFocusEffect, useIsFocused } from '@react-navigation/native'
 import { androidStackBottomInset, FabComponent, StackHeaderComponent } from '../component'
 import {
   formatDate,
-  MainContext,
   notepadBody,
   notepadCodeKind,
   notepadEditUrl,
@@ -18,6 +17,8 @@ import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { selectNotepadEntry } from '../store/notepad'
 import { loadNotepadEntry } from '../store/notepadActions'
 import { FileView } from './FileView'
+import { useSessionClient } from '../lib/SessionClientContext'
+import { useTheme } from '../lib/Theme'
 
 const stamp = (value?: string) => {
   if (!value) {
@@ -35,9 +36,8 @@ const copyText = (value: string) => {
 
 export const NotepadEntryView = ({ navigation, route }) => {
   const entryId = route?.params?.entryId
-  const context = useContext(MainContext)
-  const nyx = context.nyx
-  const theme = context.theme
+  const nyx = useSessionClient()
+  const theme = useTheme()
   const dispatch = useAppDispatch()
   const loaded = useAppSelector(state => selectNotepadEntry(state, entryId))
   const entry = loaded?.entry

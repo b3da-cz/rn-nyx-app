@@ -1,8 +1,10 @@
-import React, { useContext } from 'react'
+import React from 'react'
 import { View } from 'react-native'
 import { Text, TouchableRipple } from 'react-native-paper'
 import { UserRowComponent } from '../component'
-import { isTextSelectionEnabled, MainContext, useTheme } from '../lib'
+import { useTheme } from '../lib'
+import { selectTextSelectionEnabled } from '../store/settings'
+import { useAppSelector } from '../store/hooks'
 
 type Props = {
   label: string
@@ -17,7 +19,7 @@ export const DiceComponent = ({ label, count, sides, rolls, canRoll, onRoll }: P
     colors,
     metrics: { blocks, fontSizes, line },
   } = useTheme()
-  const selectable = isTextSelectionEnabled(useContext(MainContext).config)
+  const selectable = useAppSelector(selectTextSelectionEnabled)
   return (
     <View style={{ paddingHorizontal: blocks.medium }}>
       <Text

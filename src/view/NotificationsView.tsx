@@ -1,9 +1,8 @@
-import React, { useContext } from 'react'
+import React from 'react'
 import { FlatList, View } from 'react-native'
 import { TouchableRipple } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/Feather'
 import { FetchProgressComponent, PostComponent, RatingDetailComponent } from '../component'
-import { MainContext } from '../lib/MainContext'
 import { notificationPosts } from '../lib/Parser'
 import { resolveFetchProgressMode } from '../lib/fetchProgress'
 import { galleryImagesFromPosts, toGalleryImages } from '../lib/Util'
@@ -13,10 +12,13 @@ import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { selectFeed } from '../store/feeds'
 import { loadNotifications } from '../store/notificationActions'
 import { selectSettings } from '../store/settings'
+import { useSessionClient } from '../lib/SessionClientContext'
+import { useTheme } from '../lib/Theme'
 
 export function NotificationsView({ navigation }: { navigation: any }) {
   const dispatch = useAppDispatch()
-  const { nyx, theme } = useContext(MainContext)
+  const nyx = useSessionClient()
+  const theme = useTheme()
   const feed = useAppSelector(state => selectFeed(state, 'notifications'))
   const progressMode = useAppSelector(state => resolveFetchProgressMode(selectSettings(state), 'lists'))
   const fontSize = theme?.metrics?.fontSizes?.p

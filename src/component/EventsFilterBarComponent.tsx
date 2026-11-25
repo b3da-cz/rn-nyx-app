@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import {
   BackHandler,
   LayoutAnimation,
@@ -10,6 +10,7 @@ import {
 } from 'react-native'
 import { Text, TextInput, TouchableRipple } from 'react-native-paper'
 import { useFocusEffect } from '@react-navigation/native'
+import { useTabSwipeBlocker } from '../lib/TabSwipeContext'
 import PagerView from 'react-native-pager-view'
 import Icon from 'react-native-vector-icons/Feather'
 import type { EventArea, EventCalendarDay, EventCategory } from 'nyx-api'
@@ -26,7 +27,6 @@ import {
   isoDate,
   isEventFilterActive,
   LayoutAnimConf,
-  MainContext,
   monthGrid,
   Styling,
   t,
@@ -65,7 +65,6 @@ const indexForMonth = (year: number, month: number) => {
 }
 
 type Props = {
-  navigation: any
   filters: EventListFilters
   categories: EventCategory[]
   areas: EventArea[]
@@ -73,7 +72,7 @@ type Props = {
   onChange: (filters: EventListFilters) => void
 }
 
-export const EventsFilterBarComponent = ({ navigation, filters, categories, areas, calendar, onChange }: Props) => {
+export const EventsFilterBarComponent = ({ filters, categories, areas, calendar, onChange }: Props) => {
   const [isOpen, setIsOpen] = useState(false)
   const [search, setSearch] = useState(filters.search)
   const [paneHeight, setPaneHeight] = useState(0)
@@ -83,7 +82,7 @@ export const EventsFilterBarComponent = ({ navigation, filters, categories, area
   const pagerRef = useRef<PagerView>(null)
   const fromPager = useRef(false)
   const { height, width } = useWindowDimensions()
-  const { config } = useContext(MainContext)
+  const { block, release } = useTabSwipeBlocker()
   const {
     colors,
     metrics: { blocks, fontSizes },
@@ -117,18 +116,13 @@ export const EventsFilterBarComponent = ({ navigation, filters, categories, area
     setSearch(filters.search)
   }, [filters.search])
 
-  useEffect(() => {
-    const tabs = navigation?.getParent?.()
-    if (!tabs?.setOptions) {
-      return
-    }
-    if (isOpen) {
-      tabs.setOptions({ swipeEnabled: false })
-    }
-    return () => {
-      tabs.setOptions({ swipeEnabled: !!config?.isNavGesturesEnabled })
-    }
-  }, [config?.isNavGesturesEnabled, isOpen, navigation])
+  useFocusEffect(
+    React.useCallback(() => {
+      if (!isOpen) return
+      block()
+      return release
+    }, [block, isOpen, release]),
+  )
 
   useFocusEffect(
     React.useCallback(() => {

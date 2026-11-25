@@ -1,7 +1,4 @@
-import { useAppDispatch, useAppSelector } from '../store/hooks'
-import { discussionRightsClosed, discussionRightsOpened, discussionRightsRowKey, selectDiscussionRights } from '../store/discussionRights'
-import { editDiscussionRights, loadDiscussionRights } from '../store/discussionRightsActions'
-import React, { useCallback, useContext, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import { ActivityIndicator, FlatList, Platform, RefreshControl, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Dialog, FAB, Portal, Text, TextInput, TouchableRipple } from 'react-native-paper'
@@ -20,7 +17,6 @@ import {
   DiscussionRightKey,
   DiscussionRightsRow,
   isRightsManager,
-  MainContext,
   foldSearch,
   rightsLogLabel,
   RIGHTS_TABLE_COLUMNS,
@@ -32,6 +28,11 @@ import {
   useTheme,
 } from '../lib'
 import { SearchHighlight } from './SearchHighlight'
+import { discussionRightsClosed, discussionRightsOpened, discussionRightsRowKey, selectDiscussionRights } from '../store/discussionRights'
+import { editDiscussionRights, loadDiscussionRights } from '../store/discussionRightsActions'
+import { selectSettings } from '../store/settings'
+import { useAppDispatch, useAppSelector } from '../store/hooks'
+import { useSessionClient } from '../lib/SessionClientContext'
 
 type Props = {
   id: number
@@ -65,16 +66,16 @@ const daysLabel = (daysLeft: number | null) => {
 }
 
 export const DiscussionRightsComponent = ({ id }: Props) => {
-  const { config } = useContext(MainContext)
+  const isBottomTabs = useAppSelector(state => selectSettings(state).isBottomTabs)
   const theme = useTheme()
   const insets = useSafeAreaInsets()
   const {
     colors,
     metrics: { blocks, fontSizes },
   } = theme
-  const key = String(id)
+  const discussionKey = String(id)
   const dispatch = useAppDispatch()
-  const { page, operation, loadError } = useAppSelector(state => selectDiscussionRights(state, key))
+  const { page, operation, loadError } = useAppSelector(state => selectDiscussionRights(state, discussionKey))
   const [tab, setTab] = useState<'list' | 'log'>('list')
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
   const [isAddOpen, setIsAddOpen] = useState(false)
@@ -85,22 +86,22 @@ export const DiscussionRightsComponent = ({ id }: Props) => {
   const isRemoving = operation?.kind === 'remove'
   const pendingKey = operation && !isFetching && !isAdding && !isRemoving ? operation.kind : null
 
-  const load = useCallback(() => dispatch(loadDiscussionRights(key)), [dispatch, key])
+  const load = useCallback(() => dispatch(loadDiscussionRights(discussionKey)), [dispatch, discussionKey])
   useEffect(() => {
-    dispatch(discussionRightsOpened(key))
+    dispatch(discussionRightsOpened(discussionKey))
     void load()
-    return () => { dispatch(discussionRightsClosed(key)) }
-  }, [dispatch, key, load])
+    return () => { dispatch(discussionRightsClosed(discussionKey)) }
+  }, [dispatch, discussionKey, load])
 
   const toggle = (row: DiscussionRightsRow, right: DiscussionRightKey) =>
-    dispatch(editDiscussionRights(key, { type: 'toggle', row: discussionRightsRowKey(row), right }))
+    dispatch(editDiscussionRights(discussionKey, { type: 'toggle', row: discussionRightsRowKey(row), right }))
   const setDays = (row: DiscussionRightsRow, days: number) =>
-    dispatch(editDiscussionRights(key, { type: 'days', row: discussionRightsRowKey(row), days }))
+    dispatch(editDiscussionRights(discussionKey, { type: 'days', row: discussionRightsRowKey(row), days }))
   const addUser = async (username: string) => {
-    if (await dispatch(editDiscussionRights(key, { type: 'add', username }))) setIsAddOpen(false)
+    if (await dispatch(editDiscussionRights(discussionKey, { type: 'add', username }))) setIsAddOpen(false)
   }
   const removeUser = async (row: DiscussionRightsRow) => {
-    if (await dispatch(editDiscussionRights(key, { type: 'remove', row: discussionRightsRowKey(row) }))) setSelectedKey(null)
+    if (await dispatch(editDiscussionRights(discussionKey, { type: 'remove', row: discussionRightsRowKey(row) }))) setSelectedKey(null)
   }
 
   const listNeedle = listQuery.trim()
@@ -223,7 +224,7 @@ export const DiscussionRightsComponent = ({ id }: Props) => {
           style={{
             position: 'absolute',
             right: 16,
-            bottom: (config?.isBottomTabs ? 45 : 0) + Math.max(insets.bottom, androidStackBottomInset),
+            bottom: (isBottomTabs ? 45 : 0) + Math.max(insets.bottom, androidStackBottomInset),
             backgroundColor: colors.primary,
           }}
           onPress={() => setIsAddOpen(true)}
@@ -611,7 +612,7 @@ const AddUserDialog = ({
   onDismiss: () => void
   onPick: (username: string) => void
 }) => {
-  const nyx = useContext(MainContext).nyx
+  const nyx = useSessionClient()
   const {
     colors,
     metrics: { blocks, fontSizes },

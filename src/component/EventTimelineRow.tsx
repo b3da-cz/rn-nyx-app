@@ -1,11 +1,10 @@
-import React, { useContext, useState } from 'react'
+import React, { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { Text, TouchableRipple } from 'react-native-paper'
 import type { EventFriendInput, TimelineDay } from '../lib'
 import {
   eventFriends,
   eventIconRow,
-  MainContext,
   TIMELINE_DATE_WIDTH,
   TIMELINE_ICON_HEIGHT,
   TIMELINE_ICON_WIDTH,
@@ -13,6 +12,9 @@ import {
   useTheme,
 } from '../lib'
 import { UserIconComponent } from './UserIconComponent'
+import { selectSettings } from '../store/settings'
+import { useAppSelector } from '../store/hooks'
+import { useSessionClient } from '../lib/SessionClientContext'
 
 export type TimelineBlockModel = {
   discussionId: number
@@ -86,9 +88,9 @@ export const EventTimelineBlock = ({ block, top, height, left, width, onPress }:
     colors,
     metrics: { fontSizes },
   } = useTheme()
-  const context = useContext(MainContext)
-  const username = context.nyx?.username || context.nyx?.api.getAuth()?.username || ''
-  const showSelf = context.config?.isEventSelfIconEnabled !== false
+  const nyx = useSessionClient()
+  const username = nyx?.username || nyx?.api.getAuth()?.username || ''
+  const showSelf = useAppSelector(state => selectSettings(state).isEventSelfIconEnabled !== false)
   const icons = eventIconRow(eventFriends(block.friends), { username, attendance: block.attendance }, showSelf).icons
   const [frame, setFrame] = useState({ width: 0, height: 0 })
   const [textHeight, setTextHeight] = useState(0)

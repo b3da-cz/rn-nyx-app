@@ -1,4 +1,4 @@
-import React, { useContext, useRef, useState } from 'react'
+import React, { useRef, useState } from 'react'
 import { ActivityIndicator, Linking, ScrollView, View } from 'react-native'
 import { Dialog, Portal, Text, TouchableRipple } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/Feather'
@@ -6,12 +6,10 @@ import type { EventAttendee } from 'nyx-api'
 import {
   discussionTarget,
   EventDetailData,
-  isTextSelectionEnabled,
   EventDetailImage,
   eventIconRow,
   formatEventDuration,
   friendAttendees,
-  MainContext,
   MyAttendance,
   promptTextFile,
   Styling,
@@ -25,6 +23,9 @@ import { SpoilerComponent } from './SpoilerComponent'
 import { UserIconComponent } from './UserIconComponent'
 import { UserRowComponent } from './UserRowComponent'
 import { VideoYoutubeComponent } from './VideoYoutubeComponent'
+import { selectSettings, selectTextSelectionEnabled } from '../store/settings'
+import { useAppSelector } from '../store/hooks'
+import { useSessionClient } from '../lib/SessionClientContext'
 
 type Props = {
   detail: EventDetailData
@@ -69,10 +70,10 @@ export const EventDetailComponent = ({
     marginBottom: blocks.small,
   }
   const total = (detail.going || 0) + (detail.interested || 0)
-  const context = useContext(MainContext)
-  const showFriendBadges = context.config.isEventFriendBadgesEnabled !== false
-  const showSelf = context.config.isEventSelfIconEnabled !== false
-  const username = context.nyx?.username || context.nyx?.api.getAuth()?.username || ''
+  const nyx = useSessionClient()
+  const showFriendBadges = useAppSelector(state => selectSettings(state).isEventFriendBadgesEnabled !== false)
+  const showSelf = useAppSelector(state => selectSettings(state).isEventSelfIconEnabled !== false)
+  const username = nyx?.username || nyx?.api.getAuth()?.username || ''
   const friends = friendAttendees(detail.attendees).map(friend => ({
     username: friend.username,
     attendance: friend.attendance_type === 'interested' ? ('interested' as const) : ('going' as const),
@@ -345,8 +346,8 @@ const EventBody = ({
     colors,
     metrics: { blocks, fontSizes },
   } = useTheme()
-  const main = useContext(MainContext)
-  const selectable = isTextSelectionEnabled(main.config)
+  const nyx = useSessionClient()
+  const selectable = useAppSelector(selectTextSelectionEnabled)
   if (!parsed?.contentParts?.length && images.length === 0) {
     return null
   }
@@ -357,7 +358,7 @@ const EventBody = ({
       return
     }
     const absolute = url?.startsWith('/') ? `https://nyx.cz${url}` : url
-    if (main.nyx?.api && promptTextFile(absolute, label || absolute, main.nyx.api)) {
+    if (nyx?.api && promptTextFile(absolute, label || absolute, nyx.api)) {
       return
     }
     Linking.openURL(absolute).catch(() => null)

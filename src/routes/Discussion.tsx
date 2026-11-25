@@ -1,4 +1,7 @@
 import { useStore } from 'react-redux'
+import { useSessionClient } from '../lib/SessionClientContext'
+import { useTheme } from '../lib/Theme'
+import { selectBlockedUsers, selectFilters, selectSettings } from '../store/settings'
 import { listenToDiscussionGallery } from '../discussions/discussionGallery'
 import { emptyDiscussionPage, selectDiscussionPage } from '../store/discussionPages'
 import type { RootState } from '../store/store'
@@ -15,6 +18,11 @@ export const Discussion = ({ navigation, route }) => {
   const insets = useSafeAreaInsets()
   const bottomInset = Math.max(insets.bottom, androidStackBottomInset)
   const dispatch = useAppDispatch()
+  const nyx = useSessionClient()
+  const theme = useTheme()
+  const config = useAppSelector(selectSettings)
+  const filters = useAppSelector(selectFilters)
+  const blockedUsers = useAppSelector(selectBlockedUsers)
   const { discussionId, postId, showBoard, showHeader, showReplies, showStats, showRights, jumpToLastSeen, lastSeenPostId, shareId } =
     route.params
   const scope = JSON.stringify([route.key, discussionId, postId, showBoard, showHeader, showReplies, showStats, showRights])
@@ -27,6 +35,7 @@ export const Discussion = ({ navigation, route }) => {
     <DiscussionView
       key={scope}
       ref={viewRef}
+      {...{ nyx, theme, config, filters, blockedUsers }}
       scope={scope}
       page={page}
       localLastReadPostId={localLastReadPostId}

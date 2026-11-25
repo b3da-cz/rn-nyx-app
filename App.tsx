@@ -15,7 +15,6 @@ import { AppGuard, confirm, LoaderComponent, NestedBackHandler, RatingPromptComp
 import {
   createTheme,
   importTheme,
-  MainContext,
   navigationRef,
   ThemeContext,
 } from './src/lib'
@@ -25,7 +24,7 @@ import { Router } from './src/Router'
 import { LoginView } from './src/view'
 import { useAppDispatch, useAppSelector } from './src/store/hooks'
 import { createAppStore } from './src/store/store'
-import { selectBlockedUsers, selectFilters, selectSettings } from './src/store/settings'
+import { selectSettings } from './src/store/settings'
 import { saveSettings } from './src/store/settingsActions'
 import { selectIsSignedIn, selectSessionPhase, type SessionRuntime } from './src/store/session'
 import { bootstrapSession } from './src/store/sessionActions'
@@ -54,8 +53,6 @@ const AppContent: () => ReactNode = () => {
   const isLoading = phase === 'booting' || phase === 'signingOut'
   const nyx = sessionRuntime.client
   const config = useAppSelector(selectSettings)
-  const filters = useAppSelector(selectFilters)
-  const blockedUsers = useAppSelector(selectBlockedUsers)
   const systemTheme = useColorScheme()
   const themeType = config.theme === 'system' ? systemTheme : config.theme
   const [navigationReady, setNavigationReady] = useState(false)
@@ -110,10 +107,6 @@ const AppContent: () => ReactNode = () => {
     () => createTheme({ ...config.themeOptions, isDarkTheme: themeType === 'dark' }),
     [config.themeOptions, themeType],
   )
-  const mainContextValue = useMemo(
-    () => ({ config, nyx, filters, blockedUsers, theme, settingsDispatch: dispatch }),
-    [config, nyx, filters, blockedUsers, theme, dispatch],
-  )
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
@@ -125,20 +118,18 @@ const AppContent: () => ReactNode = () => {
           <PaperProvider theme={theme}>
             <ThemeContext.Provider value={theme}>
               <SessionClientContext.Provider value={nyx}>
-                <MainContext.Provider value={mainContextValue}>
-                  {isLoading && <LoaderComponent theme={theme} />}
-                  {isSignedIn && nyx && (
-                    <>
-                      <NavigationContainer ref={navigationRef} theme={theme} onReady={() => setNavigationReady(true)}>
-                        <NestedBackHandler navigationRef={navigationRef} />
-                        <Router />
-                      </NavigationContainer>
-                      <RatingPromptComponent />
-                      <IncomingShareDialog nyx={nyx} theme={theme} ready={navigationReady} />
-                    </>
-                  )}
-                  {!isLoading && !isSignedIn && <LoginView theme={theme} />}
-                </MainContext.Provider>
+                {isLoading && <LoaderComponent theme={theme} />}
+                {isSignedIn && nyx && (
+                  <>
+                    <NavigationContainer ref={navigationRef} theme={theme} onReady={() => setNavigationReady(true)}>
+                      <NestedBackHandler navigationRef={navigationRef} />
+                      <Router />
+                    </NavigationContainer>
+                    <RatingPromptComponent />
+                    <IncomingShareDialog nyx={nyx} theme={theme} ready={navigationReady} />
+                  </>
+                )}
+                {!isLoading && !isSignedIn && <LoginView theme={theme} />}
               </SessionClientContext.Provider>
               <AppGuard
                 ready={config.isLoaded}

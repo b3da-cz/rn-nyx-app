@@ -1,7 +1,6 @@
-import React, { useContext } from 'react'
+import React from 'react'
 import { FlatList, View } from 'react-native'
 import { FetchProgressComponent, PostComponent, RatingFilterBarComponent } from '../component'
-import { MainContext } from '../lib/MainContext'
 import { galleryImagesFromPosts, toGalleryImages } from '../lib/Util'
 import { resolveFetchProgressMode } from '../lib/fetchProgress'
 import { exclusiveLastPostsFilter } from '../lib/lastPosts'
@@ -11,6 +10,8 @@ import { loadLastPosts } from '../store/postListActions'
 import { showGallery } from '../routes/showGallery'
 import { selectLastPostsFilter, selectPostList } from '../store/postLists'
 import { selectSettings } from '../store/settings'
+import { useSessionClient } from '../lib/SessionClientContext'
+import { useTheme } from '../lib/Theme'
 
 type Props = {
   navigation: any
@@ -18,7 +19,8 @@ type Props = {
 
 export function LastPostsView({ navigation }: Props) {
   const dispatch = useAppDispatch()
-  const { nyx, theme } = useContext(MainContext)
+  const nyx = useSessionClient()
+  const theme = useTheme()
   const filter = useAppSelector(selectLastPostsFilter)
   const result = useAppSelector(state => selectPostList(state, 'lastPosts'))
   const progressMode = useAppSelector(state => resolveFetchProgressMode(selectSettings(state), 'lists'))

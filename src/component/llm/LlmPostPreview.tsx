@@ -1,17 +1,19 @@
-import React, { useContext, useEffect, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { ActivityIndicator, Pressable, ScrollView, useWindowDimensions, View } from 'react-native'
 import { Text } from 'react-native-paper'
 import { PostComponent } from '../PostComponent'
 import {
   galleryImagesFromPosts,
   getDistinctPosts,
-  MainContext,
   preparePosts,
   revealImageInPosts,
   t,
   toGalleryImages,
   useTheme,
 } from '../../lib'
+import { selectSettings } from '../../store/settings'
+import { useAppSelector } from '../../store/hooks'
+import { useSessionClient } from '../../lib/SessionClientContext'
 
 type Props = {
   discussionId: number | string
@@ -37,7 +39,7 @@ export const LlmPostPreview: React.FC<Props> = ({
   onOpenPost,
   onOpenImages,
 }) => {
-  const context = useContext(MainContext)
+  const imageDownloadMaxKb = useAppSelector(state => selectSettings(state).imageDownloadMaxKb)
   const {
     colors,
     metrics: { blocks, fontSizes },
@@ -47,7 +49,7 @@ export const LlmPostPreview: React.FC<Props> = ({
   const [posts, setPosts] = useState<any[]>(() => (hasLocal ? [initialPost] : []))
   const [loading, setLoading] = useState(() => !hasLocal)
   const [error, setError] = useState<string | null>(null)
-  const nyx = context?.nyx
+  const nyx = useSessionClient()
 
   useEffect(() => {
     let cancelled = false
@@ -72,13 +74,12 @@ export const LlmPostPreview: React.FC<Props> = ({
           baseList = postsForPreview(res, postId)
         }
         const distinct = getDistinctPosts(baseList, [])
-        const fontSize = context?.theme?.metrics?.fontSizes?.p
         const prepared = await preparePosts(
           distinct,
           [],
           true,
-          fontSize,
-          context?.config?.imageDownloadMaxKb,
+          fontSizes.p,
+          imageDownloadMaxKb,
         )
         if (!cancelled) {
           setPosts(prepared || [])
@@ -97,10 +98,10 @@ export const LlmPostPreview: React.FC<Props> = ({
     return () => {
       cancelled = true
     }
-  }, [discussionId, postId, initialPost, context?.theme?.metrics?.fontSizes?.p, context?.config?.imageDownloadMaxKb, nyx])
+  }, [discussionId, postId, initialPost, fontSizes.p, imageDownloadMaxKb, nyx])
 
   const openImage = async (image: any, list?: any[]) => {
-    const next = await revealImageInPosts(posts.slice(), image, context?.theme?.metrics?.fontSizes?.p)
+    const next = await revealImageInPosts(posts.slice(), image, fontSizes.p)
     setPosts(next)
     const source = list?.length ? list : galleryImagesFromPosts(next)
     const { images, imgIndex } = toGalleryImages(image, source)

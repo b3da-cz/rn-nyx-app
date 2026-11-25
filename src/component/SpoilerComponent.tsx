@@ -1,7 +1,9 @@
-import React, { useContext, useState } from 'react'
+import React, { useState } from 'react'
 import { ScrollView } from 'react-native'
 import { Dialog, Portal, Text } from 'react-native-paper'
-import { isTextSelectionEnabled, MainContext, useTheme } from '../lib'
+import { useTheme } from '../lib'
+import { selectTextSelectionEnabled } from '../store/settings'
+import { useAppSelector } from '../store/hooks'
 
 export const SpoilerComponent = ({ text }) => {
   const [isVisible, setIsVisible] = useState(false)
@@ -9,7 +11,7 @@ export const SpoilerComponent = ({ text }) => {
     colors,
     metrics: { blocks, fontSizes },
   } = useTheme()
-  const selectable = isTextSelectionEnabled(useContext(MainContext).config)
+  const selectable = useAppSelector(selectTextSelectionEnabled)
   return (
     <Text>
       {isVisible && (

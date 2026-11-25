@@ -1,4 +1,4 @@
-import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { NativeScrollEvent, NativeSyntheticEvent, ScrollView, Text, View } from 'react-native'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { selectEventTimeline } from '../store/eventTimeline'
@@ -14,7 +14,6 @@ import {
   initialTimelineDays,
   isoDate,
   layoutTimelineLanes,
-  MainContext,
   normalizeTimelineVisibleDays,
   placeTimelineEvents,
   TimelineDay,
@@ -33,6 +32,7 @@ import {
   TIMELINE_TICK_LABEL_GAP,
   useTheme,
 } from '../lib'
+import { useSessionClient } from '../lib/SessionClientContext'
 
 type Props = {
   navigation: any
@@ -60,18 +60,18 @@ const TimelineHeader = ({
   back?: { title?: string }
   onSelect: (days: number) => void
 }) => {
-  const context = useContext(MainContext)
+  const theme = useTheme()
   const days = useAppSelector(state => selectSettings(state).eventTimelineVisibleDays)
   return (
     <StackHeaderComponent
       navigation={navigation}
       options={{ ...options, title: t('events.timelineTitle') }}
       back={back}
-      theme={context.theme}
+      theme={theme}
       right={
         <FormRowSelectComponent
           value={timelineDaysLabel(days)}
-          selectionColor={context.theme?.colors?.text}
+          selectionColor={theme.colors.text}
           options={timelineVisibleDayOptions()}
           onSelect={(value: string) => {
             const next = normalizeTimelineVisibleDays(value)
@@ -91,7 +91,7 @@ function plain(value?: string | null) {
 }
 
 export const EventTimelineView = ({ navigation }: Props) => {
-  const context = useContext(MainContext)
+  const nyx = useSessionClient()
   const theme = useTheme()
   const nowRef = useRef(new Date())
   const scrollRef = useRef<ScrollView>(null)
@@ -179,7 +179,6 @@ export const EventTimelineView = ({ navigation }: Props) => {
     })
   }, [eventsById, lanes, placements])
 
-  const nyx = context.nyx
   const consider = useCallback((isos: string[]) => {
     if (nyx) isos.forEach(iso => { void dispatch(loadEventTimelineDay(nyx, iso)) })
   }, [dispatch, nyx])

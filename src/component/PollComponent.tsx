@@ -1,4 +1,4 @@
-import React, { useContext, useMemo, useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import { Linking, View } from 'react-native'
 import { Text, ProgressBar, TouchableRipple } from 'react-native-paper'
 import { ButtonComponent } from './ButtonComponent'
@@ -9,8 +9,6 @@ import { VideoTagComponent } from './VideoTagComponent'
 import { VideoYoutubeComponent } from './VideoYoutubeComponent'
 import {
   isPlaceholderImageSize,
-  isTextSelectionEnabled,
-  MainContext,
   Parser,
   pollAnswers,
   pollContentBlocks,
@@ -20,6 +18,8 @@ import {
   TOKEN,
   useTheme,
 } from '../lib'
+import { selectTextSelectionEnabled } from '../store/settings'
+import { useAppSelector } from '../store/hooks'
 
 const openHref = (url: string | undefined, text: string | undefined, nyx: any, onOpenPost?: Function) => {
   if (!url) {
@@ -241,7 +241,7 @@ export const PollComponent = ({
     colors,
     metrics: { blocks, fontSizes, screen },
   } = useTheme()
-  const selectable = isTextSelectionEnabled(useContext(MainContext).config)
+  const selectable = useAppSelector(selectTextSelectionEnabled)
   const imageWidth = Math.max(80, screen.width - blocks.large * 2 - blocks.medium * 4)
   const onAnswer = key => {
     if (selected.includes(key)) {

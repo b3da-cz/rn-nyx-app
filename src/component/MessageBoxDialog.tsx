@@ -21,7 +21,8 @@ import { Bugfender } from '@bugfender/rn-bugfender'
 import { ButtonComponent, confirm, SafeBottom, UserRowComponent } from '../component'
 import ImageResizer from '@bam.tech/react-native-image-resizer'
 import {
-  MainContext,
+  useTheme,
+  type Theme,
   isUploadVideoTagEnabled,
   isFileEmbedded,
   isUploadTooLarge,
@@ -46,6 +47,9 @@ import {
   mailDraftKey,
   DraftBucket,
 } from '../lib'
+
+import { useAppSelector } from '../store/hooks'
+import { selectSettings } from '../store/settings'
 
 type Props = {
   dispatch: AppDispatch
@@ -80,8 +84,23 @@ type State = {
   keyboardHeight: number
   keyboardVisible: boolean
 }
-export class MessageBoxDialog extends Component<Props, State> {
-  static contextType = MainContext
+type ComposerProps = Props & {
+  theme: Theme
+  uploadVideoTagEnabled: boolean
+  isBottomTabs: boolean
+}
+
+export const MessageBoxDialog = React.forwardRef<MessageBoxDialogInstance, Props>((props, ref) => {
+  const theme = useTheme()
+  const uploadVideoTagEnabled = useAppSelector(state => isUploadVideoTagEnabled(selectSettings(state)))
+  const isBottomTabs = useAppSelector(state => selectSettings(state).isBottomTabs)
+  return <Composer {...props} ref={ref} {...{ theme, uploadVideoTagEnabled, isBottomTabs }} />
+})
+MessageBoxDialog.displayName = 'MessageBoxDialog'
+
+export type MessageBoxDialogInstance = Composer
+
+class Composer extends Component<ComposerProps, State> {
   state: Readonly<State>
   refMsgBox: any
   refScroll: any
@@ -468,7 +487,7 @@ export class MessageBoxDialog extends Component<Props, State> {
   }
 
   messageWithVideoTag(message: string, uploaded: { url?: string; mimetype?: string; type?: string; filename?: string; name?: string }) {
-    if (!isUploadVideoTagEnabled(this.context?.config) || !isVideoUpload(uploaded)) {
+    if (!this.props.uploadVideoTagEnabled || !isVideoUpload(uploaded)) {
       return message
     }
     const tag = videoTagFromUpload(uploaded)
@@ -718,7 +737,7 @@ export class MessageBoxDialog extends Component<Props, State> {
   }
 
   render() {
-    if (!this.context?.theme?.colors?.ripple) {
+    if (!this.props.theme.colors.ripple) {
       return null // todo ios
     }
     const { isVisible, params } = this.props
@@ -744,7 +763,7 @@ export class MessageBoxDialog extends Component<Props, State> {
     const {
       colors,
       metrics: { blocks, fontSizes },
-    } = this.context.theme
+    } = this.props.theme
     const windowHeight = Dimensions.get('window').height
     const detailScale = PixelRatio.getFontScale() || 1
     const detailSize = fontSizes.p * detailScale
@@ -1125,7 +1144,7 @@ export class MessageBoxDialog extends Component<Props, State> {
     // The mail list already ends above the tab bar. A bottom offset inside that
     // screen lifts the button into the messages. The discussion button is portaled
     // to the window and only clears the tab bar, so this one uses the same anchor.
-    const tabLift = this.context?.config?.isBottomTabs ? 45 : 0
+    const tabLift = this.props.isBottomTabs ? 45 : 0
     const fabBottom = this.props.fabTopPosition === undefined ? (this.props.fabBottomPosition ?? tabLift) : undefined
     return (
       <>

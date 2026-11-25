@@ -2,9 +2,9 @@ import React from 'react'
 import { View } from 'react-native'
 import { Text, TouchableRipple } from 'react-native-paper'
 import { ImageComponent } from './ImageComponent'
-import { isTextSelectionEnabled, useTheme } from '../lib'
+import { useTheme } from '../lib'
 import { useAppSelector } from '../store/hooks'
-import { selectSettings } from '../store/settings'
+import { selectTextSelectionEnabled } from '../store/settings'
 import { TabSwipeScrollView } from './TabSwipeScrollView'
 
 type Props = {
@@ -41,7 +41,7 @@ export const AdvertisementComponent = ({
     colors,
     metrics: { blocks, fontSizes },
   } = useTheme()
-  const selectable = useAppSelector(state => isTextSelectionEnabled(selectSettings(state)))
+  const selectable = useAppSelector(selectTextSelectionEnabled)
   const imgW = isDetail ? undefined : 100
   const imgH = isDetail ? 200 : 100
   return (

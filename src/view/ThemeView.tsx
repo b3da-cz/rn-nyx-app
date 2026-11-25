@@ -1,4 +1,4 @@
-import React, { useContext, useLayoutEffect } from 'react'
+import React, { useLayoutEffect } from 'react'
 import { ScrollView, StatusBar, ToastAndroid, View } from 'react-native'
 import Clipboard from '@react-native-clipboard/clipboard'
 import { FAB, Provider as PaperProvider } from 'react-native-paper'
@@ -12,7 +12,6 @@ import {
 } from '../component'
 import {
   exportTheme,
-  MainContext,
   t,
   IBMColorPalette,
   ThemeOptions,
@@ -21,9 +20,10 @@ import {
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { selectSettings } from '../store/settings'
 import { saveSettings } from '../store/settingsActions'
+import { useSessionClient } from '../lib/SessionClientContext'
 
 export function ThemeView({ navigation }: { navigation?: any }) {
-  const { nyx } = useContext(MainContext)
+  const nyx = useSessionClient()
   const theme = useTheme()
   const { theme: selectedTheme, themeOptions } = useAppSelector(selectSettings)
   const dispatch = useAppDispatch()

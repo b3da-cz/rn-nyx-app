@@ -1,7 +1,6 @@
-import React, { useContext, useMemo } from 'react'
+import React, { useMemo } from 'react'
 import { SectionList, View } from 'react-native'
 import { DiscussionRowComponent, FetchProgressComponent, PostComponent, SearchFieldComponent, SectionHeaderComponent, UserRowComponent } from '../component'
-import { MainContext } from '../lib/MainContext'
 import { galleryImagesFromPosts, toGalleryImages } from '../lib/Util'
 import { resolveFetchProgressMode } from '../lib/fetchProgress'
 import { t } from '../lib/Strings'
@@ -12,6 +11,8 @@ import { searchPosts } from '../store/postListActions'
 import { showGallery } from '../routes/showGallery'
 import { selectPostList, selectSearchQuery } from '../store/postLists'
 import { selectSettings } from '../store/settings'
+import { useSessionClient } from '../lib/SessionClientContext'
+import { useTheme } from '../lib/Theme'
 
 type Props = {
   onNavigation: (target: { discussionId: number; postId?: number }) => void
@@ -21,7 +22,8 @@ type Props = {
 
 export function SearchView({ onNavigation, onUserSelected, navigation }: Props) {
   const dispatch = useAppDispatch()
-  const { nyx, theme } = useContext(MainContext)
+  const nyx = useSessionClient()
+  const theme = useTheme()
   const query = useAppSelector(selectSearchQuery)
   const result = useAppSelector(state => selectPostList(state, 'search'))
   const progressMode = useAppSelector(state => resolveFetchProgressMode(selectSettings(state), 'lists'))

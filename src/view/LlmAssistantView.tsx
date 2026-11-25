@@ -1,4 +1,4 @@
-import React, { useCallback, useContext, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Keyboard, ScrollView, View } from 'react-native'
 import { IconButton, Text } from 'react-native-paper'
 import {
@@ -11,7 +11,6 @@ import {
   getDistinctPosts,
   activeLlmModel,
   llmConnectionFromConfig,
-  MainContext,
   notifySecureLayout,
   parseAgentRule,
   showNotificationBanner,
@@ -31,6 +30,8 @@ import type { GalleryImage } from '../store/gallery'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { selectLlmHistory } from '../store/llm'
 import { useLlmAnswerScroll } from '../component/llm/useLlmAnswerScroll'
+import { selectSettings } from '../store/settings'
+import { useSessionClient } from '../lib/SessionClientContext'
 
 const ANSWER_DOCK_MARGIN = 8
 
@@ -58,11 +59,10 @@ export const LlmAssistantView: React.FC<Props> = ({
     colors,
     metrics: { blocks, fontSizes },
   } = useTheme()
-  const context = useContext(MainContext)
-  const config = context?.config || {}
+  const config = useAppSelector(selectSettings)
   const llmConnection = llmConnectionFromConfig({ ...config, ...getLlmCredentials() })
   const activeModel = activeLlmModel(config)
-  const nyx = context?.nyx
+  const nyx = useSessionClient()
 
   const [activeTab, setActiveTab] = useState<TabType>(discussionId ? 'assistant' : 'library')
   const [prompt, setPrompt] = useState('')

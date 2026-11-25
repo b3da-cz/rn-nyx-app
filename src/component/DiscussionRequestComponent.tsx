@@ -1,9 +1,11 @@
-import React, { useContext, useState } from 'react'
+import React, { useState } from 'react'
 import { View } from 'react-native'
 import { Text, TouchableRipple } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/Feather'
-import { discussionRequestFromPost, isTextSelectionEnabled, MainContext, t, useTheme } from '../lib'
+import { discussionRequestFromPost, t, useTheme } from '../lib'
 import type { DiscussionRequestLink, DiscussionRequestView } from '../lib'
+import { selectTextSelectionEnabled } from '../store/settings'
+import { useAppSelector } from '../store/hooks'
 
 type Props = {
   request: DiscussionRequestView
@@ -29,7 +31,7 @@ export const DiscussionRequestComponent = ({ request, onVote, onOpenDiscussion }
     colors,
     metrics: { blocks, fontSizes },
   } = useTheme()
-  const selectable = isTextSelectionEnabled(useContext(MainContext).config)
+  const selectable = useAppSelector(selectTextSelectionEnabled)
   const view = shown || request
   const vote = async (against: boolean) => {
     if (busy) {

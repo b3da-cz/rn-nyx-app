@@ -2,13 +2,19 @@ import React, { Component } from 'react'
 import { LayoutAnimation, ScrollView, View } from 'react-native'
 import { Dialog, FAB, Text, TextInput, IconButton } from 'react-native-paper'
 import { androidStackBottomInset, SafeBottom, UserRowComponent } from '../component'
-import { LayoutAnimConf, MainContext, Nyx, Styling, t, Theme, ThemeAware } from '../lib'
-import { useAppDispatch } from '../store/hooks'
+import { LayoutAnimConf, Styling, t, useTheme, type Nyx, type Theme } from '../lib'
+import { useSessionClient } from '../lib/SessionClientContext'
+import { useAppDispatch, useAppSelector } from '../store/hooks'
+import { selectBlockedUsers, selectFilters } from '../store/settings'
 import { saveFilters } from '../store/settingsActions'
 import type { AppDispatch } from '../store/store'
 
 type Props = {
   dispatch: AppDispatch
+  nyx?: Nyx
+  theme: Theme
+  filters: string[]
+  blockedUsers: string[]
 }
 type State = {
   isDialogVisible: boolean
@@ -18,15 +24,9 @@ type State = {
   usernameToFind: string
   blockedUsers: string[]
   users: any[]
-  theme?: Theme
 }
 
 class FilterDialog extends Component<Props> {
-  static contextType = MainContext
-  get appContext() {
-    return this.context as React.ContextType<typeof MainContext>
-  }
-  nyx?: Nyx
   saving = false
   state: State
   constructor(props) {
@@ -42,25 +42,17 @@ class FilterDialog extends Component<Props> {
     }
   }
 
-  componentDidMount() {
-    this.init()
-  }
-
-  init() {
-    this.nyx = this.appContext.nyx
-  }
-
   showDialog() {
     this.setState({
       isDialogVisible: true,
-      filters: this.appContext.filters,
-      blockedUsers: this.appContext.blockedUsers,
+      filters: this.props.filters,
+      blockedUsers: this.props.blockedUsers,
     })
   }
 
   async searchUsername(phrase) {
     this.setState({ isFetching: true, usernameToFind: phrase })
-    const res = await this.nyx?.api.search(phrase, false, true)
+    const res = await this.props.nyx?.api.search(phrase, false, true)
     LayoutAnimation.configureNext(LayoutAnimConf.easeInEaseOut)
     if (res?.exact) {
       this.setState({ isFetching: false, users: [...res.exact, ...(res.friends || []), ...(res.others || [])] })
@@ -110,10 +102,7 @@ class FilterDialog extends Component<Props> {
   }
 
   render() {
-    if (!this.state.theme) {
-      return <ThemeAware setTheme={theme => this.setState({ theme })} />
-    }
-    const { colors } = this.state.theme
+    const { colors } = this.props.theme
     const { isDialogVisible, phrase, users, blockedUsers, filters, usernameToFind } = this.state
     return (
       <SafeBottom min={androidStackBottomInset}>
@@ -202,5 +191,9 @@ class FilterDialog extends Component<Props> {
 
 export function FilterSettingsDialog() {
   const dispatch = useAppDispatch()
-  return <FilterDialog dispatch={dispatch} />
+  const nyx = useSessionClient()
+  const theme = useTheme()
+  const filters = useAppSelector(selectFilters)
+  const blockedUsers = useAppSelector(selectBlockedUsers)
+  return <FilterDialog {...{ dispatch, nyx, theme, filters, blockedUsers }} />
 }

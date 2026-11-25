@@ -1,5 +1,6 @@
 import React, { Component } from 'react'
 import { ActivityIndicator, Dimensions, FlatList, Keyboard, LayoutAnimation, Modal, SafeAreaView, ScrollView, TextInput, TouchableOpacity, View } from 'react-native'
+import { useSessionClient } from '../lib/SessionClientContext'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { selectSettings } from '../store/settings'
 import { saveSettings, type SettingsUpdate } from '../store/settingsActions'
@@ -33,7 +34,6 @@ import {
   openAiBaseUrlError,
   IMAGE_DOWNLOAD_LIMITS_KB,
   IMAGE_DOWNLOAD_OFF,
-  MainContext,
   OpenRouterModel,
   Storage,
   t,
@@ -152,6 +152,8 @@ const SettingsSelectRow = ({
 }
 
 type Props = {
+  theme: Theme
+  nyx?: Nyx
   config: AppSettings
   dispatch: AppDispatch
   navigation?: any
@@ -183,13 +185,10 @@ type State = {
   isModelPickerVisible: boolean
   isSystemPromptDialogVisible: boolean
   llmError: string | null
-  theme: Theme
   username: string
   isVisible: boolean
 }
 class SettingsScreen extends Component<Props> {
-  static contextType = MainContext
-  nyx?: Nyx
   unsubscribeFocus?: () => void
   cacheClubTimer?: ReturnType<typeof setTimeout>
   llmListProvider: LlmProviderId = 'openrouter'
@@ -221,8 +220,6 @@ class SettingsScreen extends Component<Props> {
   }
 
   componentDidMount() {
-    this.nyx = this.context.nyx
-    this.setTheme()
     this.loadCachedModels()
     this.keyboardShowSub = Keyboard.addListener('keyboardDidShow', e => {
       this.keyboardFrame = e?.endCoordinates
@@ -404,11 +401,7 @@ class SettingsScreen extends Component<Props> {
     if (!count) {
       return null
     }
-    const liveTheme = (this.context as any)?.theme
-    const theme = liveTheme?.colors ? liveTheme : this.state.theme
-    if (!theme?.colors) {
-      return null
-    }
+    const { theme } = this.props
     const rowHeight = Math.max(48, Math.round(theme.metrics.blocks.rowDiscussion + theme.metrics.blocks.large))
     return (
       <View
@@ -452,10 +445,6 @@ class SettingsScreen extends Component<Props> {
       return few
     }
     return many
-  }
-
-  setTheme() {
-    this.setState({ theme: this.context.theme })
   }
 
   llmProviderLabel(provider: LlmProviderId = this.llmProvider()): string {
@@ -744,7 +733,7 @@ class SettingsScreen extends Component<Props> {
       return
     }
     this.setState({ isFetching: true })
-    if (this.nyx) await this.props.dispatch(subscribeAccountFcm(this.nyx, true))
+    if (this.props.nyx) await this.props.dispatch(subscribeAccountFcm(this.props.nyx, true))
     this.setState({ isFetching: false })
   }
 
@@ -754,7 +743,7 @@ class SettingsScreen extends Component<Props> {
       return
     }
     this.setState({ isFetching: true })
-    if (this.nyx) await this.props.dispatch(unsubscribeAccountFcm(this.nyx))
+    if (this.props.nyx) await this.props.dispatch(unsubscribeAccountFcm(this.props.nyx))
     this.setState({ isFetching: false })
   }
 
@@ -765,16 +754,12 @@ class SettingsScreen extends Component<Props> {
     }
     this.setState({ isFetching: true })
     // await this.unsubscribeFCM()
-    this.nyx && this.nyx.logout()
+    this.props.nyx?.logout()
     this.setState({ isFetching: false })
   }
 
   render() {
-    const liveTheme = (this.context as any)?.theme
-    const theme = liveTheme?.colors ? liveTheme : this.state.theme
-    if (!theme?.colors) {
-      return null
-    }
+    const { theme } = this.props
     const rowHeight = Math.max(48, Math.round(theme.metrics.blocks.rowDiscussion + theme.metrics.blocks.large))
     return (
       <View style={{ backgroundColor: theme.colors.background, height: '100%' }}>
@@ -1528,7 +1513,7 @@ class SettingsScreen extends Component<Props> {
                       fontSize: theme.metrics.fontSizes.small,
                       marginTop: 2,
                     }}>
-                    {this.context?.config?.llmSystemPrompt?.trim()
+                    {this.props.config.llmSystemPrompt?.trim()
                       ? t('profile.llm.systemPromptCustom') || 'Vlastní instrukce'
                       : t('profile.llm.systemPromptDefault') || 'Výchozí instrukce pro model'}
                   </Text>
@@ -1640,5 +1625,7 @@ class SettingsScreen extends Component<Props> {
 export function SettingsView({ navigation }: Pick<Props, 'navigation'>) {
   const config = useAppSelector(selectSettings)
   const dispatch = useAppDispatch()
-  return <SettingsScreen navigation={navigation} config={config} dispatch={dispatch} />
+  const nyx = useSessionClient()
+  const theme = useTheme()
+  return <SettingsScreen {...{ navigation, config, dispatch, nyx, theme }} />
 }

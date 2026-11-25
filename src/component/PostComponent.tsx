@@ -25,9 +25,8 @@ import {
   Nyx,
   TOKEN,
   isPlaceholderImageSize,
-  isPostMarkdownEnabled,
-  isTextSelectionEnabled,
-  MainContext,
+  useTheme,
+  type Theme,
   pollIsClosed,
   promptTextFile,
   searchMatchRanges,
@@ -35,6 +34,8 @@ import {
   subscribeCustomReminders,
 } from '../lib'
 import { postCanFormatMarkdown, splitPostFlow } from '../lib/postMarkdown'
+import { useAppSelector } from '../store/hooks'
+import { selectSettings, selectTextSelectionEnabled } from '../store/settings'
 
 type Props = {
   post: any
@@ -69,8 +70,22 @@ type State = {
   isCustomReminded: boolean
   reminderOverride?: { post: Props['post']; reminder: boolean }
 }
-export class PostComponent extends Component<Props> {
-  static contextType = MainContext
+type PostContentProps = Props & {
+  theme: Theme
+  textSelectionEnabled: boolean
+  markdownEnabled: boolean
+  swipeableHeaderEnabled: boolean
+}
+
+export function PostComponent(props: Props) {
+  const theme = useTheme()
+  const textSelectionEnabled = useAppSelector(selectTextSelectionEnabled)
+  const markdownEnabled = useAppSelector(state => selectSettings(state).isPostMarkdownEnabled !== false)
+  const swipeableHeaderEnabled = useAppSelector(state => selectSettings(state).isSwipeablePostHeader)
+  return <PostContent {...props} {...{ theme, textSelectionEnabled, markdownEnabled, swipeableHeaderEnabled }} />
+}
+
+class PostContent extends Component<PostContentProps> {
   state: Readonly<State>
   unsubscribeCustomReminders?: () => void
   constructor(props) {
@@ -110,7 +125,7 @@ export class PostComponent extends Component<Props> {
     }
   }
 
-  shouldComponentUpdate(nextProps, nextState, nextContext) {
+  shouldComponentUpdate(nextProps: PostContentProps, nextState: State) {
     return (
       this.props.isLocalLastRead !== nextProps.isLocalLastRead ||
       this.props.isUnread !== nextProps.isUnread ||
@@ -133,9 +148,10 @@ export class PostComponent extends Component<Props> {
           img.height !== nextProps.post.parsed?.images?.[i]?.height ||
           img.byteLength !== nextProps.post.parsed?.images?.[i]?.byteLength,
       ) ||
-      this.context.theme !== nextContext.theme ||
-      isTextSelectionEnabled(this.context.config) !== isTextSelectionEnabled(nextContext.config) ||
-      isPostMarkdownEnabled(this.context.config) !== isPostMarkdownEnabled(nextContext.config)
+      this.props.theme !== nextProps.theme ||
+      this.props.textSelectionEnabled !== nextProps.textSelectionEnabled ||
+      this.props.markdownEnabled !== nextProps.markdownEnabled ||
+      this.props.swipeableHeaderEnabled !== nextProps.swipeableHeaderEnabled
     )
   }
 
@@ -159,7 +175,7 @@ export class PostComponent extends Component<Props> {
         isPressable={true}
         onPress={() => {
           const absoluteUrl = link.url?.startsWith('/') ? `https://nyx.cz${link.url}` : link.url
-          const api = (this.context as any)?.nyx?.api || this.props.nyx?.api
+          const api = this.props.nyx?.api
           if (api && promptTextFile(absoluteUrl, link.text, api)) {
             return
           }
@@ -189,7 +205,7 @@ export class PostComponent extends Component<Props> {
     if (!img?.src || this.props.post?.content_raw?.type === 'dice' || this.props.post?.content_raw?.type === 'poll') {
       return
     }
-    let w = this.context.theme.metrics.screen.width - 2 * this.context.theme.metrics.blocks.large
+    let w = this.props.theme.metrics.screen.width - 2 * this.props.theme.metrics.blocks.large
     // if (img.width > 0 && img.width < w) {
     //   w = img.width // todo cant do this while prefetching thumbnail sizes
     // }
@@ -248,7 +264,7 @@ export class PostComponent extends Component<Props> {
     const shown = `${text.startsWith(': ') ? text.substring(2) : text}${text.endsWith('\n') ? '' : ' '}`
     const query = this.props.searchQuery
     if (isItalic && query && searchMatchRanges(shown, query).length > 0) {
-      const { colors, metrics } = this.context.theme
+      const { colors, metrics } = this.props.theme
       return (
         <Text key={key} onPress={() => (typeof this.props.onBodyPress === 'function' ? this.props.onBodyPress() : null)}>
           <SearchHighlight
@@ -394,7 +410,7 @@ export class PostComponent extends Component<Props> {
           key={`md-${segment.text.slice(0, 24)}`}
           content={segment.text}
           nyx={this.props.nyx}
-          selectable={isTextSelectionEnabled(this.context.config)}
+          selectable={this.props.textSelectionEnabled}
           query={this.props.searchQuery}
           onPlainPress={this.plainPress()}
           onNavigateToPost={(discussionId, postId) => this.props.onDiscussionDetailShow(discussionId, postId)}
@@ -463,7 +479,7 @@ export class PostComponent extends Component<Props> {
     const post = override && override.post === original ? { ...original, reminder: override.reminder } : original
     const { contentParts, links, replies, images, codeBlocks, textsBold, textsItalic, ytBlocks, spoilers, videos } =
       post.parsed
-    const { colors } = this.context.theme
+    const { colors } = this.props.theme
     const isTextType = part =>
       part.startsWith(TOKEN.REPLY) ||
       part.startsWith(TOKEN.LINK) ||
@@ -494,8 +510,7 @@ export class PostComponent extends Component<Props> {
         }
       })
     }
-    const { isSwipeablePostHeader } = this.context.config
-    const formatMarkdown = isPostMarkdownEnabled(this.context.config) && postCanFormatMarkdown(post)
+    const formatMarkdown = this.props.markdownEnabled && postCanFormatMarkdown(post)
     const showFormatted = formatMarkdown && !this.state.markdownRaw
     return (
       <View
@@ -516,11 +531,11 @@ export class PostComponent extends Component<Props> {
           // borderWidth: post?.parsed?.height > 0 && post?.parsed?.height !== 300 ? 1 : 0,
         }}
       >
-        {isSwipeablePostHeader || this.props.headerSwipeable || !this.props.isHeaderInteractive ? (
+        {this.props.swipeableHeaderEnabled || this.props.headerSwipeable || !this.props.isHeaderInteractive ? (
           <PostHeaderSwipeableComponent
             post={post}
             nyx={this.props.nyx}
-            theme={this.context.theme}
+            theme={this.props.theme}
             isReply={!!this.props.isReply}
             isUnread={!!this.props.isUnread}
             isInteractive={!!this.props.isHeaderInteractive || !!this.props.headerSwipeable}
@@ -551,7 +566,7 @@ export class PostComponent extends Component<Props> {
           <PostHeaderComponent
             post={post}
             nyx={this.props.nyx}
-            theme={this.context.theme}
+            theme={this.props.theme}
             isReply={!!this.props.isReply}
             isUnread={!!this.props.isUnread}
             isInteractive={!!this.props.isHeaderInteractive}
@@ -591,7 +606,7 @@ export class PostComponent extends Component<Props> {
             if (block.isText) {
               return (
                 <Text
-                  selectable={isTextSelectionEnabled(this.context.config)}
+                  selectable={this.props.textSelectionEnabled}
                   style={{ paddingLeft: 5, paddingRight: formatMarkdown ? 36 : 5, borderWidth: 0, borderColor: 'red' }}
                   key={`tblk_${post?.id || ''}_${blockIndex}`}>
                   {block.blocks.map((part, partIndex) => {
