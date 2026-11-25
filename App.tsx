@@ -2,13 +2,14 @@
  * @format
  * @flow
  */
-import React, { useState, useEffect, useRef, useMemo } from 'react'
+import React, { useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react'
 import type { ReactNode } from 'react'
 import { Linking, LogBox, Platform, StatusBar, ToastAndroid, UIManager, useColorScheme } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { NavigationContainer } from '@react-navigation/native'
 import { Provider as PaperProvider } from 'react-native-paper'
+import { Provider as ReduxProvider } from 'react-redux'
 import RNBootSplash from 'react-native-bootsplash'
 import { Bugfender } from '@bugfender/rn-bugfender'
 import { AppGuard, confirm, LoaderComponent, NestedBackHandler, RatingPromptComponent, ShareTargetDialog, ShareDestination } from './src/component'
@@ -47,11 +48,13 @@ import {
   subscribeShareReceived,
   t,
   ThemeContext,
-  UnreadContextProvider,
   wait,
 } from './src/lib'
 import { Router } from './src/Router'
 import { LoginView } from './src/view'
+import { useAppDispatch } from './src/store/hooks'
+import { createAppStore } from './src/store/store'
+import { subscribeUnreadCounts } from './src/store/unreadCounts'
 
 
 LogBox.ignoreLogs([
@@ -70,9 +73,9 @@ if (Platform.OS === 'android') {
   }
 }
 
-const App: () => ReactNode = () => {
-  const n = new Nyx()
-  const [nyx, setNyx] = useState(n)
+const AppContent: () => ReactNode = () => {
+  const dispatch = useAppDispatch()
+  const [nyx, setNyx] = useState(() => new Nyx())
   const [confirmationCode, setConfirmationCode] = useState<string>()
   const [isAuthenticated, setIsAuthenticated] = useState(false)
   const [isAppLoaded, setIsAppLoaded] = useState(false)
@@ -84,6 +87,22 @@ const App: () => ReactNode = () => {
   const themeType = config.theme === 'system' ? systemTheme : config.theme
   const [sharedData, setSharedData] = useState<SharedData | null>(null)
   const [isShareDialogVisible, setIsShareDialogVisible] = useState(false)
+
+  useLayoutEffect(() => {
+    const stopUnreadCounts = isAppLoaded && isAuthenticated
+      ? subscribeUnreadCounts(nyx.api.onContextUpdate, dispatch)
+      : undefined
+    const logoutObserver = nyx.api.onLogout.subscribe().then(() => {
+      stopUnreadCounts?.()
+      setConfirmationCode(undefined)
+      setIsAuthenticated(false)
+      setNyx(new Nyx())
+    })
+    return () => {
+      logoutObserver.unsubscribe()
+      stopUnreadCounts?.()
+    }
+  }, [dispatch, isAppLoaded, isAuthenticated, nyx])
 
   useEffect(() => {
     const sub = Linking.addEventListener('url', ({ url }) => handleDeepLink(url))
@@ -206,13 +225,8 @@ const App: () => ReactNode = () => {
       setConfirmationCode(undefined)
       return false
     }
-    nyx.api.onLogout.subscribe().then(() => {
-      setConfirmationCode(undefined)
-      setIsAuthenticated(false)
-    })
     Bugfender.setDeviceKey('@username', username || '')
     Bugfender.log('INFO', 'App: Nyx initialized')
-    setNyx(nyx)
     if (res?.needsTestToken) {
       setConfirmationCode(undefined)
       return false
@@ -433,37 +447,35 @@ const App: () => ReactNode = () => {
             {!isAppLoaded && <LoaderComponent theme={theme} />}
             {isAppLoaded && isAuthenticated && (
               <MainContext.Provider value={mainContextValue}>
-                <UnreadContextProvider>
-                  <NavigationContainer ref={navigationRef} theme={theme}>
-                    <NestedBackHandler navigationRef={navigationRef} />
-                    <Router
-                      nyx={nyx}
-                      refs={refs}
-                      theme={theme}
-                      onConfigReload={() => loadConfig()}
-                      onFiltersReload={() => loadStorage({ getConfig: false })}
-                    />
-                  </NavigationContainer>
-                  <RatingPromptComponent
-                    theme={theme}
-                    onSupport={() => {
-                      if (navigationRef.isReady()) {
-                        ;(navigationRef.current as any)?.navigate('support')
-                      }
-                    }}
-                  />
-                  <ShareTargetDialog
-                    visible={isShareDialogVisible}
-                    sharedData={sharedData}
+                <NavigationContainer ref={navigationRef} theme={theme}>
+                  <NestedBackHandler navigationRef={navigationRef} />
+                  <Router
                     nyx={nyx}
+                    refs={refs}
                     theme={theme}
-                    onSelectDestination={handleShareDestination}
-                    onDismiss={() => {
-                      setIsShareDialogVisible(false)
-                      setSharedData(null)
-                    }}
+                    onConfigReload={() => loadConfig()}
+                    onFiltersReload={() => loadStorage({ getConfig: false })}
                   />
-                </UnreadContextProvider>
+                </NavigationContainer>
+                <RatingPromptComponent
+                  theme={theme}
+                  onSupport={() => {
+                    if (navigationRef.isReady()) {
+                      ;(navigationRef.current as any)?.navigate('support')
+                    }
+                  }}
+                />
+                <ShareTargetDialog
+                  visible={isShareDialogVisible}
+                  sharedData={sharedData}
+                  nyx={nyx}
+                  theme={theme}
+                  onSelectDestination={handleShareDestination}
+                  onDismiss={() => {
+                    setIsShareDialogVisible(false)
+                    setSharedData(null)
+                  }}
+                />
               </MainContext.Provider>
             )}
             {isAppLoaded && !isAuthenticated && (
@@ -489,4 +501,12 @@ const App: () => ReactNode = () => {
   )
 }
 
-export default App
+const store = createAppStore()
+
+export default function App() {
+  return (
+    <ReduxProvider store={store}>
+      <AppContent />
+    </ReduxProvider>
+  )
+}

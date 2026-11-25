@@ -4,6 +4,6 @@ module.exports = {
   moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json', 'node'],
   setupFiles: ['<rootDir>/jest.setup.js'],
   transformIgnorePatterns: [
-    'node_modules/(?!(@react-native|react-native|react-native-mmkv|react-native-nitro-modules)/)',
+    'node_modules/(?!(@react-native|react-native|react-native-mmkv|react-native-nitro-modules|react-redux|immer)/)',
   ],
 }
