@@ -1,6 +1,9 @@
-import { useAppDispatch } from '../store/hooks'
+import { useStore } from 'react-redux'
+import { emptyDiscussionPage, selectDiscussionPage } from '../store/discussionPages'
+import type { RootState } from '../store/store'
+import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { claimShare } from '../store/incomingShares'
-import React, { useRef } from 'react'
+import React, { useCallback, useRef } from 'react'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { androidStackBottomInset } from '../component'
 import { DiscussionView } from '../view'
@@ -12,9 +15,18 @@ export const Discussion = ({ navigation, route }) => {
   const dispatch = useAppDispatch()
   const { discussionId, postId, showBoard, showHeader, showReplies, showStats, showRights, jumpToLastSeen, lastSeenPostId, shareId } =
     route.params
+  const scope = JSON.stringify([route.key, discussionId, postId, showBoard, showHeader, showReplies, showStats, showRights])
+  const store = useStore<RootState>()
+  const readPage = useCallback(() => selectDiscussionPage(store.getState(), scope), [store, scope])
+  const page = useAppSelector(state => selectDiscussionPage(state, scope)) || emptyDiscussionPage
   return (
     <DiscussionView
+      key={scope}
       ref={viewRef}
+      scope={scope}
+      page={page}
+      readPage={readPage}
+      dispatch={dispatch}
       navigation={navigation}
       id={discussionId}
       postId={postId}
@@ -28,7 +40,7 @@ export const Discussion = ({ navigation, route }) => {
       lastSeenPostId={lastSeenPostId}
       shareId={shareId}
       takeShare={() => shareId ? dispatch(claimShare(shareId, { type: 'discussion', discussionId })) : undefined}
-      onDiscussionFetched={({ title, uploadedFiles }) => navigation.setOptions({ title })} //todo show uploaded files len if any
+      onDiscussionFetched={({ title }) => navigation.setOptions({ title })} //todo show uploaded files len if any
       onImages={(images, imgIndex) =>
         navigation.navigate('gallery', {
           images,

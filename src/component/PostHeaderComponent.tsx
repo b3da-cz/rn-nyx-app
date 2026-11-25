@@ -147,13 +147,12 @@ export class PostHeaderComponent extends Component<Props> {
         } else {
           await this.props.nyx.api.setReminder(post.discussion_id, post.id, false)
         }
-        post.reminder = false
       }
       if (isCustom) {
         await removePostFromAllCustomLists(post.id)
       }
       this.toggleButtons(false)
-      typeof this.props.onReminder === 'function' ? this.props.onReminder(post, false) : null
+      typeof this.props.onReminder === 'function' ? this.props.onReminder({ ...post, reminder: false }, false) : null
       this.forceUpdate()
     } else {
       this.setState({ isReminderDialogOpen: true })
@@ -166,9 +165,8 @@ export class PostHeaderComponent extends Component<Props> {
     } else {
       await this.props.nyx.api.setReminder(post.discussion_id, post.id, true)
     }
-    post.reminder = true
     this.setState({ isReminderDialogOpen: false, areButtonsVisible: false })
-    typeof this.props.onReminder === 'function' ? this.props.onReminder(post, true) : null
+    typeof this.props.onReminder === 'function' ? this.props.onReminder({ ...post, reminder: true }, true) : null
     this.forceUpdate()
   }
 

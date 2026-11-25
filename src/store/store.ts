@@ -1,6 +1,7 @@
 import { configureStore } from '@reduxjs/toolkit'
 import { unreadCountsReducer } from './unreadCounts'
 import { settingsReducer } from './settings'
+import { discussionPagesReducer } from './discussionPages'
 import { discussionListsReducer } from './discussionLists'
 import { incomingSharesReducer } from './incomingShares'
 import { feedsReducer } from './feeds'
@@ -13,6 +14,7 @@ export const createAppStore = (sessionRuntime: SessionRuntime = {}) => configure
     settings: settingsReducer,
     session: sessionReducer,
     discussionLists: discussionListsReducer,
+    discussionPages: discussionPagesReducer,
     postLists: postListsReducer,
     feeds: feedsReducer,
     incomingShares: incomingSharesReducer,

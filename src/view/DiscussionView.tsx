@@ -1,3 +1,13 @@
+import { nanoid } from '@reduxjs/toolkit'
+import { loadDiscussionPage, readDiscussionPageCache, writeDiscussionPage } from '../discussions/discussionPageCache'
+import { copyDiscussionPosts, withDiscussionUnreadFlags } from '../discussions/discussionPostLayout'
+import { runSettingsOperation, settingsGeneration } from '../settings/persistence'
+import {
+  discussionContentPublished, discussionLoadFinished, discussionLoadProgressed, discussionLoadStarted, discussionOlderMissCleared,
+  discussionOlderPageRecorded, discussionPageClosed, discussionPageOpened, type DiscussionRequest,
+  emptyDiscussionPage,
+} from '../store/discussionPages'
+import type { AppDispatch } from '../store/store'
 import type { SharedData } from '../lib/shareReceiver'
 import { getLlmCredentials } from '../settings/persistence'
 import React, { Component } from 'react'
@@ -20,26 +30,18 @@ import {
   applyRevealedImageToPosts,
   applyUnreadFlags,
   assignPostOffsets,
-  cachedPageResponse,
   CLUB_START_POST_ID,
-  discussionQueryParts,
   eventDetailContentKey,
   exactCachedPosts,
   findCachedDiscussion,
   forgetCachedPost,
-  normalizeDiscussionCacheLimit,
   putCachedDiscussion,
-  readCachedDiscussion,
-  syncCachedPage,
   syncCachedPosts,
-  touchCachedDiscussion,
   updateDiscussionCache,
   filterPostsByAuthor,
   filterPostsByContent,
   getOldestUnreadIndex,
-  initialOlderEndState,
   newerPageScrollIndex,
-  noteOlderPage,
   OLDER_END_FETCH_LIMIT,
   formatDate,
   getDistinctPosts,
@@ -59,16 +61,12 @@ import {
   parsePostsContent,
   signedInUsername,
   viewerRightsFromDiscussion,
-  emptyFetchProgress,
   FetchProgressEvent,
-  FetchProgressState,
   preparePosts,
-  reduceFetchProgress,
   resolveFetchProgressMode,
   revealImageInPosts,
   t,
   consumeLocalLastRead,
-  getLocalLastRead,
   hydrateLocalLastRead,
   isLocalLastReadEnabled,
   showNotificationBanner,
@@ -78,7 +76,13 @@ import {
   wait,
 } from '../lib'
 
+type DiscussionPage = typeof emptyDiscussionPage
+
 type Props = {
+  scope: string
+  page: DiscussionPage
+  readPage: () => DiscussionPage | undefined
+  dispatch: AppDispatch
   navigation: any
   id: number
   postId?: number
@@ -101,9 +105,6 @@ type State = {
   discussionId?: string | number
   advertisementOP: any
   eventDetail: EventDetailData | null
-  posts: any[]
-  images: any[]
-  header: any[]
   board: any[]
   bookmarkCategories: any[]
   lastSeenPostId?: number
@@ -113,15 +114,13 @@ type State = {
   filterUser: string
   hasBoard: boolean
   hasHeader: boolean
-  imgPrefetchProgress: { length: number; done: number }
   isBooked: boolean
   isCategoryPickerVisible: boolean
   isBoardVisible: boolean
   isHeaderVisible: boolean
   isSubmenuVisible: boolean
+  isScreenFocused: boolean
   isMsgBoxVisible: boolean
-  isFetching: boolean
-  fetchProgress: FetchProgressState
   isListing: boolean
   isAttendanceSaving: boolean
   listEpoch: number
@@ -136,21 +135,17 @@ export class DiscussionView extends Component<Props> {
   nyx?: Nyx
   filters: any[] = []
   blockedUsers: any[] = []
-  fetchLock = false
   _attendanceSaving = false
   _attendanceDone: Promise<void> = Promise.resolve()
   _eventDetailEpoch = 0
   _freshEventDetail: EventDetailData | null = null
-  _posts: any[] = []
   _lastSeenPostId?: number
   _sessionInitialLastSeenPostId?: number
   _pendingDiscussion: any = null
   _skipJumpToLastSeen = false
-  _olderEnd = initialOlderEndState()
   _clubStartPost: any = null
   _agentPolicy?: { rule: ReturnType<typeof parseAgentRule>; rights: ReturnType<typeof viewerRightsFromDiscussion> }
-  _listGeneration = 0
-  _olderMiss = false
+  _postHeightTimer: ReturnType<typeof setTimeout> | null = null
   _revealQueue: Promise<void> = Promise.resolve()
   refScroll: any
   refMsgBoxDialog: any
@@ -163,9 +158,6 @@ export class DiscussionView extends Component<Props> {
       discussionId: undefined,
       advertisementOP: null,
       eventDetail: null,
-      posts: [],
-      images: [],
-      header: [],
       board: [],
       bookmarkCategories: [],
       lastSeenPostId: props.lastSeenPostId,
@@ -175,15 +167,12 @@ export class DiscussionView extends Component<Props> {
       filterUser: '',
       hasBoard: false,
       hasHeader: false,
-      imgPrefetchProgress: { length: 0, done: 0 },
       isBooked: false,
       isCategoryPickerVisible: false,
       isBoardVisible: false,
       isHeaderVisible: false,
       isSubmenuVisible: false,
       isMsgBoxVisible: false,
-      isFetching: false,
-      fetchProgress: emptyFetchProgress(),
       isListing: false,
       isAttendanceSaving: false,
       isScreenFocused: true,
@@ -196,19 +185,24 @@ export class DiscussionView extends Component<Props> {
       props.lastSeenPostId && Number(props.lastSeenPostId) > 0 ? Number(props.lastSeenPostId) : undefined
   }
 
+  get mainContext() {
+    return this.context as React.ContextType<typeof MainContext>
+  }
+
   componentDidMount() {
+    this.props.dispatch(discussionPageOpened(this.props.scope))
     this.markDiscussionVisited()
-    this.config = this.context.config
-    this.nyx = this.context.nyx
-    this.filters = [...this.context.filters]
-    this.blockedUsers = [...this.context.blockedUsers]
+    this.config = this.mainContext.config
+    this.nyx = this.mainContext.nyx
+    this.filters = [...this.mainContext.filters]
+    this.blockedUsers = [...this.mainContext.blockedUsers]
     this.navFocusListener = this.props.navigation.addListener('focus', () => {
       this.setState({ isScreenFocused: true })
       if (!this.state.isMsgBoxVisible) {
         this.setState({ isSubmenuVisible: true })
       }
       this.revealLoadedPlaceholders()
-      this._olderMiss = false
+      this.props.dispatch(discussionOlderMissCleared(this.props.scope))
       this.handleSharedContent()
     })
     this.navBlurListener = this.props.navigation.addListener('blur', () => {
@@ -216,7 +210,7 @@ export class DiscussionView extends Component<Props> {
     })
     this.setFocusOnStart()
     this.setTheme()
-    if (isLocalLastReadEnabled(this.context?.config) && (this.props.postId || this.props.showBoard || this.props.showRights || this.props.showStats)) {
+    if (isLocalLastReadEnabled(this.mainContext?.config) && (this.props.postId || this.props.showBoard || this.props.showRights || this.props.showStats)) {
       consumeLocalLastRead(this.props.id)
     }
     if (this.props.postId && this.props.postId > 0 && this.props.showReplies) {
@@ -233,6 +227,7 @@ export class DiscussionView extends Component<Props> {
     } else {
       this.loadInitialDiscussion()
         .then(async () => {
+          if (!this.props.readPage()) return
           if (this.props.showHeader) {
             this.setHeaderVisible(true)
           }
@@ -245,23 +240,9 @@ export class DiscussionView extends Component<Props> {
     this.handleSharedContent()
   }
 
-  componentDidUpdate(prevProps: Props) {
-    if (this.context?.theme && this.context.theme !== this.state.theme) {
+  componentDidUpdate() {
+    if (this.mainContext?.theme && this.mainContext.theme !== this.state.theme) {
       this.setTheme()
-    }
-    if (this.props.id && this.props.id !== prevProps.id) {
-      this._sessionInitialLastSeenPostId =
-        this.props.lastSeenPostId && Number(this.props.lastSeenPostId) > 0
-          ? Number(this.props.lastSeenPostId)
-          : undefined
-      this._lastSeenPostId = this._sessionInitialLastSeenPostId
-      this._posts = []
-      this._olderEnd = initialOlderEndState()
-      this._clubStartPost = null
-      this._listGeneration += 1
-      this.setState({ discussionId: this.props.id, posts: [], isFetching: true, fetchProgress: emptyFetchProgress() }, () => {
-        this.loadInitialDiscussion()
-      })
     }
     this.handleSharedContent()
   }
@@ -274,12 +255,13 @@ export class DiscussionView extends Component<Props> {
   }
 
   markDiscussionVisited() {
-    if (this.context?.refs) {
-      this.context.refs.lastDiscussionViewedAt = Date.now()
+    if (this.mainContext?.refs) {
+      this.mainContext.refs.lastDiscussionViewedAt = Date.now()
     }
   }
 
   componentWillUnmount() {
+    this.props.dispatch(discussionPageClosed(this.props.scope))
     this.markDiscussionVisited()
     if (this._postHeightTimer) {
       clearTimeout(this._postHeightTimer)
@@ -298,83 +280,76 @@ export class DiscussionView extends Component<Props> {
   }
 
   setTheme() {
-    this.setState({ theme: this.context.theme })
+    this.setState({ theme: this.mainContext.theme })
   }
 
   imageDownloadMaxKb() {
-    return this.context?.config?.imageDownloadMaxKb ?? this.config?.imageDownloadMaxKb
+    return this.mainContext?.config?.imageDownloadMaxKb ?? this.config?.imageDownloadMaxKb
   }
 
   discussionCacheOn() {
-    return this.context?.config?.isDiscussionCacheEnabled !== false
+    return this.mainContext?.config?.isDiscussionCacheEnabled !== false
   }
 
-  async saveDiscussionPage(discussionId, pageKey, res, posts, header?) {
-    if (!this.discussionCacheOn() || !discussionId) {
-      return
+  startRequest(event?: FetchProgressEvent, reset = false): DiscussionRequest | null {
+    const page = this.props.readPage()
+    if (!page || (page.requestId && !reset)) return null
+    const request = { scope: this.props.scope, id: nanoid() }
+    this.props.dispatch(discussionLoadStarted({ ...request, event, reset }))
+    if (reset) {
+      this._clubStartPost = null
+      this._pendingDiscussion = null
     }
-    const limit = normalizeDiscussionCacheLimit(this.context?.config?.discussionCacheLimit)
-    await updateDiscussionCache(current => {
-      let next = touchCachedDiscussion(current, discussionId, limit)
-      let entry = findCachedDiscussion(next, discussionId)
-      if (!entry) {
-        return current
-      }
-      entry = syncCachedPage(entry, pageKey, posts || [])
-      if (header?.length) {
-        entry = syncCachedPage(entry, 'header', header)
-      }
-      if (res?.discussion_common) {
-        const rawHeader = res.discussion_common.discussion_specific_data?.header
-        const common = Array.isArray(rawHeader)
-          ? {
-              ...res.discussion_common,
-              discussion_specific_data: {
-                ...res.discussion_common.discussion_specific_data,
-                header: rawHeader.map(item => {
-                  if (!item || typeof item !== 'object' || !('parsed' in item)) {
-                    return item
-                  }
-                  const copy = { ...item }
-                  delete copy.parsed
-                  return copy
-                }),
-              },
-            }
-          : res.discussion_common
-        entry = { ...entry, common }
-      }
-      next = putCachedDiscussion(next, entry)
-      return { ...next, discussions: next.discussions.slice(0, limit) }
-    })
+    return request
   }
 
-  persistPostLayouts(posts?: any[]) {
-    const discussionId = this.state.discussionId ? this.state.discussionId : this.props.id
-    if (!this.discussionCacheOn() || !discussionId || !Array.isArray(posts) || !posts.length) {
-      return
-    }
-    updateDiscussionCache(current => {
-      const entry = findCachedDiscussion(current, discussionId)
-      if (!entry) {
-        return current
-      }
-      const updated = syncCachedPosts(entry, posts)
-      return updated === entry ? current : putCachedDiscussion(current, updated)
+  isCurrentRequest(request: DiscussionRequest) {
+    return this.props.readPage()?.requestId === request.id
+  }
+
+  finishRequest(request: DiscussionRequest) {
+    this.props.dispatch(discussionLoadFinished(request))
+  }
+
+  get posts() {
+    return this.props.readPage()?.posts ?? emptyDiscussionPage.posts
+  }
+
+  get header() {
+    return this.props.readPage()?.header ?? emptyDiscussionPage.header
+  }
+
+  publishPosts(posts: any[], header?: any[], requestId?: string) {
+    this.props.dispatch(discussionContentPublished({ scope: this.props.scope, posts, header, requestId }))
+  }
+
+  persistPostLayouts(posts: any[]) {
+    const discussionId = this.state.discussionId || this.props.id
+    if (!this.discussionCacheOn() || !discussionId || !posts.length || !this.props.readPage()) return
+    const generation = settingsGeneration()
+    runSettingsOperation(async () => {
+      if (generation !== settingsGeneration()) return
+      await updateDiscussionCache(current => {
+        const entry = findCachedDiscussion(current, discussionId)
+        if (!entry) return current
+        const updated = syncCachedPosts(entry, posts)
+        return updated === entry ? current : putCachedDiscussion(current, updated)
+      })
     }).catch(e => console.warn(e))
   }
 
   async reloadDiscussionLatest(andScrollToTop = false) {
-    await this.fetchDiscussion(this.state.discussionId ? this.state.discussionId : this.props.id)
-    if (andScrollToTop) {
+    const count = await this.fetchDiscussion(this.state.discussionId ? this.state.discussionId : this.props.id)
+    if (andScrollToTop && count >= 0 && this.props.readPage()) {
       this.scrollToTop(true)
     }
   }
 
   async loadInitialDiscussion() {
     await hydrateLocalLastRead().catch(() => {})
+    if (!this.props.readPage()) return
     const discussionId = this.state.discussionId ? this.state.discussionId : this.props.id
-    const localLastRead = isLocalLastReadEnabled(this.context?.config) ? consumeLocalLastRead(discussionId) : null
+    const localLastRead = isLocalLastReadEnabled(this.mainContext?.config) ? consumeLocalLastRead(discussionId) : null
     if (this.props.jumpToLastSeen || localLastRead) {
       await this.loadDiscussionToLastSeen(localLastRead || this.props.lastSeenPostId)
       return
@@ -384,8 +359,10 @@ export class DiscussionView extends Component<Props> {
 
   async loadDiscussionToLastSeen(knownLastSeenPostId?: number) {
     await hydrateLocalLastRead().catch(() => {})
+    const request = this.startRequest(undefined, true)
+    if (!request) return
     const discussionId = this.props.id
-    if (!knownLastSeenPostId && isLocalLastReadEnabled(this.context?.config)) {
+    if (!knownLastSeenPostId && isLocalLastReadEnabled(this.mainContext?.config)) {
       const localLastRead = consumeLocalLastRead(discussionId)
       if (localLastRead) {
         knownLastSeenPostId = localLastRead
@@ -396,16 +373,15 @@ export class DiscussionView extends Component<Props> {
       this._sessionInitialLastSeenPostId = Number(knownLastSeenPostId)
     }
     this.nyx?.holdErrors()
-    this.fetchLock = true
-    this._pendingDiscussion = null
-    this.setState({ isFetching: true, lastSeenPostId: knownLastSeenPostId, fetchProgress: emptyFetchProgress() })
+    this.setState({ lastSeenPostId: knownLastSeenPostId })
     try {
       let lastSeenPostId = knownLastSeenPostId ?? this._lastSeenPostId
       if (!lastSeenPostId) {
-        await this.fetchDiscussion(discussionId, true, { holdLock: true, deferUi: true })
+        await this.fetchDiscussion(discussionId, true, { request })
+        if (!this.isCurrentRequest(request)) return
         lastSeenPostId = this._lastSeenPostId
         if (!lastSeenPostId) {
-          this.commitDeferredDiscussion(false)
+          this.commitDeferredDiscussion(request, false)
           return
         }
       }
@@ -415,87 +391,83 @@ export class DiscussionView extends Component<Props> {
       let olderLoaded = 0
       try {
         olderLoaded = await this.fetchDiscussion(`${discussionId}?order=older_than&from_id=${Number(lastSeenPostId) + 1}`, true, {
-          holdLock: true,
-          deferUi: true,
+          request,
         })
       } catch (e) {
         olderLoaded = -1
       }
+      if (!this.isCurrentRequest(request)) return
       if (olderLoaded <= 0 && !this._pendingDiscussion) {
         try {
-          await this.fetchDiscussion(discussionId, true, { holdLock: true, deferUi: true })
+          await this.fetchDiscussion(discussionId, true, { request })
         } catch (e) {
           // fallback failed
         }
       }
       try {
         await this.fetchDiscussion(`${discussionId}?order=newer_than&from_id=${lastSeenPostId}`, false, {
-          holdLock: true,
-          deferUi: true,
+          request,
         })
       } catch (e) {
         // newer_than may fail offline or when empty, older posts are already loaded
       }
-      if (!this._pendingDiscussion && this._posts.length === 0) {
+      if (!this.isCurrentRequest(request)) return
+      if (!this._pendingDiscussion && this.posts.length === 0) {
         try {
-          await this.fetchDiscussion(discussionId, true, { holdLock: true, deferUi: true })
+          await this.fetchDiscussion(discussionId, true, { request })
         } catch (e) {
           // fallback failed
         }
       }
-      this.commitDeferredDiscussion(true)
+      if (this.isCurrentRequest(request)) this.commitDeferredDiscussion(request, true)
     } finally {
-      this.fetchLock = false
-      this.setState({ isFetching: false })
+      this.finishRequest(request)
       this.nyx?.releaseErrors(false)
     }
   }
 
-  commitDeferredDiscussion(aroundLastSeen = false) {
+  commitDeferredDiscussion(request: DiscussionRequest, aroundLastSeen: boolean) {
     const pending = this._pendingDiscussion
     if (!pending) {
       return
     }
     this._pendingDiscussion = null
-    applyUnreadFlags(this._posts, this._sessionInitialLastSeenPostId)
-    const firstUnreadIndex = aroundLastSeen ? getOldestUnreadIndex(this._posts, this._lastSeenPostId) : 0
+    const posts = withDiscussionUnreadFlags(pending.posts, this._sessionInitialLastSeenPostId ?? 0)
+    const firstUnreadIndex = aroundLastSeen ? getOldestUnreadIndex(posts, this._lastSeenPostId) : 0
     if (aroundLastSeen) {
       this._skipJumpToLastSeen = true
     }
     this.setState({
       title: pending.title,
-      images: galleryImagesFromPosts(this._posts),
       isBooked: pending.isBooked,
-      header: pending.header,
       lastSeenPostId: this._lastSeenPostId,
-      posts: this._posts,
       advertisementOP: pending.advertisementOP ?? this.state.advertisementOP,
       eventDetail: pending.eventDetail ?? this.state.eventDetail,
-      imgPrefetchProgress: { length: 0, done: 0 },
       hasBoard: pending.hasBoard,
       hasHeader: pending.hasHeader,
-      isListing: this.state.isListing || pending.isListing || isListingDiscussion(pending.title, this._posts),
-      isFetching: false,
+      isListing: this.state.isListing || pending.isListing || isListingDiscussion(pending.title, posts),
       initialScrollIndex: aroundLastSeen ? firstUnreadIndex : undefined,
       listEpoch: aroundLastSeen ? (this.state.listEpoch || 0) + 1 : this.state.listEpoch,
     })
+    this.publishPosts(posts, pending.header, request.id)
     this.onDiscussionFetched(pending.title, pending.uploadedFiles)
   }
 
   async loadDiscussionTop() {
     const discussionId = this.state.discussionId ? this.state.discussionId : this.props.id
-    const posts = this._posts.length ? this._posts : this.state.posts
+    const posts = this.posts
     const topPostId = posts.length > 0 && posts[0].id
     if (!topPostId) {
       return
     }
+    const generation = this.props.readPage()?.generation
     const beforeIds = posts.map(post => post.id)
     const queryString = `${discussionId}?order=newer_than&from_id=${topPostId}`
-    const addedLen = await this.fetchDiscussion(queryString)
-    if (!(addedLen > 0)) {
+    const addedLen = await this.fetchDiscussion(queryString).catch(() => -1)
+    if (!(addedLen > 0) || this.props.readPage()?.generation !== generation) {
       return
     }
-    const nextPosts = this._posts.length ? this._posts : this.state.posts
+    const nextPosts = this.posts
     const index = newerPageScrollIndex(nextPosts, beforeIds)
     if (index == null) {
       return
@@ -504,50 +476,35 @@ export class DiscussionView extends Component<Props> {
   }
 
   async loadDiscussionBottom() {
+    const page = this.props.readPage()
     if (
-      this._olderMiss ||
-      this._olderEnd.reached ||
-      this._olderEnd.attempts >= OLDER_END_FETCH_LIMIT ||
-      this.fetchLock ||
+      !page ||
+      page.olderMiss ||
+      page.olderEnd.reached ||
+      page.olderEnd.attempts >= OLDER_END_FETCH_LIMIT ||
+      page.requestId ||
       this.state.isHeaderVisible ||
       this.state.isBoardVisible
     ) {
       return
     }
-    const posts = (this._posts.length ? this._posts : this.state.posts).filter(post => !post?.isClubStart)
-    if (posts.length < 20) {
-      return // prevent reloading of new discussion, todo variable min len
-    }
-    const bottomPostId = posts.length > 0 && posts[posts.length - 1].id
-    if (!bottomPostId) {
-      return
-    }
-    const discussionId = this.state.discussionId ? this.state.discussionId : this.props.id
-    const queryString = `${discussionId}?order=older_than&from_id=${bottomPostId}`
-    const generation = this._listGeneration
-    let added = -1
-    try {
-      added = await this.fetchDiscussion(queryString)
-    } catch (e) {
-      this._olderMiss = true
-      return
-    }
-    if (added < 0) {
-      this._olderMiss = true
-      return
-    }
-    if (generation !== this._listGeneration) {
-      return
-    }
-    const next = noteOlderPage(this._olderEnd, added)
-    this._olderEnd = { attempts: next.attempts, reached: next.reached }
-    if (next.showStart) {
-      await this.showClubStart(generation)
+    const posts = (this.posts).filter(post => !post?.isClubStart)
+    if (posts.length < 20) return
+    const bottomPostId = posts[posts.length - 1]?.id
+    if (!bottomPostId) return
+    const discussionId = this.state.discussionId || this.props.id
+    const query = `${discussionId}?order=older_than&from_id=${bottomPostId}`
+    const count = await this.fetchDiscussion(query).catch(() => -1)
+    const current = this.props.readPage()
+    if (!current || current.generation !== page.generation) return
+    this.props.dispatch(discussionOlderPageRecorded({ scope: this.props.scope, generation: page.generation, count }))
+    if (!current.olderEnd.reached && this.props.readPage()?.olderEnd.reached) {
+      await this.showClubStart(page.generation)
     }
   }
 
-  async showClubStart(generation = this._listGeneration) {
-    if (generation !== this._listGeneration || this._posts.some(post => post?.isClubStart)) {
+  async showClubStart(generation: number) {
+    if (generation !== this.props.readPage()?.generation || this.posts.some(post => post?.isClubStart)) {
       return
     }
     const marker = {
@@ -559,9 +516,9 @@ export class DiscussionView extends Component<Props> {
       post_type: 'text',
       new: false,
     }
-    const fontSize = this.state.theme?.metrics?.fontSizes?.p || this.context?.theme?.metrics?.fontSizes?.p || 15
+    const fontSize = this.state.theme?.metrics?.fontSizes?.p || this.mainContext?.theme?.metrics?.fontSizes?.p || 15
     const prepared = await preparePosts([marker], [], true, fontSize, this.imageDownloadMaxKb())
-    if (generation !== this._listGeneration || this._posts.some(post => post?.isClubStart)) {
+    if (generation !== this.props.readPage()?.generation || this.posts.some(post => post?.isClubStart)) {
       return
     }
     const start = prepared?.[0]
@@ -569,10 +526,8 @@ export class DiscussionView extends Component<Props> {
       return
     }
     this._clubStartPost = start
-    const base = (this._posts.length ? this._posts : this.state.posts).filter(post => !post?.isClubStart)
-    const posts = assignPostOffsets([...base, start])
-    this._posts = posts
-    this.setState({ posts })
+    const base = (this.posts).filter(post => !post?.isClubStart)
+    this.publishPosts(assignPostOffsets(copyDiscussionPosts([...base, start])))
   }
 
   async jumpToPost(discussionId, postId) {
@@ -592,41 +547,23 @@ export class DiscussionView extends Component<Props> {
   async jumpToLastSeen() {
     await wait(50)
     const lastSeenPostId = this._lastSeenPostId ?? this.state.lastSeenPostId
-    const posts = this._posts.length ? this._posts : this.state.posts
+    const posts = this.posts
     const unreadIndex = getOldestUnreadIndex(posts, lastSeenPostId)
     this.scrollToPost(unreadIndex + 1, false)
   }
 
-  trackLoad = (event: FetchProgressEvent) => {
-    this.setState(state => ({ fetchProgress: reduceFetchProgress(state.fetchProgress, event) }))
+  trackLoad = (request: DiscussionRequest) => (event: FetchProgressEvent) => {
+    this.props.dispatch(discussionLoadProgressed({ ...request, event }))
   }
 
-  trackScoped = (scope: string, scopeLabel: string) => (event: FetchProgressEvent) => {
-    this.trackLoad({
-      ...event,
-      id: `${scope}:${event.id}`,
-      label: event.label || `${t(`load.${event.id}`)} · ${scopeLabel}`,
-    })
-  }
-
-  async fetchDiscussion(idOrQueryString, clearPosts = false, opts: { holdLock?: boolean; deferUi?: boolean } = {}) {
+  async fetchDiscussion(idOrQueryString, clearPosts = false, opts: { request?: DiscussionRequest } = {}) {
     const { filterText, filterRating, filterUser } = this.state
-    const request = { id: 'request', label: t('load.discussion'), done: 0, total: 1 }
-    if (clearPosts) {
-      this._olderEnd = initialOlderEndState()
-      this._clubStartPost = null
-      this._listGeneration += 1
-      this._olderMiss = false
-    }
-    if (!opts.holdLock) {
-      if (this.fetchLock) {
-        return -1
-      }
-      this.fetchLock = true
-      this.setState({ isFetching: true, fetchProgress: reduceFetchProgress(emptyFetchProgress(), request) })
-    } else {
-      this.trackLoad(request)
-    }
+    const event = { id: 'request', label: t('load.discussion'), done: 0, total: 1 }
+    const request = opts.request || this.startRequest(event, clearPosts)
+    if (!request || !this.isCurrentRequest(request)) return -1
+    const progress = this.trackLoad(request)
+    if (opts.request) progress(event)
+    const generation = settingsGeneration()
     let servedFromCache = false
     this.nyx?.holdErrors()
     try {
@@ -639,40 +576,16 @@ export class DiscussionView extends Component<Props> {
       if (filterRating !== 0) {
         idOrQueryString = `${idOrQueryString}${`${idOrQueryString}`.includes('?') ? '&' : '?'}rating=${filterRating}`
       }
-      const queryParts = discussionQueryParts(String(idOrQueryString))
-      const cacheOn = this.discussionCacheOn()
-      const cacheEntryPromise = cacheOn
-        ? readCachedDiscussion(queryParts.discussionId).catch(() => null)
-        : Promise.resolve(null)
-      let fromCache = false
-      let res
-      try {
-        res = await this.nyx?.api.getDiscussion(idOrQueryString)
-      } catch (e) {
-        const cacheEntry = await cacheEntryPromise
-        const cached = cacheEntry ? cachedPageResponse(cacheEntry, queryParts.pageKey) : null
-        if (!cached) {
-          throw e
-        }
-        res = cached
-        fromCache = true
-      }
-      const cacheEntry = await cacheEntryPromise
-      if (!fromCache && res && !res.error) {
-        this._olderMiss = false
-      }
-      if (!fromCache && (!res || res.error)) {
-        const cached = cacheEntry ? cachedPageResponse(cacheEntry, queryParts.pageKey) : null
-        if (cached) {
-          res = cached
-          fromCache = true
-        }
-      }
-      if (fromCache) {
-        servedFromCache = true
-      }
-      const requestBytes = !servedFromCache && res?.posts ? JSON.stringify(res).length : 0
-      this.trackLoad({ ...request, done: 1, networkBytes: requestBytes })
+      const { discussionId, pageKey, cacheEntry, response: res, fromCache } = await loadDiscussionPage(
+        idOrQueryString,
+        () => this.nyx?.api.getDiscussion(idOrQueryString),
+        this.discussionCacheOn(),
+      )
+      servedFromCache = fromCache
+      if (!this.isCurrentRequest(request)) return -1
+      if (!fromCache && res && !res.error) this.props.dispatch(discussionOlderMissCleared(request.scope))
+      const requestBytes = !fromCache && res?.posts ? JSON.stringify(res).length : 0
+      progress({ ...event, done: 1, networkBytes: requestBytes })
       if (res?.discussion_common) {
         this._agentPolicy = {
           rule: parseAgentRule(agentRuleSource(res.discussion_common.discussion_specific_data?.header)),
@@ -681,16 +594,14 @@ export class DiscussionView extends Component<Props> {
       }
       if (!res?.posts?.length) {
         const eventDetail = this.eventDetailFromResponse(toEventDetail(res?.discussion_common))
-        if (!opts.holdLock) {
-          this.setState(eventDetail ? { isFetching: false, eventDetail } : { isFetching: false })
-        }
+        if (!opts.request && eventDetail) this.setState({ eventDetail })
         return res && !res.error ? 0 : -1
       }
       const advertisementOP = this.getAdvertisementOP(
         res?.discussion_common?.advertisement_specific_data?.advertisement,
         res?.discussion_common?.advertisement_specific_data?.attachments,
       )
-      const filteredPosts =
+      const matchingPosts =
         this.blockedUsers?.length > 0
           ? filterPostsByContent(filterPostsByAuthor(res.posts, this.blockedUsers), this.filters)
           : filterPostsByContent(res.posts, this.filters)
@@ -704,17 +615,19 @@ export class DiscussionView extends Component<Props> {
           this._sessionInitialLastSeenPostId = bLastSeen
         }
       }
+      const filteredPosts = copyDiscussionPosts(matchingPosts)
       applyUnreadFlags(filteredPosts, this._sessionInitialLastSeenPostId)
       const themeBaseFontSize = this.state.theme!.metrics.fontSizes.p
       const nextPosts = await preparePosts(
         filteredPosts,
-        clearPosts ? [] : this._posts.filter(post => !post?.isClubStart),
+        clearPosts ? [] : copyDiscussionPosts((this._pendingDiscussion?.posts ?? this.posts).filter(post => !post?.isClubStart)),
         true,
         themeBaseFontSize,
         this.imageDownloadMaxKb(),
-        this.trackLoad,
+        progress,
         cacheEntry,
       )
+      if (!this.isCurrentRequest(request)) return -1
       applyUnreadFlags(nextPosts, this._sessionInitialLastSeenPostId)
       const disc = res?.discussion_common?.discussion
       const title = disc?.name_static
@@ -727,22 +640,22 @@ export class DiscussionView extends Component<Props> {
       }
       let header = res?.discussion_common?.discussion_specific_data?.header
       if (header && header.length > 0) {
-        const previousHeader = this._pendingDiscussion?.header || this.state.header || []
+        const previousHeader = this._pendingDiscussion?.header || this.header || []
         header = await preparePosts(
-          header,
-          previousHeader,
+          copyDiscussionPosts(header),
+          copyDiscussionPosts(previousHeader),
           true,
           themeBaseFontSize,
           this.imageDownloadMaxKb(),
-          this.trackScoped('header', t('load.header')),
+          step => progress({ ...step, id: `header:${step.id}`, label: step.label || `${t(`load.${step.id}`)} · ${t('load.header')}` }),
           cacheEntry,
         )
       }
+      if (!this.isCurrentRequest(request)) return -1
       const postsForList =
-        !clearPosts && this._olderEnd.reached && this._clubStartPost
-          ? assignPostOffsets([...nextPosts.filter(post => !post?.isClubStart), this._clubStartPost])
+        !clearPosts && this.props.readPage()?.olderEnd.reached && this._clubStartPost
+          ? assignPostOffsets([...nextPosts.filter(post => !post?.isClubStart), ...copyDiscussionPosts([this._clubStartPost])])
           : nextPosts
-      this._posts = postsForList
       this._lastSeenPostId =
         this._sessionInitialLastSeenPostId ??
         this.props.lastSeenPostId ??
@@ -753,24 +666,20 @@ export class DiscussionView extends Component<Props> {
       const eventDetail = this.eventDetailFromResponse(
         toEventDetail(res?.discussion_common) ?? this._pendingDiscussion?.eventDetail ?? this.state.eventDetail,
       )
-      const images = galleryImagesFromPosts(postsForList)
       const nextState = {
         title,
-        images,
         isBooked,
-        header,
         lastSeenPostId: this._lastSeenPostId,
-        posts: postsForList,
         advertisementOP: fromCache ? advertisementOP || this.state.advertisementOP : advertisementOP,
         eventDetail,
-        isFetching: opts.holdLock ? true : false,
-        imgPrefetchProgress: { length: 0, done: 0 },
         hasBoard: res?.discussion_common?.discussion?.has_home,
         hasHeader: res?.discussion_common?.discussion?.has_header,
         isListing: this.state.isListing || this._pendingDiscussion?.isListing || isListingDiscussion(title, res.posts),
       }
-      this._pendingDiscussion = { ...nextState, uploadedFiles }
-      if (!opts.deferUi) {
+      if (opts.request) {
+        this._pendingDiscussion = { ...nextState, uploadedFiles, posts: postsForList, header: header ?? [] }
+      } else {
+        this.publishPosts(postsForList, header ?? [], request.id)
         this.setState(nextState)
         this.onDiscussionFetched(title, uploadedFiles)
       }
@@ -778,114 +687,114 @@ export class DiscussionView extends Component<Props> {
         fromCache &&
         !!cacheEntry &&
         [...(filteredPosts || []), ...(res?.discussion_common?.discussion_specific_data?.header || [])].some(
-          post => post?.id != null && !(cacheEntry.posts?.[String(post.id)]?.height > 0),
+          post => post?.id != null && !((cacheEntry.posts?.[String(post.id)]?.height ?? 0) > 0),
         )
-      if (!fromCache || hadMissingCachedLayouts) {
+      if (this.discussionCacheOn() && (!fromCache || hadMissingCachedLayouts)) {
         const pageIds = new Set((filteredPosts || []).map(post => String(post.id)))
         const pagePosts = nextPosts.filter(post => pageIds.has(String(post.id)))
-        this.saveDiscussionPage(queryParts.discussionId, queryParts.pageKey, res, pagePosts, header).catch(e =>
-          console.warn(e),
-        )
+        writeDiscussionPage(generation, discussionId, pageKey, res, pagePosts, header, this.mainContext?.config?.discussionCacheLimit)
+          .catch(e => console.warn(e))
       }
       return res?.posts?.length || 0
     } catch (e) {
+      if (!this.isCurrentRequest(request)) return -1
       console.warn(e)
-      if (!opts.holdLock) {
-        this.setState({ isFetching: false })
-      }
       throw e
     } finally {
-      if (!opts.holdLock) {
-        this.fetchLock = false
-      }
+      if (!opts.request) this.finishRequest(request)
       this.nyx?.releaseErrors(servedFromCache)
     }
   }
 
   async fetchDiscussionTitle() {
-    const res = await this.nyx?.api.getDiscussion(this.props.id)
-    const discussion = res?.discussion_common?.discussion
-    if (!discussion?.name_static) {
-      return
+    const request = this.startRequest()
+    if (!request) return
+    try {
+      const res = await this.nyx?.api.getDiscussion(this.props.id)
+      if (!this.isCurrentRequest(request)) return
+      const discussion = res?.discussion_common?.discussion
+      if (!discussion?.name_static) return
+      const title = `${discussion.name_static}${discussion.name_dynamic ? ' ' + discussion.name_dynamic : ''}`
+      this.setState({ title })
+      this.onDiscussionFetched(title)
+    } catch (e) {
+      if (this.isCurrentRequest(request)) console.warn(e)
+    } finally {
+      this.finishRequest(request)
     }
-    const title = `${discussion.name_static}${discussion.name_dynamic ? ' ' + discussion.name_dynamic : ''}`
-    this.setState({ title })
-    this.onDiscussionFetched(title)
   }
 
   async fetchDiscussionBoard() {
-    const request = { id: 'request', label: t('load.board'), done: 0, total: 1 }
-    this.setState({ isFetching: true, fetchProgress: reduceFetchProgress(emptyFetchProgress(), request) })
+    const event = { id: 'request', label: t('load.board'), done: 0, total: 1 }
+    const request = this.startRequest(event)
+    if (!request) return
+    const progress = this.trackLoad(request)
+    const generation = settingsGeneration()
     const discussionId = this.props.id
     const cacheOn = this.discussionCacheOn()
-    const cacheEntryPromise = cacheOn
-      ? readCachedDiscussion(discussionId).catch(() => null)
-      : Promise.resolve(null)
+    const cacheEntryPromise = readDiscussionPageCache(discussionId, cacheOn)
     this.nyx?.holdErrors()
     let servedFromCache = false
-    let visible = this.state.isBoardVisible ? this._posts || [] : []
+    let visible = this.state.isBoardVisible ? this.posts || [] : []
     try {
       const cacheEntry = await cacheEntryPromise
+      if (!this.isCurrentRequest(request)) return
       const cachedPosts = exactCachedPosts(cacheEntry, 'board')
       if (!visible.length && cachedPosts.length) {
         const themeBaseFontSize = this.state.theme!.metrics.fontSizes.p
         visible = await preparePosts(
-          cachedPosts,
+          copyDiscussionPosts(cachedPosts),
           [],
           true,
           themeBaseFontSize,
           this.imageDownloadMaxKb(),
-          this.trackLoad,
+          progress,
           cacheEntry,
         )
+        if (!this.isCurrentRequest(request)) return
         servedFromCache = true
-        this._posts = visible
-        this.setState({
-          posts: visible,
-          images: galleryImagesFromPosts(visible),
-          isFetching: true,
-        })
+        this.publishPosts(visible, undefined, request.id)
       }
       const res = await this.nyx?.api.getDiscussionBoard(discussionId)
-      this.trackLoad({ ...request, done: 1 })
+      if (!this.isCurrentRequest(request)) return
+      progress({ ...event, done: 1 })
       if (!res || res?.error || !res.items || !res.discussion_common) {
         servedFromCache = servedFromCache || visible.length > 0
         console.warn(res)
-        this.setState({ isFetching: false })
         return
       }
       const themeBaseFontSize = this.state.theme!.metrics.fontSizes.p
       const board = await preparePosts(
-        res.items,
-        visible,
+        copyDiscussionPosts(res.items),
+        copyDiscussionPosts(visible),
         true,
         themeBaseFontSize,
         this.imageDownloadMaxKb(),
-        this.trackLoad,
+        progress,
         cacheEntry,
       )
+      if (!this.isCurrentRequest(request)) return
       const title = `${res.discussion_common.discussion.name_static}${
         res.discussion_common.discussion.name_dynamic ? ' ' + res.discussion_common.discussion.name_dynamic : ''
       }`
       const isBooked = res?.discussion_common?.bookmark?.bookmark
-      const images = galleryImagesFromPosts(board)
-      this._posts = board
+      this.publishPosts(board, undefined, request.id)
       servedFromCache = false
       this.setState({
         title,
-        images,
         isBooked,
-        posts: board,
-        isFetching: false,
         isListing: this.state.isListing || isListingDiscussion(title, res.items),
       })
       this.onDiscussionFetched(title)
-      this.saveDiscussionPage(discussionId, 'board', res, board).catch(e => console.warn(e))
+      if (this.discussionCacheOn()) {
+        writeDiscussionPage(generation, discussionId, 'board', res, board, undefined, this.mainContext?.config?.discussionCacheLimit)
+          .catch(e => console.warn(e))
+      }
     } catch (e) {
       console.warn(e)
       servedFromCache = servedFromCache || visible.length > 0
-      this.setState({ isFetching: false })
     } finally {
+      this.finishRequest(request)
       this.nyx?.releaseErrors(servedFromCache)
     }
   }
@@ -905,47 +814,39 @@ export class DiscussionView extends Component<Props> {
     }
   }
 
-  async setFilters({ user, text, rating }) {
-    this.setState({ filterUser: user, filterText: text, filterRating: rating })
-    await wait()
-    await this.fetchDiscussion(this.state.discussionId ? this.state.discussionId : this.props.id, true)
+  setFilters({ user, text, rating }) {
+    this.setState({ filterUser: user, filterText: text, filterRating: rating }, () => {
+      this.fetchDiscussion(this.state.discussionId || this.props.id, true).catch(error => console.warn(error))
+    })
   }
 
   getStoredPostById(postId) {
-    return this.state?.posts?.filter(p => p.id == postId)[0]
+    return this.posts.find(post => String(post.id) === String(postId))
   }
 
   onPostHeight(postId, height) {
-    const lists = [this._posts, this.state.posts, this.state.header].filter(list => Array.isArray(list) && list.length)
-    let changed = false
-    const seen = new Set<any[]>()
-    lists.forEach(list => {
-      if (seen.has(list)) {
-        return
-      }
-      seen.add(list)
-      const post = list.find(item => item?.id == postId)
-      if (!post?.parsed || height <= post.parsed.height + 2) {
-        return
-      }
-      post.parsed.height = height
-      assignPostOffsets(list)
-      changed = true
-    })
-    if (!changed || this._postHeightTimer) {
-      return
+    const update = (posts: any[]) => {
+      const index = posts.findIndex(post => post?.id == postId)
+      if (index < 0 || !posts[index]?.parsed || height <= posts[index].parsed.height + 2) return posts
+      const resized = copyDiscussionPosts(posts)
+      resized[index].parsed.height = height
+      return assignPostOffsets(resized)
     }
+    const previousPosts = this.posts
+    const previousHeader = this.header
+    const posts = update(previousPosts)
+    const header = update(previousHeader)
+    if (posts === previousPosts && header === previousHeader) return
+    this.publishPosts(posts, header)
+    if (this._postHeightTimer) return
     this._postHeightTimer = setTimeout(() => {
       this._postHeightTimer = null
-      if (Array.isArray(this.state.posts)) {
-        this.setState({ posts: this.state.posts.slice() })
-      }
-      this.persistPostLayouts([...(this._posts || []), ...(this.state.header || [])])
+      this.persistPostLayouts([...this.posts, ...this.header])
     }, 50)
   }
 
   getPostIndexById(postId) {
-    const posts = this._posts?.length ? this._posts : this.state.posts
+    const posts = this.posts
     let index = 0
     for (const p of posts) {
       if (p.id == postId) {
@@ -977,7 +878,7 @@ export class DiscussionView extends Component<Props> {
   }
 
   scrollToPostById(postId) {
-    const posts = this._posts.length ? this._posts : this.state.posts
+    const posts = this.posts
     const post = posts?.find(p => p.id == postId)
     if (!this.refScroll) {
       return
@@ -1021,7 +922,7 @@ export class DiscussionView extends Component<Props> {
 
   showImages(image, imageList?) {
     this.revealPostImage(image)
-    const sourceList = imageList?.length > 0 ? imageList : galleryImagesFromPosts(this.state.posts)
+    const sourceList = imageList?.length > 0 ? imageList : galleryImagesFromPosts(this.posts)
     const { images, imgIndex } = toGalleryImages(image, sourceList)
     this.props.onImages(images, imgIndex)
   }
@@ -1035,16 +936,8 @@ export class DiscussionView extends Component<Props> {
     return this._revealQueue
   }
 
-  publishPosts(posts) {
-    this._posts = posts
-    this.setState({
-      posts: posts.slice(),
-      images: galleryImagesFromPosts(posts),
-    })
-  }
-
   revealLoadedPlaceholders() {
-    const posts = (this._posts.length ? this._posts : this.state.posts).slice()
+    const posts = this.posts
     let next = posts
     const revealedImages: any[] = []
     for (const post of posts) {
@@ -1059,40 +952,45 @@ export class DiscussionView extends Component<Props> {
       return
     }
     const fontSize = this.state.theme?.metrics?.fontSizes?.p
-    this.publishPosts(fontSize ? applyRevealedImageLayout(next, fontSize) : next)
+    this.publishPosts(fontSize ? applyRevealedImageLayout(copyDiscussionPosts(next), fontSize) : next)
     revealedImages.forEach(img => this.revealPostImage(img))
   }
 
   async revealPostImageNow(image) {
-    const posts = (this._posts.length ? this._posts : this.state.posts).slice()
+    if (!this.props.readPage()) return
+    const posts = this.posts
     const themeBaseFontSize = this.state.theme!.metrics.fontSizes.p
     const immediate = applyRevealedImageToPosts(posts, image)
-    const base = immediate.some((post, index) => post !== posts[index])
-      ? applyRevealedImageLayout(immediate, themeBaseFontSize)
-      : posts
-    if (base !== posts) {
-      this.publishPosts(base)
+    if (immediate.some((post, index) => post !== posts[index])) {
+      this.publishPosts(applyRevealedImageLayout(copyDiscussionPosts(immediate), themeBaseFontSize))
     }
-    const nextPosts = await revealImageInPosts(base, image, themeBaseFontSize)
-    if (nextPosts !== base) {
-      this.publishPosts(nextPosts)
+    const base = this.posts
+    const measured = await revealImageInPosts(copyDiscussionPosts(base), image, 0)
+    if (!this.props.readPage() || !measured.length) return
+    const sizedImage = measured.flatMap(post => post.parsed?.images || []).find(
+      item => (image.id && item.id === image.id) || item.src === (image.src || image.url),
+    )
+    if (!sizedImage) return
+    const next = applyRevealedImageToPosts(this.posts, image, sizedImage)
+    if (next.some((post, index) => post !== this.posts[index])) {
+      const laidOut = applyRevealedImageLayout(copyDiscussionPosts(next), themeBaseFontSize)
+      this.publishPosts(laidOut)
     }
-    if (nextPosts !== posts) {
-      this.persistPostLayouts(nextPosts)
-    }
+    this.persistPostLayouts(this.posts)
   }
 
   onPostDelete(postId) {
-    const posts = this.state.posts.filter(p => p.id != postId)
-    this._posts = posts
-    this.setState({ posts })
+    if (!this.props.readPage()) return
+    const posts = this.posts.filter(p => p.id != postId)
+    this.publishPosts(assignPostOffsets(copyDiscussionPosts(posts)))
     const discussionId = this.state.discussionId || this.props.id
-    updateDiscussionCache(store => {
-      const entry = findCachedDiscussion(store, discussionId)
-      if (!entry) {
-        return store
-      }
-      return putCachedDiscussion(store, forgetCachedPost(entry, postId))
+    const generation = settingsGeneration()
+    runSettingsOperation(async () => {
+      if (generation !== settingsGeneration()) return
+      await updateDiscussionCache(store => {
+        const entry = findCachedDiscussion(store, discussionId)
+        return entry ? putCachedDiscussion(store, forgetCachedPost(entry, postId)) : store
+      })
     }).catch(e => console.warn(e))
   }
 
@@ -1117,12 +1015,13 @@ export class DiscussionView extends Component<Props> {
     } else if (updatedPost?.location === 'header') {
       this.reloadDiscussionLatest()
     } else {
-      const post = { ...this.state.posts.filter(p => p.id === updatedPost.id)[0] }
+      const previous = this.posts.find(p => p.id === updatedPost.id)
+      if (!previous) return
+      const post = { ...previous }
       post.my_rating = updatedPost.my_rating
       post.rating = updatedPost.rating
-      const posts = getDistinctPosts([post], this.state.posts)
-      this._posts = posts
-      this.setState({ posts, images: galleryImagesFromPosts(posts) })
+      const posts = getDistinctPosts([post], this.posts)
+      this.publishPosts(posts)
     }
   }
 
@@ -1133,42 +1032,36 @@ export class DiscussionView extends Component<Props> {
     if (updatedPost?.location === 'home') {
       this.fetchDiscussionBoard()
     } else if (updatedPost?.location === 'header') {
-      // const parsedHeader = parsePostsContent([updatedPost])
-      // const header = getDistinctPosts(parsedHeader, this.state.header)
-      // this.setState({ header }) // todo proper model
       this.reloadDiscussionLatest()
     } else {
       const parsedPosts = parsePostsContent([updatedPost])
-      const posts = getDistinctPosts(parsedPosts, this.state.posts)
-      this._posts = posts
-      this.setState({ posts })
+      const posts = getDistinctPosts(parsedPosts, this.posts)
+      this.publishPosts(posts)
     }
   }
 
   onReminder(post, isReminder) {
-    const p = { ...post, reminder: isReminder }
-    const posts = getDistinctPosts([p], this.state.posts)
-    this._posts = posts
-    this.setState({ posts })
+    const update = (item: any) => item.id === post.id ? { ...item, reminder: isReminder } : item
+    this.publishPosts(this.posts.map(update), this.header.map(update))
   }
 
   async onSetLastRead(post) {
     if (!post?.discussion_id || !post?.id) {
       return
     }
-    const unreadCount = (this._posts || []).filter(
+    const unreadCount = (this.posts || []).filter(
       p => !p?.isClubStart && Number(p?.id) > Number(post.id),
     ).length
     const result = await toggleLocalLastRead(post.discussion_id, post.id, unreadCount)
+    if (!this.props.readPage()) return
     if (result.isSet) {
       this._lastSeenPostId = post.id
       this._sessionInitialLastSeenPostId = post.id
-      applyUnreadFlags(this._posts, post.id, true)
+      this.publishPosts(withDiscussionUnreadFlags(this.posts, post.id, true))
       this.markDiscussionVisited()
       this.setState({
         localLastReadPostId: post.id,
         lastSeenPostId: post.id,
-        posts: [...this._posts],
       })
       if (Platform.OS === 'android') {
         ToastAndroid.showWithGravity(t('lastReadSet'), ToastAndroid.SHORT, ToastAndroid.BOTTOM)
@@ -1178,16 +1071,15 @@ export class DiscussionView extends Component<Props> {
         })
       }
     } else {
-      const topId = (this._posts || []).find(p => !p?.isClubStart)?.id
+      const topId = (this.posts || []).find(p => !p?.isClubStart)?.id
       if (topId) {
         this._lastSeenPostId = topId
         this._sessionInitialLastSeenPostId = topId
-        applyUnreadFlags(this._posts, topId, true)
+        this.publishPosts(withDiscussionUnreadFlags(this.posts, topId, true))
       }
       this.markDiscussionVisited()
       this.setState({
         localLastReadPostId: undefined,
-        posts: [...this._posts],
       })
       if (Platform.OS === 'android') {
         ToastAndroid.showWithGravity(t('lastReadCleared'), ToastAndroid.SHORT, ToastAndroid.BOTTOM)
@@ -1303,10 +1195,16 @@ export class DiscussionView extends Component<Props> {
       this.setState({ isCategoryPickerVisible: true })
       return
     }
-    this.setState({ isBooked: newIsBooked, isFetching: true, fetchProgress: emptyFetchProgress() })
-    await this.nyx?.api.bookmarkDiscussion(this.props.id, newIsBooked, categoryId)
-    this.markDiscussionVisited()
-    this.setState({ isFetching: false, isCategoryPickerVisible: false })
+    const request = this.startRequest()
+    this.setState({ isBooked: newIsBooked })
+    try {
+      await this.nyx?.api.bookmarkDiscussion(this.props.id, newIsBooked, categoryId)
+      if (!this.props.readPage()) return
+      this.markDiscussionVisited()
+      this.setState({ isCategoryPickerVisible: false })
+    } finally {
+      if (request) this.finishRequest(request)
+    }
   }
 
   setBoardVisible(isBoardVisible) {
@@ -1336,12 +1234,19 @@ export class DiscussionView extends Component<Props> {
   }
 
   async fetchReplies(discussionId, postId) {
-    this.setState({ isFetching: true, fetchProgress: emptyFetchProgress() })
-    const res = await this.nyx?.api.getDiscussion(`${discussionId}/id/${postId}/replies`) // todo replies endpoint for proper type check
-    const replies = getDistinctPosts(Array.isArray(res) ? res : [], [])
-    const posts = parsePostsContent(replies)
-    this._posts = posts
-    this.setState({ posts, isFetching: false })
+    const request = this.startRequest()
+    if (!request) return
+    try {
+      const res = await this.nyx?.api.getDiscussion(`${discussionId}/id/${postId}/replies`) // todo replies endpoint for proper type check
+      if (!this.isCurrentRequest(request)) return
+      const replies = getDistinctPosts(Array.isArray(res) ? res : [], [])
+      const posts = parsePostsContent(replies)
+      this.publishPosts(posts, undefined, request.id)
+    } catch (e) {
+      if (this.isCurrentRequest(request)) console.warn(e)
+    } finally {
+      this.finishRequest(request)
+    }
   }
 
   showReplies(discussionId, postId) {
@@ -1375,7 +1280,7 @@ export class DiscussionView extends Component<Props> {
       onPress: () => this.bookmarkDiscussion(),
     })
 
-    if (isLlmAssistantAvailable({ ...(this.context?.config || this.config), ...getLlmCredentials() })) {
+    if (isLlmAssistantAvailable({ ...(this.mainContext?.config || this.config), ...getLlmCredentials() })) {
       actions.push({
         key: 'llm',
         icon: 'chip',
@@ -1384,7 +1289,7 @@ export class DiscussionView extends Component<Props> {
           this.props.navigation.push('llm', {
             discussionId: this.state.discussionId ? this.state.discussionId : this.props.id,
             discussionTitle: this.state.title,
-            posts: this._posts?.length ? this._posts : this.state.posts,
+            posts: this.posts,
             agentRule: this._agentPolicy?.rule,
             viewerRights: this._agentPolicy?.rights,
           }),
@@ -1468,12 +1373,14 @@ export class DiscussionView extends Component<Props> {
     if (!theme) {
       return null
     }
-    const isListing = this.state.isListing || isListingDiscussion(this.state.title, this.state.posts)
-    const listData = this.state.isHeaderVisible ? this.state.header : this.state.posts
-    const listEmpty = !listData?.length
-    const loadSteps = this.state.fetchProgress?.steps || []
-    const progressMode = resolveFetchProgressMode(this.context?.config, listEmpty ? 'enter' : 'more')
-    const showProgress = progressMode !== 'off' && this.state.isFetching
+    const { requestId, progress, posts, header } = this.props.page
+    const isListing = this.state.isListing || isListingDiscussion(this.state.title, posts)
+    const listData = this.state.isHeaderVisible ? header : posts
+    const listEmpty = !listData.length
+    const isFetching = requestId !== null
+    const loadSteps = progress.steps
+    const progressMode = resolveFetchProgressMode(this.mainContext?.config, listEmpty ? 'enter' : 'more')
+    const showProgress = progressMode !== 'off' && isFetching
     const loadActive = showProgress && loadSteps.length > 0
     return (
       <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
@@ -1518,7 +1425,7 @@ export class DiscussionView extends Component<Props> {
         {loadActive && !listEmpty && (
           <View style={{ marginTop: 50 }}>
             <FetchProgressComponent
-              progress={this.state.fetchProgress}
+              progress={progress}
               fill={false}
               detailed={progressMode === 'detailed'}
             />
@@ -1540,10 +1447,10 @@ export class DiscussionView extends Component<Props> {
           onEndReachedThreshold={0.01}
           refreshControl={
             <RefreshControl
-              refreshing={this.state.isFetching && !showProgress}
+              refreshing={isFetching && !showProgress}
               onRefresh={() => this.loadDiscussionTop()}
               colors={[theme.colors.primary, theme.colors.secondary, theme.colors.tertiary]}
-              enabled={!this.state.isFetching && !loadActive}
+              enabled={!isFetching && !loadActive}
               progressViewOffset={Platform.OS === 'android' ? 10 : 0}
             />
           }
@@ -1559,7 +1466,7 @@ export class DiscussionView extends Component<Props> {
           ListEmptyComponent={
             showProgress ? (
               <FetchProgressComponent
-                progress={this.state.fetchProgress}
+                progress={progress}
                 fill
                 detailed={progressMode === 'detailed'}
               />
@@ -1581,7 +1488,7 @@ export class DiscussionView extends Component<Props> {
             ) : null
           }
           ListFooterComponent={() =>
-            this.state.isFetching && !listEmpty && !showProgress ? (
+            isFetching && !listEmpty && !showProgress ? (
               <ActivityIndicator size="large" color={theme.colors.primary} />
             ) : null
           }

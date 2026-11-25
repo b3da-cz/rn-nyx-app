@@ -1,5 +1,5 @@
 import { invalidateCustomReminderMemory } from '../lib/customReminders'
-import { invalidateDiscussionListCache, invalidateFeedCache } from '../lib/discussionCacheIo'
+import { invalidateDiscussionCache, invalidateDiscussionListCache, invalidateFeedCache } from '../lib/discussionCacheIo'
 import { Nyx } from '../lib/Nyx'
 import { Storage } from '../lib/Storage'
 import { hydrateLocalLastRead, resetLocalLastRead } from '../lib/localLastRead'
@@ -119,7 +119,9 @@ const endSession = () =>
     } catch {
       console.warn('Failed to clear account storage')
     }
-    await Promise.all([invalidateDiscussionListCache(), invalidateFeedCache(), invalidateCustomReminderMemory()])
+    await Promise.all([
+      invalidateDiscussionCache(), invalidateDiscussionListCache(), invalidateFeedCache(), invalidateCustomReminderMemory(),
+    ])
     await dispatch(hydrateSettings())
     dispatch(sessionPhaseChanged('signedOut'))
   }

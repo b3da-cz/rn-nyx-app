@@ -43,6 +43,8 @@ const lists = createDiscussionCacheQueue(
   normalizeListCache,
 )
 
+export const invalidateDiscussionCache = () => clubs.invalidate()
+
 export const readDiscussionCache = () => clubs.read()
 
 export const readCachedDiscussion = async (discussionId: string | number): Promise<DiscussionCacheEntry | null> => {

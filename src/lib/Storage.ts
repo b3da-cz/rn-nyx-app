@@ -506,6 +506,7 @@ const setLlmClubDateFilter = async (
 }
 
 const removeAll = async () => {
+  lastSavedClubMap.clear()
   if (mmkvInstance) {
     mmkvInstance.clearAll()
   }

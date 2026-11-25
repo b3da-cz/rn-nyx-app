@@ -1,0 +1,111 @@
+import { loadDiscussionPage, writeDiscussionPage } from '../src/discussions/discussionPageCache'
+import { copyDiscussionPosts, withDiscussionUnreadFlags } from '../src/discussions/discussionPostLayout'
+import { invalidateDiscussionCache, readCachedDiscussion } from '../src/lib/discussionCacheIo'
+import { clearAccountStorage, settingsGeneration } from '../src/settings/persistence'
+import {
+  discussionContentPublished, discussionLoadFinished, discussionLoadProgressed, discussionLoadStarted,
+  discussionOlderPageRecorded, discussionPageClosed, discussionPageOpened, selectDiscussionPage,
+} from '../src/store/discussionPages'
+import { sessionPhaseChanged } from '../src/store/session'
+import { createAppStore } from '../src/store/store'
+
+jest.mock('@react-navigation/native', () => ({}))
+
+const main = 'discussion:15:main'
+const nested = 'discussion:15:nested'
+const older = { scope: main, id: 'older' }
+const filtered = { scope: main, id: 'filtered' }
+const nestedRequest = { scope: nested, id: 'replies' }
+
+it('keeps requests and posts independent across two routes for the same discussion', () => {
+  const store = createAppStore()
+  const page = (scope: string) => selectDiscussionPage(store.getState(), scope)
+  store.dispatch(discussionPageOpened(main))
+  store.dispatch(discussionPageOpened(nested))
+  store.dispatch(discussionLoadStarted(older))
+  store.dispatch(discussionLoadStarted(nestedRequest))
+  store.dispatch(discussionContentPublished({ scope: nested, requestId: nestedRequest.id, posts: [{ id: 33 }] }))
+  const nestedPage = page(nested)
+  store.dispatch(discussionContentPublished({ scope: main, requestId: older.id, posts: [{ id: 40 }, { id: 39 }] }))
+  store.dispatch(discussionOlderPageRecorded({ scope: main, generation: 0, count: 0 }))
+  expect(page(main)?.olderEnd.reached).toBe(true)
+  expect(page(main)?.posts.map(post => post.id)).toEqual([40, 39])
+  expect(page(nested)).toBe(nestedPage)
+  expect(page(nested)?.posts.map(post => post.id)).toEqual([33])
+
+  store.dispatch(discussionPageClosed(main))
+  expect(page(main)).toBeUndefined()
+  expect(page(nested)).toBe(nestedPage)
+})
+
+it('ignores page results, progress and pagination from a superseded load or logged-out session', () => {
+  const store = createAppStore()
+  const page = () => selectDiscussionPage(store.getState(), main)
+  store.dispatch(discussionPageOpened(main))
+  store.dispatch(discussionLoadStarted(older))
+  store.dispatch(discussionLoadStarted({ ...filtered, reset: true }))
+  const active = page()
+  store.dispatch(discussionLoadProgressed({ ...older, event: { id: 'images', done: 3, total: 10 } }))
+  store.dispatch(discussionContentPublished({ scope: main, requestId: older.id, posts: [{ id: 39 }] }))
+  store.dispatch(discussionLoadFinished(older))
+  store.dispatch(discussionOlderPageRecorded({ scope: main, generation: 0, count: 0 }))
+  expect(page()).toBe(active)
+
+  store.dispatch(sessionPhaseChanged('signingOut'))
+  store.dispatch(discussionContentPublished({ scope: main, requestId: filtered.id, posts: [{ id: 43 }] }))
+  store.dispatch(discussionLoadFinished(filtered))
+  expect(page()).toBeUndefined()
+})
+
+it('can recalculate layouts and unread flags without mutating stored posts', () => {
+  const store = createAppStore()
+  store.dispatch(discussionPageOpened(main))
+  store.dispatch(discussionContentPublished({
+    scope: main,
+    posts: [{ id: 40, new: false, parsed: { height: 100 } }, { id: 39, new: true }],
+  }))
+  const original = selectDiscussionPage(store.getState(), main)!.posts
+  const measured = copyDiscussionPosts(original)
+  measured[0].parsed.height = 120
+  const updated = withDiscussionUnreadFlags(measured, 39, true)
+  expect(updated.map(post => post.new)).toEqual([true, false])
+  expect(original.map(post => post.new)).toEqual([false, true])
+  expect(original[0].parsed.height).toBe(100)
+})
+
+describe('discussion page cache', () => {
+  beforeEach(async () => {
+    await clearAccountStorage()
+    await invalidateDiscussionCache()
+  })
+
+  it('restores the right page and layout when a request fails offline', async () => {
+    const generation = settingsGeneration()
+    const post = { id: 39, content: 'older page', parsed: { height: 120 } }
+    const response = { discussion_common: { discussion: { id: 15, name_static: 'Test club' } } }
+    await writeDiscussionPage(generation, 15, 'older:40', response, [post], undefined, 100)
+
+    const fetch = jest.fn().mockRejectedValue(new Error('Offline'))
+    const result = await loadDiscussionPage('15?order=older_than&from_id=40', fetch, true)
+    expect(result.fromCache).toBe(true)
+    expect(result.pageKey).toBe('older:40')
+    expect(result.response.posts.map(item => item.id)).toEqual([39])
+    expect(result.cacheEntry?.posts['39'].height).toBe(120)
+    await expect(loadDiscussionPage('15?order=older_than&from_id=40', fetch, false)).rejects.toThrow('Offline')
+  })
+
+  it('drops account-stale writes and clears the in-memory club cache', async () => {
+    const generation = settingsGeneration()
+    const write = (id: number) => writeDiscussionPage(generation, id, 'latest', {}, [
+      { id: 2, content: 'cached', parsed: { height: 120 } },
+    ], undefined, 100)
+    await write(15)
+    expect(await readCachedDiscussion(15)).not.toBeNull()
+
+    await clearAccountStorage()
+    await write(16)
+    await invalidateDiscussionCache()
+    expect(await readCachedDiscussion(15)).toBeNull()
+    expect(await readCachedDiscussion(16)).toBeNull()
+  })
+})

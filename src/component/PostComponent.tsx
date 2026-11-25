@@ -67,6 +67,7 @@ type State = {
   ratings: any
   markdownRaw: boolean
   isCustomReminded: boolean
+  reminderOverride?: { post: Props['post']; reminder: boolean }
 }
 export class PostComponent extends Component<Props> {
   static contextType = MainContext
@@ -116,6 +117,7 @@ export class PostComponent extends Component<Props> {
       this.props.post.rating !== nextProps.post.rating ||
       this.props.post.reminder !== nextProps.post.reminder ||
       this.state.isCustomReminded !== nextState.isCustomReminded ||
+      this.state.reminderOverride !== nextState.reminderOverride ||
       this.props.post.id !== nextProps.post.id ||
       this.props.post.content !== nextProps.post.content ||
       this.props.post.content_raw !== nextProps.post.content_raw ||
@@ -434,6 +436,14 @@ export class PostComponent extends Component<Props> {
     )
   }
 
+  handleReminder = (post, isReminder) => {
+    if (this.props.onReminder) {
+      this.props.onReminder(post, isReminder)
+    } else if (post.reminder === isReminder) {
+      this.setState({ reminderOverride: { post: this.props.post, reminder: isReminder } })
+    }
+  }
+
   render() {
     if (this.props.post?.content_raw?.type === 'event') {
       const eventRow = this.renderEvent()
@@ -448,7 +458,9 @@ export class PostComponent extends Component<Props> {
         </View>
       )
     }
-    const { post } = this.props
+    const { post: original } = this.props
+    const override = this.state.reminderOverride
+    const post = override && override.post === original ? { ...original, reminder: override.reminder } : original
     const { contentParts, links, replies, images, codeBlocks, textsBold, textsItalic, ytBlocks, spoilers, videos } =
       post.parsed
     const { colors } = this.context.theme
@@ -527,9 +539,7 @@ export class PostComponent extends Component<Props> {
             onPostRated={updatedPost =>
               typeof this.props.onPostRated === 'function' ? this.props.onPostRated(updatedPost) : null
             }
-            onReminder={(p, isReminder) =>
-              typeof this.props.onReminder === 'function' ? this.props.onReminder(p, isReminder) : null
-            }
+            onReminder={this.handleReminder}
             isLocalLastRead={!!this.props.isLocalLastRead}
             isCustomReminded={this.state.isCustomReminded}
             onSetLastRead={p => (typeof this.props.onSetLastRead === 'function' ? this.props.onSetLastRead(p) : null)}
@@ -559,9 +569,7 @@ export class PostComponent extends Component<Props> {
             onPostRated={updatedPost =>
               typeof this.props.onPostRated === 'function' ? this.props.onPostRated(updatedPost) : null
             }
-            onReminder={(p, isReminder) =>
-              typeof this.props.onReminder === 'function' ? this.props.onReminder(p, isReminder) : null
-            }
+            onReminder={this.handleReminder}
           />
         )}
         <View style={{ height: 5 }} />
