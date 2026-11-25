@@ -114,7 +114,7 @@ const get = async (key: string, propagateError = false) => {
 
 const getAuth = async () => get(StorageKeys.auth)
 
-const setAuth = async auth => set(StorageKeys.auth, auth)
+const setAuth = async auth => set(StorageKeys.auth, auth, true)
 
 const getBlockedUsers = async () => get(StorageKeys.blockedUsers, true)
 

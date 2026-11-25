@@ -41,15 +41,17 @@ export const AppGuard = ({ ready, enabled, minutes, cover, theme }: Props) => {
   }, [ready, enabled, minutes])
 
   useEffect(() => {
+    if (!ready) return
     if (!enabled) {
       setLocked(false)
       setFailed(false)
       backgroundAtRef.current = null
       Storage.setFingerprintBackgroundAt(null)
     }
-  }, [enabled])
+  }, [ready, enabled])
 
   useEffect(() => {
+    if (!ready) return
     const onChange = async (next: AppStateStatus) => {
       if (authenticating.current) return
       if (next === 'inactive' || next === 'background') {
@@ -70,7 +72,7 @@ export const AppGuard = ({ ready, enabled, minutes, cover, theme }: Props) => {
     }
     const sub = AppState.addEventListener('change', onChange)
     return () => sub.remove()
-  }, [enabled, minutes, cover])
+  }, [ready, enabled, minutes, cover])
 
   useEffect(() => {
     if (!locked) return

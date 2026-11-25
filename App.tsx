@@ -11,33 +11,27 @@ import { NavigationContainer } from '@react-navigation/native'
 import { Provider as PaperProvider } from 'react-native-paper'
 import { Provider as ReduxProvider } from 'react-redux'
 import RNBootSplash from 'react-native-bootsplash'
-import { Bugfender } from '@bugfender/rn-bugfender'
 import { AppGuard, confirm, LoaderComponent, NestedBackHandler, RatingPromptComponent, ShareTargetDialog, ShareDestination } from './src/component'
 import {
   createTheme,
   getInitialShare,
-  hydrateLocalLastRead,
   importTheme,
   MainContext,
-  Nyx,
   navigationRef,
   openLocalTextFile,
   SharedData,
-  Storage,
   subscribeShareReceived,
   t,
   ThemeContext,
-  wait,
 } from './src/lib'
 import { Router } from './src/Router'
 import { LoginView } from './src/view'
 import { useAppDispatch, useAppSelector } from './src/store/hooks'
 import { createAppStore } from './src/store/store'
-import { subscribeUnreadCounts } from './src/store/unreadCounts'
 import { selectBlockedUsers, selectFilters, selectSettings } from './src/store/settings'
-import { hydrateSettings, saveSettings } from './src/store/settingsActions'
-import { subscribeAccountFcm } from './src/store/fcmSettings'
-import { clearAccountStorage } from './src/settings/persistence'
+import { saveSettings } from './src/store/settingsActions'
+import { selectIsSignedIn, selectSessionPhase, type SessionRuntime } from './src/store/session'
+import { bootstrapSession } from './src/store/sessionActions'
 
 
 LogBox.ignoreLogs([
@@ -58,10 +52,10 @@ if (Platform.OS === 'android') {
 
 const AppContent: () => ReactNode = () => {
   const dispatch = useAppDispatch()
-  const [nyx, setNyx] = useState(() => new Nyx())
-  const [confirmationCode, setConfirmationCode] = useState<string>()
-  const [isAuthenticated, setIsAuthenticated] = useState(false)
-  const [isAppLoaded, setIsAppLoaded] = useState(false)
+  const phase = useAppSelector(selectSessionPhase)
+  const isSignedIn = useAppSelector(selectIsSignedIn)
+  const isLoading = phase === 'booting' || phase === 'signingOut'
+  const nyx = sessionRuntime.client
   const config = useAppSelector(selectSettings)
   const filters = useAppSelector(selectFilters)
   const blockedUsers = useAppSelector(selectBlockedUsers)
@@ -72,21 +66,11 @@ const AppContent: () => ReactNode = () => {
   const [isShareDialogVisible, setIsShareDialogVisible] = useState(false)
 
   useLayoutEffect(() => {
-    const stopUnreadCounts = isAppLoaded && isAuthenticated
-      ? subscribeUnreadCounts(nyx.api.onContextUpdate, dispatch)
-      : undefined
-    const logoutObserver = nyx.api.onLogout.subscribe().then(() => {
-      stopUnreadCounts?.()
-      setConfirmationCode(undefined)
-      setIsAuthenticated(false)
-      setNyx(new Nyx())
-      void dispatch(hydrateSettings())
-    })
-    return () => {
-      logoutObserver.unsubscribe()
-      stopUnreadCounts?.()
-    }
-  }, [dispatch, isAppLoaded, isAuthenticated, nyx])
+    if (isSignedIn) return
+    setSharedData(null)
+    setIsShareDialogVisible(false)
+    Object.keys(refs).forEach(key => delete refs[key])
+  }, [isSignedIn, refs])
 
   const handleDeepLink = useCallback(async (url: string) => {
     if (url === 'nnn://setdevfilters' || url === 'nnn://setprodfilters') {
@@ -111,7 +95,7 @@ const AppContent: () => ReactNode = () => {
   }, [handleDeepLink])
 
   useEffect(() => {
-    if (!isAppLoaded || !isAuthenticated) return
+    if (!isSignedIn) return
     const takeShare = (data: SharedData | null) => {
       if (!data) {
         return
@@ -151,7 +135,7 @@ const AppContent: () => ReactNode = () => {
       cancelled = true
       unsub()
     }
-  }, [isAppLoaded, isAuthenticated])
+  }, [isSignedIn])
 
   const handleShareDestination = (dest: ShareDestination, data: SharedData) => {
     setIsShareDialogVisible(false)
@@ -208,77 +192,24 @@ const AppContent: () => ReactNode = () => {
     }
   }
 
-  const initNyx = async (username?: string, isAutologin = true, testToken?: string) => {
-    if (!username) {
-      const auth = await Storage.getAuth()
-      if (!auth?.username) {
-        if (auth) {
-          await clearAccountStorage()
-          await dispatch(hydrateSettings())
-        }
-        return
-      }
-      username = auth.username
-    }
-    let res: any
-    try {
-      res = await nyx.init(username, testToken)
-    } catch {
-      setConfirmationCode(undefined)
-      return false
-    }
-    Bugfender.setDeviceKey('@username', username || '')
-    Bugfender.log('INFO', 'App: Nyx initialized')
-    if (res?.needsTestToken) {
-      setConfirmationCode(undefined)
-      return false
-    }
-    if (res?.isGplayTester) {
-      await onLogin()
-      return true
-    }
-    if (isAutologin) {
-      setIsAuthenticated(res.isConfirmed)
-    } else {
-      setConfirmationCode(nyx.api.getAuth().confirmationCode)
-    }
-    return res.isConfirmed
-  }
-
-  const onLogin = async () => {
-    const auth = await Storage.getAuth()
-    if (auth) {
-      auth.isConfirmed = true
-      await Storage.setAuth(auth)
-      await wait(300)
-      await dispatch(subscribeAccountFcm(nyx, true))
-    }
-    setIsAuthenticated(true)
-  }
-
-  const init = async () => {
-    await hydrateLocalLastRead().catch(() => {})
-    await dispatch(hydrateSettings())
-    const isAuth = await initNyx()
-    if (isAuth) {
-      await dispatch(subscribeAccountFcm(nyx))
-    }
-    setIsAppLoaded(true)
-    setTimeout(() => {
-      RNBootSplash.hide({ fade: true })
-    }, 600)
-    const initialUrl = await Linking.getInitialURL()
-    if (initialUrl && initialUrl.length > 0) {
-      handleDeepLink(initialUrl)
-    }
-  }
-
-  const bootstrap = useRef<(() => Promise<void>) | null>(init)
+  const splashDismissed = useRef(false)
   useEffect(() => {
-    const start = bootstrap.current
-    bootstrap.current = null
-    void start?.()
-  }, [])
+    let active = true
+    let splashTimer: ReturnType<typeof setTimeout> | undefined
+    void dispatch(bootstrapSession()).then(async () => {
+      if (!active || splashDismissed.current) return
+      splashTimer = setTimeout(() => {
+        splashDismissed.current = true
+        void RNBootSplash.hide({ fade: true })
+      }, 600)
+      const initialUrl = await Linking.getInitialURL().catch(() => null)
+      if (active && initialUrl) void handleDeepLink(initialUrl)
+    })
+    return () => {
+      active = false
+      if (splashTimer) clearTimeout(splashTimer)
+    }
+  }, [dispatch, handleDeepLink])
 
   const theme = useMemo(
     () => createTheme({ ...config.themeOptions, isDarkTheme: themeType === 'dark' }),
@@ -298,46 +229,41 @@ const AppContent: () => ReactNode = () => {
         />
         <PaperProvider theme={theme}>
           <ThemeContext.Provider value={theme}>
-            {!isAppLoaded && <LoaderComponent theme={theme} />}
-            {isAppLoaded && isAuthenticated && (
-              <MainContext.Provider value={mainContextValue}>
-                <NavigationContainer ref={navigationRef} theme={theme}>
-                  <NestedBackHandler navigationRef={navigationRef} />
-                  <Router
-                    nyx={nyx}
-                    refs={refs}
+            <MainContext.Provider value={mainContextValue}>
+              {isLoading && <LoaderComponent theme={theme} />}
+              {isSignedIn && nyx && (
+                <>
+                  <NavigationContainer ref={navigationRef} theme={theme}>
+                    <NestedBackHandler navigationRef={navigationRef} />
+                    <Router
+                      nyx={nyx}
+                      refs={refs}
+                      theme={theme}
+                    />
+                  </NavigationContainer>
+                  <RatingPromptComponent
                     theme={theme}
+                    onSupport={() => {
+                      if (navigationRef.isReady()) {
+                        ;(navigationRef.current as any)?.navigate('support')
+                      }
+                    }}
                   />
-                </NavigationContainer>
-                <RatingPromptComponent
-                  theme={theme}
-                  onSupport={() => {
-                    if (navigationRef.isReady()) {
-                      ;(navigationRef.current as any)?.navigate('support')
-                    }
-                  }}
-                />
-                <ShareTargetDialog
-                  visible={isShareDialogVisible}
-                  sharedData={sharedData}
-                  nyx={nyx}
-                  theme={theme}
-                  onSelectDestination={handleShareDestination}
-                  onDismiss={() => {
-                    setIsShareDialogVisible(false)
-                    setSharedData(null)
-                  }}
-                />
-              </MainContext.Provider>
-            )}
-            {isAppLoaded && !isAuthenticated && (
-              <LoginView
-                theme={theme}
-                confirmationCode={confirmationCode}
-                onUsername={(username, testToken) => initNyx(username, false, testToken)}
-                onLogin={() => onLogin()}
-              />
-            )}
+                  <ShareTargetDialog
+                    visible={isShareDialogVisible}
+                    sharedData={sharedData}
+                    nyx={nyx}
+                    theme={theme}
+                    onSelectDestination={handleShareDestination}
+                    onDismiss={() => {
+                      setIsShareDialogVisible(false)
+                      setSharedData(null)
+                    }}
+                  />
+                </>
+              )}
+              {!isLoading && !isSignedIn && <LoginView theme={theme} />}
+            </MainContext.Provider>
             <AppGuard
               ready={config.isLoaded}
               enabled={!!config.isFingerprintLockEnabled}
@@ -353,7 +279,8 @@ const AppContent: () => ReactNode = () => {
   )
 }
 
-const store = createAppStore()
+const sessionRuntime: SessionRuntime = {}
+const store = createAppStore(sessionRuntime)
 
 export default function App() {
   return (

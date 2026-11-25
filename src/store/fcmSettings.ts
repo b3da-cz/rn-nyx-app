@@ -19,7 +19,7 @@ function runFcmOperation(operation: (generation: number) => Promise<unknown>) {
 export const subscribeAccountFcm = (nyx: Nyx, force = false) =>
   (dispatch: AppDispatch, getState: () => RootState) => runFcmOperation(async generation => {
     if (!force && selectSettings(getState()).isFCMSubscribed) return
-    const patch = await requestFcmRegistration(nyx)
+    const patch = await requestFcmRegistration(nyx, () => generation === settingsGeneration())
     if (patch) await dispatch(saveSettings(patch, generation))
   })
 

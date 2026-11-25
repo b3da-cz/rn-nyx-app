@@ -1,16 +1,21 @@
-import React, { Component } from 'react'
+import React, { Component, useContext } from 'react'
 import { Image, View, Linking, LayoutAnimation, ToastAndroid } from 'react-native'
 import { Text, TextInput, TouchableRipple } from 'react-native-paper'
 import Clipboard from '@react-native-clipboard/clipboard'
 import DeviceInfo from 'react-native-device-info'
 import { ButtonComponent, TOSComponent, TutorialComponent } from '../component'
-import { isGplayTestUsername, t, Theme } from '../lib'
+import { isGplayTestUsername, MainContext, t, Theme } from '../lib'
+import { useAppDispatch, useAppSelector } from '../store/hooks'
+import { selectSessionPhase } from '../store/session'
+import { confirmSession, requestLogin } from '../store/sessionActions'
 
 type Props = {
   theme: Theme
   confirmationCode?: string
-  onUsername: Function
-  onLogin: Function
+  confirmationUsername?: string
+  isSubmitting: boolean
+  onUsername: (username: string, testToken?: string) => void
+  onLogin: () => void
 }
 type State = {
   username: string
@@ -20,7 +25,7 @@ type State = {
   areTOSConfirmed: boolean
   isTutorialDone: boolean
 }
-export class LoginView extends Component<Props> {
+class LoginForm extends Component<Props> {
   state: Readonly<State>
   constructor(props) {
     super(props)
@@ -32,11 +37,6 @@ export class LoginView extends Component<Props> {
       areTOSConfirmed: false,
       isTutorialDone: false,
     }
-  }
-
-  login() {
-    this.setState({ username: '' })
-    this.props.onLogin()
   }
 
   confirmUsername() {
@@ -55,13 +55,14 @@ export class LoginView extends Component<Props> {
 
   render() {
     const { username, submittedUsername, token, askTestToken, areTOSConfirmed, isTutorialDone } = this.state
-    const { confirmationCode, theme } = this.props
+    const { confirmationCode, confirmationUsername, isSubmitting, theme } = this.props
+    const linkedAppsUrl = `https://nyx.cz/profile/${encodeURIComponent(confirmationUsername?.toUpperCase() || '')}/settings/linked-apps`
     const isUsernameFilledIn = username && username.length > 0
     const showTestToken =
       askTestToken &&
       isGplayTestUsername(username) &&
       submittedUsername.trim().toLowerCase() === username.trim().toLowerCase()
-    const canSubmit = showTestToken ? token.trim().length > 0 : !!isUsernameFilledIn
+    const canSubmit = !isSubmitting && (showTestToken ? token.trim().length > 0 : !!isUsernameFilledIn)
     if (!theme) {
       return null
     }
@@ -111,7 +112,7 @@ export class LoginView extends Component<Props> {
             onPress={() =>
               Linking.openURL(
                 confirmationCode && confirmationCode.length > 0
-                  ? `https://nyx.cz/profile/${username.toUpperCase()}/settings/linked-apps`
+                  ? linkedAppsUrl
                   : 'https://nyx.cz',
               ).catch(() => null)
             }>
@@ -136,7 +137,7 @@ export class LoginView extends Component<Props> {
               }}>
               <Text
                 onPress={() =>
-                  Linking.openURL(`https://nyx.cz/profile/${username.toUpperCase()}/settings/linked-apps`).catch(
+                  Linking.openURL(linkedAppsUrl).catch(
                     () => null,
                   )
                 }
@@ -168,7 +169,8 @@ export class LoginView extends Component<Props> {
               marginTop={theme.metrics.blocks.medium}
               marginHorizontal={theme.metrics.blocks.medium}
               width={theme.metrics.screen.width - theme.metrics.blocks.medium * 2}
-              onPress={() => this.login()}
+              isDisabled={isSubmitting}
+              onPress={this.props.onLogin}
             />
           </View>
         ) : (
@@ -179,6 +181,7 @@ export class LoginView extends Component<Props> {
                 marginTop: theme.metrics.blocks.medium,
                 marginHorizontal: theme.metrics.blocks.medium,
               }}
+              editable={!isSubmitting}
               placeholder={t('username')}
               onChangeText={val => this.setState({ username: val })}
               value={`${username}`}
@@ -190,6 +193,8 @@ export class LoginView extends Component<Props> {
                   marginTop: theme.metrics.blocks.medium,
                   marginHorizontal: theme.metrics.blocks.medium,
                 }}
+                editable={!isSubmitting}
+                secureTextEntry
                 placeholder={t('profile.login.token')}
                 autoCapitalize={'none'}
                 autoCorrect={false}
@@ -217,4 +222,22 @@ export class LoginView extends Component<Props> {
       </View>
     )
   }
+}
+
+export function LoginView({ theme }: { theme: Theme }) {
+  const dispatch = useAppDispatch()
+  const phase = useAppSelector(selectSessionPhase)
+  const { nyx } = useContext(MainContext)
+  const confirmation = phase === 'confirmation' || phase === 'confirming'
+  const auth = confirmation ? nyx?.api.getAuth() : undefined
+  return (
+    <LoginForm
+      theme={theme}
+      confirmationCode={auth?.confirmationCode}
+      confirmationUsername={auth?.username}
+      isSubmitting={phase === 'requesting' || phase === 'confirming'}
+      onUsername={(username, testToken) => { void dispatch(requestLogin(username, testToken)) }}
+      onLogin={() => { void dispatch(confirmSession()) }}
+    />
+  )
 }

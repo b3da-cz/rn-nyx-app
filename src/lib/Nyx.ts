@@ -1,10 +1,9 @@
 import DeviceInfo from 'react-native-device-info'
 import { RNNotificationBanner } from 'react-native-notification-banner'
-import { confirm } from '../component'
-import { t, showNotificationBanner, Storage } from '../lib'
-import { resetMessageDraftMemory } from './messageDrafts'
+import { confirm } from '../component/ConfirmationDialog'
+import { t } from './Strings'
+import { showNotificationBanner } from './Util'
 import { NyxEventsApi } from './NyxEventsApi'
-import { clearAccountStorage } from '../settings/persistence'
 // @ts-ignore
 import { gplayTestId } from '../../keys.json'
 
@@ -22,6 +21,8 @@ export class Nyx {
   holdErrorDepth = 0
   heldError = ''
   heldServedFromCache = false
+  private readonly errorObserver: ReturnType<NyxEventsApi['onError']['subscribe']>
+  private isDisposed = false
   constructor(username?) {
     this.username = username
     this.appVersion = DeviceInfo.getVersion()
@@ -29,72 +30,22 @@ export class Nyx {
       this.appVersion
     } | ${DeviceInfo.getSystemName()} ${DeviceInfo.getSystemVersion()} | ${DeviceInfo.getModel()}`
     this.api = new NyxEventsApi({ appName: this.userAgent })
-    this.api.onError.subscribe().then(msg => {
+    this.errorObserver = this.api.onError.subscribe().then(msg => {
       if (!msg.includes('Hlas bude pro uživatele viditelný.')) {
         this.showNotification(msg)
       }
     })
   }
 
-  async init(username?, testToken?) {
-    if (username) {
-      this.username = username
-    }
-    let auth = await Storage.getAuth()
-    if (!auth) {
-      auth = {
-        username: this.username,
-        token: null,
-        confirmationCode: null,
-        isConfirmed: false,
-      }
-    }
-    if (isGplayTestUsername(username)) {
-      const provided = typeof testToken === 'string' ? testToken.trim() : ''
-      if (provided) {
-        auth = {
-          username: this.username?.trim(),
-          token: provided,
-          confirmationCode: null,
-          isConfirmed: true,
-        }
-        await Storage.setAuth(auth)
-        this.api.setAuth(auth)
-        return { ...auth, isGplayTester: true }
-      }
-      const storedToken = typeof auth?.token === 'string' ? auth.token : ''
-      const hasStoredToken =
-        isGplayTestUsername(auth?.username) && storedToken.length > 9 && storedToken !== 'undefined'
-      // App start passes no token. A saved tester session can resume only then.
-      if (typeof testToken !== 'string' && hasStoredToken) {
-        this.api.setAuth(auth)
-        return { ...auth, isGplayTester: true }
-      }
-      return {
-        username: this.username,
-        token: null,
-        confirmationCode: null,
-        isConfirmed: false,
-        needsTestToken: true,
-        isGplayTester: true,
-      }
-    }
-
-    if ((!auth.token || auth.token === 'undefined') && this.username) {
-      auth = await this.api.createAuthToken(this.username)
-      auth.isConfirmed = false
-      await Storage.setAuth(auth)
-    } else if (auth.token.length > 9 && this.username) {
-      this.api.setAuth(auth)
-    }
-    return auth
+  dispose() {
+    this.isDisposed = true
+    this.errorObserver.unsubscribe()
   }
 
   logout() {
-    void clearAccountStorage()
-    resetMessageDraftMemory()
-    this.api.deleteAuthToken()
-    this.api.logout()
+    if (this.isDisposed) return
+    this.api.onLogout.emit()
+    if (this.api.getAuth().token) void this.api.deleteAuthToken()
   }
 
   async ratePost(post, vote) {
@@ -137,6 +88,7 @@ export class Nyx {
   }
 
   showNotification(msg) {
+    if (this.isDisposed) return
     this.lastError = msg || ''
     if (this.holdErrorDepth > 0) {
       this.heldError = msg || this.heldError
@@ -146,6 +98,7 @@ export class Nyx {
   }
 
   showErrorBanner(body: string, raw = '') {
+    if (this.isDisposed) return
     showNotificationBanner({
       title: 'Error',
       body,

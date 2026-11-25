@@ -1,5 +1,5 @@
 import { Alert } from 'react-native'
-import { t } from '../lib'
+import { t } from '../lib/Strings'
 
 export const confirm = async (title: string, message: string): Promise<boolean> => {
   return new Promise(resolve => {

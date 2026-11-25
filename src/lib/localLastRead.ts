@@ -54,14 +54,18 @@ export function resetLocalLastRead(): void {
 export function hydrateLocalLastRead(): Promise<LocalLastReadStore> {
   if (isHydrated || trySyncHydrate()) return Promise.resolve(memoryStore)
   if (!hydrationPromise) {
-    hydrationPromise = Storage.getLocalLastReadStore()
+    const reading = Storage.getLocalLastReadStore()
       .then(stored => {
+        if (hydrationPromise !== reading) return memoryStore
         if (stored && typeof stored === 'object') memoryStore = { ...normalizeLocalLastRead(stored), ...memoryStore }
         isHydrated = true
         return memoryStore
       })
       .catch(e => { console.warn('Failed to hydrate localLastRead:', e); return memoryStore })
-      .finally(() => { hydrationPromise = null })
+      .finally(() => {
+        if (hydrationPromise === reading) hydrationPromise = null
+      })
+    hydrationPromise = reading
   }
   return hydrationPromise
 }

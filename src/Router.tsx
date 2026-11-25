@@ -297,11 +297,13 @@ export const Router = ({ nyx, refs, theme }: Props) => {
 
   useEffect(() => {
     purgeExpiredLlmHistory().catch(() => undefined)
-    const sub = subscribeFCM(message => {
+    let active = true
+    const stopFcm = subscribeFCM(message => {
       nyxRef.current?.api?.getContext()
       switch (message.type) {
         case 'new_mail':
           const navigateToMail = async () => {
+            if (!active) return
             const currentRefs = refsRef.current
             const mailRoute = currentRefs?.tabState?.routes?.find((r: any) => r.name === 'mailStack')
             const targetKey = mailRoute?.key || 'mailStack'
@@ -316,7 +318,7 @@ export const Router = ({ nyx, refs, theme }: Props) => {
               rootNav.navigate('mailStack', { screen: 'mail' })
             }
             await wait(200)
-            currentRefs?.MailView?.getLatestMessages()
+            if (active) currentRefs?.MailView?.getLatestMessages()
           }
           if (!message.isForegroundMsg) {
             setTimeout(navigateToMail, 300)
@@ -336,7 +338,9 @@ export const Router = ({ nyx, refs, theme }: Props) => {
           break
         case 'reply':
           if (!message.isForegroundMsg && rootNav && typeof rootNav.navigate === 'function') {
-            setTimeout(() => rootNav.navigate('notificationsStack', { screen: 'notifications' }), 300)
+            setTimeout(() => {
+              if (active) rootNav.navigate('notificationsStack', { screen: 'notifications' })
+            }, 300)
           }
           if (message.isForegroundMsg) {
             showNotificationBanner({
@@ -345,10 +349,11 @@ export const Router = ({ nyx, refs, theme }: Props) => {
               tintColor: rgbToHex(themeRef.current.colors.primary),
               icon: 'corner-down-right',
               onClick: async () => {
+                if (!active) return
                 rootNav.navigate('notificationsStack', { screen: 'notifications' })
                 if (message.discussionId > 0) {
                   await wait()
-                  rootNav.push('discussion', { discussionId: message.discussionId, postId: message.postId })
+                  if (active) rootNav.push('discussion', { discussionId: message.discussionId, postId: message.postId })
                 }
                 RNNotificationBanner.Dismiss()
               },
@@ -364,9 +369,10 @@ export const Router = ({ nyx, refs, theme }: Props) => {
         tintColor: rgbToHex(themeRef.current.colors.primary),
         icon: 'check-circle',
         onClick: async () => {
-          if (rootNav && typeof rootNav.navigate === 'function') {
+          if (active && rootNav && typeof rootNav.navigate === 'function') {
             rootNav.navigate('tabs', { screen: 'profile' })
             await wait(100)
+            if (!active) return
             if (typeof rootNav.push === 'function') {
               rootNav.push('llmLibrary')
             } else {
@@ -378,12 +384,8 @@ export const Router = ({ nyx, refs, theme }: Props) => {
       })
     })
     return () => {
-      if (sub && sub.backgroundNotificationListener) {
-        sub.backgroundNotificationListener()
-      }
-      if (sub && sub.onMessageListener) {
-        sub.onMessageListener()
-      }
+      active = false
+      stopFcm?.()
       if (unsubLlm) {
         unsubLlm()
       }
