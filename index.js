@@ -10,6 +10,7 @@ import { name as appName } from './app.json'
 import { bugfender as bugfenderKey } from './keys.json'
 import { setJSExceptionHandler, setNativeExceptionHandler } from 'react-native-exception-handler'
 import { Bugfender } from '@bugfender/rn-bugfender'
+import { getApps } from '@react-native-firebase/app'
 import messaging from '@react-native-firebase/messaging'
 
 if (bugfenderKey) {
@@ -37,10 +38,9 @@ setNativeExceptionHandler(exceptionString => {
   Bugfender.error('ERROR_NATIVE', exceptionString)
 })
 
-messaging().setBackgroundMessageHandler(async remoteMessage => {
-  // console.warn('FCM background', remoteMessage)
-  return Promise.resolve()
-})
+if (getApps().some(app => app.name === '[DEFAULT]')) {
+  messaging().setBackgroundMessageHandler(async () => {})
+}
 
 enableScreens()
 

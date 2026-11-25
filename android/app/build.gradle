@@ -1,9 +1,20 @@
 apply plugin: "com.android.application"
 apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
-apply plugin: "com.google.gms.google-services"
 
 import groovy.json.JsonSlurper
+
+def isReduxRelease = project.findProperty('appIdSuffix') == 'redux'
+def googleServicesFile = file('google-services.json')
+def hasReduxFirebaseClient = isReduxRelease && googleServicesFile.isFile() &&
+    new JsonSlurper().parse(googleServicesFile).client.any {
+        it.client_info.android_client_info.package_name == 'net.b3da.nnn.redux'
+    }
+
+// The local Redux release can run without push until its Firebase app is registered.
+if (!isReduxRelease || hasReduxFirebaseClient) {
+    apply plugin: "com.google.gms.google-services"
+}
 
 // App version comes from package.json ("version" + "buildVersion")
 def nodePackageJson = new JsonSlurper().parseText(new File("$rootDir/../package.json").text)
@@ -65,11 +76,14 @@ android {
             signingConfig signingConfigs.debug
         }
         release {
-            if (project.hasProperty('dev') || project.hasProperty('devSuffix') || project.findProperty('appIdSuffix') == 'dev' || System.getenv('npm_lifecycle_event') == 'release-dev') {
+            if (isReduxRelease) {
+                applicationIdSuffix ".redux"
+                resValue "string", "app_name", "Nnn [redux]"
+            } else if (project.hasProperty('dev') || project.hasProperty('devSuffix') || project.findProperty('appIdSuffix') == 'dev' || System.getenv('npm_lifecycle_event') == 'release-dev') {
                 applicationIdSuffix ".dev"
                 resValue "string", "app_name", "Nnn [dev]"
             }
-            signingConfig signingConfigs.release
+            signingConfig isReduxRelease ? signingConfigs.debug : signingConfigs.release
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
         }

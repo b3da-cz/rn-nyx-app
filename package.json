@@ -24,6 +24,7 @@
     "start": "react-native start",
     "release-apk": "react-native run-android --mode=release",
     "release-dev": "react-native run-android --mode=release --appIdSuffix=dev",
+    "release-redux": "cd android && ./gradlew -PappIdSuffix=redux :app:installRelease",
     "release-aab": "cd android && ./gradlew bundleRelease && cd ..",
     "release-run": "npx react-native run-android --mode=release --no-packager",
     "clean": "cd android && ./gradlew clean && cd ..",
