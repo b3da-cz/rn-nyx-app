@@ -1,3 +1,6 @@
+import { DiscussionEventDetail } from '../component/DiscussionEventDetail'
+import { readEventDetailRevision } from '../store/eventDetailActions'
+import { eventDetailReceived } from '../store/eventDetails'
 import { consumeLocalLastRead, hydrateLocalLastRead, toggleLocalLastRead } from '../store/localLastReadActions'
 import { nanoid } from '@reduxjs/toolkit'
 import { loadDiscussionPage, readDiscussionPageCache, writeDiscussionPage } from '../discussions/discussionPageCache'
@@ -20,7 +23,6 @@ import {
   DiscussionFilterBarComponent,
   DiscussionRightsComponent,
   DiscussionStatsComponent,
-  EventDetailComponent,
   FabComponent,
   FetchProgressComponent,
   MessageBoxDialog,
@@ -33,7 +35,6 @@ import {
   applyUnreadFlags,
   assignPostOffsets,
   CLUB_START_POST_ID,
-  eventDetailContentKey,
   exactCachedPosts,
   findCachedDiscussion,
   putCachedDiscussion,
@@ -49,12 +50,9 @@ import {
   toGalleryImages,
   galleryImagesFromPosts,
   hasLoadedImageUrl,
-  applyMyAttendance,
-  EventDetailData,
   isDiscussionPermitted,
   isLlmAssistantAvailable,
   isListingDiscussion,
-  MyAttendance,
   MainContext,
   Nyx,
   agentRuleSource,
@@ -102,7 +100,6 @@ type State = {
   title: string
   discussionId?: string | number
   advertisementOP: any
-  eventDetail: EventDetailData | null
   board: any[]
   bookmarkCategories: any[]
   lastSeenPostId?: number
@@ -119,7 +116,6 @@ type State = {
   isScreenFocused: boolean
   isMsgBoxVisible: boolean
   isListing: boolean
-  isAttendanceSaving: boolean
   listEpoch: number
   initialScrollIndex?: number
   theme?: Theme
@@ -132,10 +128,6 @@ export class DiscussionView extends Component<Props> {
   nyx?: Nyx
   filters: any[] = []
   blockedUsers: any[] = []
-  _attendanceSaving = false
-  _attendanceDone: Promise<void> = Promise.resolve()
-  _eventDetailEpoch = 0
-  _freshEventDetail: EventDetailData | null = null
   _lastSeenPostId?: number
   _sessionInitialLastSeenPostId?: number
   _pendingDiscussion: any = null
@@ -154,7 +146,6 @@ export class DiscussionView extends Component<Props> {
       title: '',
       discussionId: undefined,
       advertisementOP: null,
-      eventDetail: null,
       board: [],
       bookmarkCategories: [],
       lastSeenPostId: props.lastSeenPostId,
@@ -170,7 +161,6 @@ export class DiscussionView extends Component<Props> {
       isSubmenuVisible: false,
       isMsgBoxVisible: false,
       isListing: false,
-      isAttendanceSaving: false,
       isScreenFocused: true,
       listEpoch: 0,
       initialScrollIndex: undefined,
@@ -434,7 +424,6 @@ export class DiscussionView extends Component<Props> {
       isBooked: pending.isBooked,
       lastSeenPostId: this._lastSeenPostId,
       advertisementOP: pending.advertisementOP ?? this.state.advertisementOP,
-      eventDetail: pending.eventDetail ?? this.state.eventDetail,
       hasBoard: pending.hasBoard,
       hasHeader: pending.hasHeader,
       isListing: this.state.isListing || pending.isListing || isListingDiscussion(pending.title, posts),
@@ -555,6 +544,8 @@ export class DiscussionView extends Component<Props> {
     if (!request || !this.isCurrentRequest(request)) return -1
     const progress = this.trackLoad(request)
     if (opts.request) progress(event)
+    const eventKey = String(this.props.id)
+    const eventRevision = this.props.dispatch(readEventDetailRevision(eventKey))
     const generation = settingsGeneration()
     let servedFromCache = false
     this.nyx?.holdErrors()
@@ -584,9 +575,11 @@ export class DiscussionView extends Component<Props> {
           rights: viewerRightsFromDiscussion(res.discussion_common, signedInUsername(this.nyx)),
         }
       }
+      if (res?.discussion_common && !res.error && discussionId === eventKey) {
+        const detail = toEventDetail(res.discussion_common)
+        if (detail) this.props.dispatch(eventDetailReceived({ key: eventKey, detail, revision: eventRevision, fromCache }))
+      }
       if (!res?.posts?.length) {
-        const eventDetail = this.eventDetailFromResponse(toEventDetail(res?.discussion_common))
-        if (!opts.request && eventDetail) this.setState({ eventDetail })
         return res && !res.error ? 0 : -1
       }
       const advertisementOP = this.getAdvertisementOP(
@@ -655,15 +648,11 @@ export class DiscussionView extends Component<Props> {
         this._lastSeenPostId
       const uploadedFiles = res?.discussion_common?.waiting_files || []
       const isBooked = res?.discussion_common?.bookmark?.bookmark
-      const eventDetail = this.eventDetailFromResponse(
-        toEventDetail(res?.discussion_common) ?? this._pendingDiscussion?.eventDetail ?? this.state.eventDetail,
-      )
       const nextState = {
         title,
         isBooked,
         lastSeenPostId: this._lastSeenPostId,
         advertisementOP: fromCache ? advertisementOP || this.state.advertisementOP : advertisementOP,
-        eventDetail,
         hasBoard: res?.discussion_common?.discussion?.has_home,
         hasHeader: res?.discussion_common?.discussion?.has_header,
         isListing: this.state.isListing || this._pendingDiscussion?.isListing || isListingDiscussion(title, res.posts),
@@ -1047,98 +1036,6 @@ export class DiscussionView extends Component<Props> {
     }
   }
 
-  eventDetailFromResponse(loaded: EventDetailData | null) {
-    if (this._attendanceSaving) {
-      return this._freshEventDetail || this.state.eventDetail || loaded
-    }
-    if (
-      loaded &&
-      this.state.eventDetail &&
-      eventDetailContentKey(loaded) === eventDetailContentKey(this.state.eventDetail)
-    ) {
-      return this.state.eventDetail
-    }
-    return loaded
-  }
-
-  async loadEventDetail(discussionId: string | number, epoch: number) {
-    const res = await this.nyx?.api.getDiscussion(`${discussionId}`)
-    if (epoch !== this._eventDetailEpoch || res?.error) {
-      return null
-    }
-    return toEventDetail(res?.discussion_common)
-  }
-
-  async reloadEventAttendees() {
-    if (this._attendanceSaving) {
-      await this._attendanceDone
-      return
-    }
-    const discussionId = this.state.discussionId ?? this.props.id
-    if (!this.nyx || discussionId == null) {
-      return
-    }
-    const epoch = this._eventDetailEpoch
-    const fresh = await this.loadEventDetail(discussionId, epoch)
-    if (!fresh || epoch !== this._eventDetailEpoch || this._attendanceSaving) {
-      return
-    }
-    this._freshEventDetail = fresh
-    await new Promise<void>(resolve => this.setState({ eventDetail: fresh }, () => resolve()))
-  }
-
-  async setEventAttendance(next: MyAttendance) {
-    const current = this.state.eventDetail
-    const discussionId = this.state.discussionId ?? this.props.id
-    if (!current || !this.nyx || this._attendanceSaving || current.myAttendance === next || discussionId == null) {
-      return
-    }
-    this._eventDetailEpoch += 1
-    const epoch = this._eventDetailEpoch
-    this._attendanceSaving = true
-    this._freshEventDetail = null
-    let resolveDone = () => {}
-    this._attendanceDone = new Promise(resolve => {
-      resolveDone = resolve
-    })
-    // Keep the previous attendee list. The discussion reload replaces the names.
-    let settled = applyMyAttendance(current, '', next)
-    let posted = false
-    this.setState({ isAttendanceSaving: true, eventDetail: settled })
-    try {
-      const res = await this.nyx.api.setEventAttendance(discussionId, next)
-      if (epoch !== this._eventDetailEpoch) {
-        return
-      }
-      if (res?.error) {
-        settled = current
-        return
-      }
-      posted = true
-      const fresh = await this.loadEventDetail(discussionId, epoch)
-      if (epoch !== this._eventDetailEpoch) {
-        return
-      }
-      if (fresh) {
-        settled = fresh
-        this._freshEventDetail = fresh
-      }
-    } catch {
-      if (!posted) {
-        settled = current
-      }
-    } finally {
-      if (epoch !== this._eventDetailEpoch) {
-        resolveDone()
-        return
-      }
-      this.setState({ isAttendanceSaving: false, eventDetail: settled }, () => {
-        this._attendanceSaving = false
-        resolveDone()
-      })
-    }
-  }
-
   async bookmarkDiscussion(categoryId?) {
     const newIsBooked = !this.state.isBooked
     if (newIsBooked && categoryId === undefined) {
@@ -1428,15 +1325,11 @@ export class DiscussionView extends Component<Props> {
             ) : null
           }
           ListHeaderComponent={
-            this.state.eventDetail &&
             !this.props.showReplies &&
             !this.state.isHeaderVisible &&
             !this.state.isBoardVisible ? (
-              <EventDetailComponent
-                detail={this.state.eventDetail}
-                isAttendanceSaving={this.state.isAttendanceSaving}
-                onAttendance={attendance => this.setEventAttendance(attendance)}
-                onReloadAttendees={() => this.reloadEventAttendees()}
+              <DiscussionEventDetail
+                discussionId={String(this.props.id)}
                 onImage={(image, images) => this.showImages(image, images)}
                 onOpenDiscussion={(discussionId, postId) => this.showPost(discussionId, postId)}
               />

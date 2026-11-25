@@ -1,23 +1,14 @@
-import React, { useCallback, useContext, useEffect, useRef, useState } from 'react'
-import { FlatList, InteractionManager, RefreshControl, View } from 'react-native'
+import React, { useContext, useMemo, useRef } from 'react'
+import { FlatList, RefreshControl, View } from 'react-native'
 import { Text } from 'react-native-paper'
 import { useIsFocused } from '@react-navigation/native'
-import type { EventArea, EventCalendarDay, EventCategory, EventListItem } from 'nyx-api'
+import type { EventListItem } from 'nyx-api'
 import { EventsFilterBarComponent, EventRowComponent, FabComponent } from '../component'
-import {
-  defaultEventFilters,
-  EventListFilters,
-  eventsCacheKey,
-  filterEventsByAttendance,
-  MainContext,
-  readFeedCache,
-  reconcileEvents,
-  rememberEventsQuery,
-  t,
-  toEventsQuery,
-  updateFeedCache,
-  useTheme,
-} from '../lib'
+import { useListFocus } from '../discussions/useListFocus'
+import { useAppDispatch, useAppSelector } from '../store/hooks'
+import { selectActiveEventsQuery, selectEventAreas, selectEventCalendar, selectEventCategories, selectEventFilters } from '../store/eventsList'
+import { changeEventFilters, loadEventsList } from '../store/eventsListActions'
+import { filterEventsByAttendance, MainContext, t, useTheme, type EventListFilters } from '../lib'
 
 type Props = {
   navigation: any
@@ -27,154 +18,28 @@ export const EventsView = ({ navigation }: Props) => {
   const context = useContext(MainContext)
   const theme = useTheme()
   const isFocused = useIsFocused()
-  const [filters, setFilters] = useState<EventListFilters>(defaultEventFilters())
-  const [events, setEvents] = useState<EventListItem[]>([])
-  const [calendar, setCalendar] = useState<Record<string, EventCalendarDay>>({})
-  const [categories, setCategories] = useState<EventCategory[]>([])
-  const [areas, setAreas] = useState<EventArea[]>([])
-  const [isFetching, setIsFetching] = useState(true)
-  const filtersRef = useRef(filters)
-  const requestRef = useRef(0)
-  const listRef = useRef<FlatList<EventListItem>>(null)
-  const unfilteredRef = useRef<EventListItem[]>([])
-  const eventsKeyRef = useRef('')
-  filtersRef.current = filters
-  const cacheOn = context.config?.isDiscussionCacheEnabled !== false
-
-  const load = useCallback(
-    async (next = filtersRef.current, silent = false) => {
-      const requestId = ++requestRef.current
-      if (!silent) {
-        setIsFetching(true)
-      }
-      const key = eventsCacheKey(next)
-      if (eventsKeyRef.current !== key) {
-        eventsKeyRef.current = key
-        unfilteredRef.current = []
-        setEvents([])
-      }
-      let base = unfilteredRef.current
-      if (base.length) {
-        setEvents(filterEventsByAttendance(base, next.attendance))
-      }
-      let showedCache = false
-      if (cacheOn && !base.length) {
-        const store = await readFeedCache()
-        const hit = store.events?.queries?.[key]
-        if (requestId !== requestRef.current) {
-          return
-        }
-        if (hit?.events?.length) {
-          base = hit.events
-          unfilteredRef.current = hit.events
-          setEvents(filterEventsByAttendance(hit.events, next.attendance))
-          setCalendar(hit.calendar || {})
-          if (hit.categories?.length) {
-            setCategories(hit.categories)
-          }
-          if (hit.areas?.length) {
-            setAreas(hit.areas)
-          }
-          showedCache = true
-          setIsFetching(true)
-        }
-      }
-      context.nyx?.holdErrors()
-      let servedFromCache = false
-      try {
-        const res = await context.nyx?.api.getEvents(toEventsQuery(next))
-        if (requestId !== requestRef.current) {
-          return
-        }
-        if (!res || res.error || !Array.isArray(res.events)) {
-          servedFromCache = showedCache || base.length > 0
-          setIsFetching(false)
-          return
-        }
-        const merged = reconcileEvents(base, res.events || [])
-        unfilteredRef.current = merged.items
-        setEvents(filterEventsByAttendance(merged.items, next.attendance))
-        setCalendar(res.calendar || {})
-        if (res.categories?.length) {
-          setCategories(res.categories)
-        }
-        if (res.areas?.length) {
-          setAreas(res.areas)
-        }
-        setIsFetching(false)
-        if (cacheOn) {
-          updateFeedCache(store => {
-            const previous = store.events?.queries?.[key]
-            return rememberEventsQuery(store, key, {
-              events: merged.items,
-              calendar: res.calendar || previous?.calendar || {},
-              categories: res.categories?.length ? res.categories : previous?.categories || [],
-              areas: res.areas?.length ? res.areas : previous?.areas || [],
-            })
-          }).catch(e => console.warn(e))
-        }
-      } catch (e) {
-        console.warn(e)
-        if (requestId === requestRef.current) {
-          servedFromCache = showedCache || base.length > 0
-          setIsFetching(false)
-        }
-      } finally {
-        context.nyx?.releaseErrors(servedFromCache)
-      }
-    },
-    [cacheOn, context.nyx],
+  const dispatch = useAppDispatch()
+  const filters = useAppSelector(selectEventFilters)
+  const query = useAppSelector(selectActiveEventsQuery)
+  const categories = useAppSelector(selectEventCategories)
+  const areas = useAppSelector(selectEventAreas)
+  const calendar = useAppSelector(selectEventCalendar)
+  const events = useMemo(
+    () => filterEventsByAttendance(query?.data?.events || [], filters.attendance),
+    [query?.data?.events, filters.attendance],
   )
-
-  useEffect(() => {
-    let unmounted = false
-    InteractionManager.runAfterInteractions(() => {
-      if (unmounted) {
-        return
-      }
-      const isFocused = typeof navigation?.isFocused === 'function' ? navigation.isFocused() : true
-      if (isFocused) {
-        load(filtersRef.current, true)
-      }
-    })
-    const focus = navigation.addListener('focus', () => {
-      InteractionManager.runAfterInteractions(() => {
-        if (unmounted) {
-          return
-        }
-        const isFocused = typeof navigation?.isFocused === 'function' ? navigation.isFocused() : true
-        if (isFocused) {
-          load(filtersRef.current, true)
-        }
-      })
-    })
-    const tabPress = navigation.getParent()?.addListener('tabPress', () => {
-      const isFocused = typeof navigation?.isFocused === 'function' ? navigation.isFocused() : true
-      if (isFocused) {
-        load(filtersRef.current, true)
-      }
-    })
-    return () => {
-      unmounted = true
-      focus()
-      tabPress?.()
-    }
-  }, [load, navigation])
+  const isFetching = query?.fetching ?? true
+  const listRef = useRef<FlatList<EventListItem>>(null)
+  const nyx = context.nyx
+  const load = (silent: boolean) => {
+    if (nyx) void dispatch(loadEventsList(nyx, silent))
+  }
+  useListFocus(navigation, () => load(true), nyx)
 
   const onChange = (next: EventListFilters) => {
-    const listChanged =
-      next.order !== filters.order ||
-      next.epoch !== filters.epoch ||
-      next.attendance !== filters.attendance ||
-      next.category !== filters.category ||
-      next.area !== filters.area ||
-      next.search !== filters.search
-    setFilters(next)
-    if (!listChanged) {
-      return
+    if (nyx && dispatch(changeEventFilters(nyx, next))) {
+      listRef.current?.scrollToOffset({ offset: 0, animated: false })
     }
-    listRef.current?.scrollToOffset({ offset: 0, animated: false })
-    load(next)
   }
 
   return (
@@ -195,7 +60,7 @@ export const EventsView = ({ navigation }: Props) => {
         refreshControl={
           <RefreshControl
             refreshing={isFetching}
-            onRefresh={() => load(filters)}
+            onRefresh={() => load(false)}
             colors={[theme.colors.primary, theme.colors.secondary, theme.colors.tertiary]}
           />
         }

@@ -7,6 +7,9 @@ import { discussionRightsReducer } from './discussionRights'
 import { discussionPagesReducer } from './discussionPages'
 import { discussionListsReducer } from './discussionLists'
 import { incomingSharesReducer } from './incomingShares'
+import { eventsListReducer } from './eventsList'
+import { eventTimelineReducer } from './eventTimeline'
+import { eventDetailsReducer } from './eventDetails'
 import { feedsReducer } from './feeds'
 import { postListsReducer } from './postLists'
 import { sessionReducer, type SessionRuntime } from './session'
@@ -23,6 +26,9 @@ export const createAppStore = (sessionRuntime: SessionRuntime = {}) => configure
     discussionRights: discussionRightsReducer,
     postLists: postListsReducer,
     feeds: feedsReducer,
+    eventsList: eventsListReducer,
+    eventTimeline: eventTimelineReducer,
+    eventDetails: eventDetailsReducer,
     incomingShares: incomingSharesReducer,
   },
   middleware: getDefaultMiddleware => getDefaultMiddleware({ thunk: { extraArgument: sessionRuntime } }),

@@ -329,22 +329,6 @@ export const eventContentKey = (event: any) =>
     thumbnail: event?.thumbnail_id || '',
   })
 
-export const eventDetailContentKey = (detail: any) =>
-  JSON.stringify({
-    name: detail?.name || '',
-    location: detail?.location || '',
-    start: detail?.start || '',
-    end: detail?.end || '',
-    going: detail?.going || 0,
-    interested: detail?.interested || 0,
-    mine: detail?.myAttendance || '',
-    body: detail?.parsed?.clearText || detail?.parsed?.text || '',
-    attendees: (detail?.attendees || []).map((attendee: any) => ({
-      username: attendee?.username,
-      attendance_type: attendee?.attendance_type,
-    })),
-  })
-
 export const reconcileEvents = (cached: any[] = [], fresh: any[] = []): ReconcileResult<any> => {
   const previous = new Map<string, any>()
   for (const event of cached || []) {

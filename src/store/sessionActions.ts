@@ -103,6 +103,7 @@ const endSession = () =>
     const client = runtime.client
     if (!client) return
     runtime.client = undefined
+    runtime.eventAttendance = undefined
     runtime.stopLogout?.()
     runtime.stopLogout = undefined
     client.dispose()

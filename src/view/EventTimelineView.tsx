@@ -1,26 +1,22 @@
 import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { NativeScrollEvent, NativeSyntheticEvent, ScrollView, Text, View } from 'react-native'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
+import { selectEventTimeline } from '../store/eventTimeline'
+import { loadEventTimeline, loadEventTimelineDay } from '../store/eventTimelineActions'
 import { selectSettings } from '../store/settings'
 import { saveSettings } from '../store/settingsActions'
 import type { EventListItem } from 'nyx-api'
 import { EventTimelineBlock, EventTimelineDay, FormRowSelectComponent, StackHeaderComponent } from '../component'
 import type { TimelineBlockModel } from '../component'
 import {
-  addCoverage,
-  coverageForEpoch,
-  dayCoverage,
   eventMetaParts,
   extendTimelineDays,
   initialTimelineDays,
-  isIsoCovered,
   isoDate,
   layoutTimelineLanes,
   MainContext,
-  mergeTimelineEvents,
   normalizeTimelineVisibleDays,
   placeTimelineEvents,
-  TimelineCoverage,
   TimelineDay,
   t,
   timelineBlockFrame,
@@ -103,11 +99,6 @@ export const EventTimelineView = ({ navigation }: Props) => {
   const prependCount = useRef(0)
   const holdScroll = useRef(false)
   const extending = useRef<'future' | 'past' | null>(null)
-  const requestRef = useRef(0)
-  const requestedDays = useRef(new Set<string>())
-  const visibleIsos = useRef<string[]>([])
-  const coverageRef = useRef<TimelineCoverage[]>([])
-  const readyRef = useRef(false)
   const daysRef = useRef<TimelineDay[]>([])
   const visibleDays = useAppSelector(state => selectSettings(state).eventTimelineVisibleDays)
   const dispatch = useAppDispatch()
@@ -118,13 +109,11 @@ export const EventTimelineView = ({ navigation }: Props) => {
   const [trackWidth, setTrackWidth] = useState(0)
   const rowHeight = listHeight > 1 ? listHeight / visibleDays : 0
   const [days, setDays] = useState(() => initialTimelineDays(nowRef.current))
-  const [events, setEvents] = useState<EventListItem[]>([])
-  const [coverage, setCoverage] = useState<TimelineCoverage[]>([])
-  const [ready, setReady] = useState(false)
+  const timelineId = useAppSelector(state => selectEventTimeline(state).id)
+  const timelineLoading = useAppSelector(state => selectEventTimeline(state).loading)
+  const events = useAppSelector(state => selectEventTimeline(state).events)
   const topIndex = useRef(timelineTopIndex(days, nowRef.current)).current
   const todayIso = useRef(isoDate(nowRef.current)).current
-  coverageRef.current = coverage
-  readyRef.current = ready
   daysRef.current = days
 
   useEffect(() => {
@@ -190,63 +179,14 @@ export const EventTimelineView = ({ navigation }: Props) => {
     })
   }, [eventsById, lanes, placements])
 
-  const consider = useCallback(
-    (isos: string[]) => {
-      const api = context.nyx?.api
-      if (!api || !readyRef.current) {
-        return
-      }
-      isos.forEach(iso => {
-        if (!iso || isIsoCovered(coverageRef.current, iso) || requestedDays.current.has(iso)) {
-          return
-        }
-        requestedDays.current.add(iso)
-        api
-          .getEvents({ epoch: iso, order: 'proximity' })
-          .then(res => {
-            setEvents(prev => mergeTimelineEvents(prev, res?.events || []))
-            setCoverage(prev => addCoverage(prev, dayCoverage(iso)))
-          })
-          .catch(() => {
-            requestedDays.current.delete(iso)
-          })
-      })
-    },
-    [context.nyx],
-  )
+  const nyx = context.nyx
+  const consider = useCallback((isos: string[]) => {
+    if (nyx) isos.forEach(iso => { void dispatch(loadEventTimelineDay(nyx, iso)) })
+  }, [dispatch, nyx])
 
-  const reload = useCallback(async () => {
-    const api = context.nyx?.api
-    const requestId = ++requestRef.current
-    if (!api) {
-      setReady(true)
-      return
-    }
-    try {
-      const [futureRes, pastRes] = await Promise.all([
-        api.getEvents({ epoch: 'future', order: 'proximity' }),
-        api.getEvents({ epoch: 'past', order: 'proximity' }),
-      ])
-      if (requestId !== requestRef.current) {
-        return
-      }
-      const future = futureRes?.events || []
-      const past = pastRes?.events || []
-      requestedDays.current.clear()
-      setEvents(mergeTimelineEvents([], [...future, ...past]))
-      setCoverage(
-        addCoverage(
-          [coverageForEpoch('future', future, nowRef.current)],
-          coverageForEpoch('past', past, nowRef.current),
-        ),
-      )
-      setReady(true)
-    } catch {
-      if (requestId === requestRef.current) {
-        setReady(true)
-      }
-    }
-  }, [context.nyx])
+  const reload = useCallback(() => {
+    if (nyx) void dispatch(loadEventTimeline(nyx))
+  }, [dispatch, nyx])
 
   useEffect(() => {
     reload()
@@ -265,8 +205,7 @@ export const EventTimelineView = ({ navigation }: Props) => {
       const list = daysRef.current
       const first = Math.max(0, Math.floor(y / rowHeight) - 1)
       const count = Math.ceil(viewport / rowHeight) + 3
-      visibleIsos.current = list.slice(first, first + count).map(day => day.iso)
-      considerRef.current(visibleIsos.current)
+      considerRef.current(list.slice(first, first + count).map(day => day.iso))
     },
     [rowHeight],
   )
@@ -283,10 +222,10 @@ export const EventTimelineView = ({ navigation }: Props) => {
   }, [rowHeight, topIndex, visibleDays])
 
   useEffect(() => {
-    if (ready && rowHeight && listHeight) {
+    if (timelineId && !timelineLoading && rowHeight && listHeight) {
       syncVisible(offsetRef.current, listHeight)
     }
-  }, [ready, rowHeight, listHeight, days, syncVisible])
+  }, [timelineId, timelineLoading, rowHeight, listHeight, days, syncVisible])
 
   const extend = (edge: 'future' | 'past') => {
     if (days.length > 1200) {
