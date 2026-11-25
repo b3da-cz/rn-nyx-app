@@ -1,11 +1,13 @@
-import type { AppSettings } from '../settings/config'
 import { bookmarkFetchIncludesSeen, nextBookmarkSectionReadFilter } from '../lib/bookmarkSections'
-import { hasAnyLocalLastRead } from '../lib/localLastRead'
+import { selectHasLocalLastRead } from '../store/localLastRead'
+import { selectSettings } from '../store/settings'
+import type { RootState } from '../store/store'
 import { saveSettings } from '../store/settingsActions'
 import type { DiscussionListKind } from '../store/discussionLists'
 
-export function shouldFetchSeen(kind: DiscussionListKind, config: AppSettings) {
-  if (hasAnyLocalLastRead(config)) return true
+export function shouldFetchSeen(kind: DiscussionListKind, state: RootState) {
+  if (selectHasLocalLastRead(state)) return true
+  const config = selectSettings(state)
   if (kind === 'history') return config.isShowingReadOnLists
   return bookmarkFetchIncludesSeen(
     config.isBookmarkSectionReadFilterEnabled,

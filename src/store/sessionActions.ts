@@ -2,7 +2,7 @@ import { invalidateCustomReminderMemory } from '../lib/customReminders'
 import { invalidateDiscussionCache, invalidateDiscussionListCache, invalidateFeedCache } from '../lib/discussionCacheIo'
 import { Nyx } from '../lib/Nyx'
 import { Storage } from '../lib/Storage'
-import { hydrateLocalLastRead, resetLocalLastRead } from '../lib/localLastRead'
+import { hydrateLocalLastRead } from './localLastReadActions'
 import { resetMessageDraftMemory } from '../lib/messageDrafts'
 import { clearAccountStorage } from '../settings/persistence'
 import { persistAuth, requestAuth, restoreAuth, verifyAuth, type StoredAuth } from '../session/authentication'
@@ -37,7 +37,7 @@ export const bootstrapSession = () =>
       let client: Nyx | undefined
       try {
         client = attachClient(runtime, dispatch)
-        await hydrateLocalLastRead().catch(() => {})
+        await dispatch(hydrateLocalLastRead())
         await dispatch(hydrateSettings())
         if (runtime.client !== client) return
         const auth: StoredAuth | null = await Storage.getAuth()
@@ -113,7 +113,6 @@ const endSession = () =>
     runtime.stopUnreadCounts?.()
     runtime.stopUnreadCounts = undefined
     resetMessageDraftMemory()
-    resetLocalLastRead()
     try {
       await clearing
     } catch {

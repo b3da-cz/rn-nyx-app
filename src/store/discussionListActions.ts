@@ -1,6 +1,6 @@
 import { nanoid } from '@reduxjs/toolkit'
 import type { Nyx } from '../lib/Nyx'
-import { hydrateLocalLastRead } from '../lib/localLastRead'
+import { hydrateLocalLastRead } from './localLastReadActions'
 import { rememberBookmarksOnList, rememberHistoryOnList } from '../lib/discussionCache'
 import { readDiscussionListCache, updateDiscussionListCache } from '../lib/discussionCacheIo'
 import { shouldFetchSeen } from '../discussions/listPreferences'
@@ -30,8 +30,12 @@ async function fetchList(
 export const loadDiscussionList = (nyx: Nyx, kind: DiscussionListKind, force = false) =>
   async (dispatch: AppDispatch, getState: () => RootState, runtime: SessionRuntime) => {
     if (runtime.client !== nyx) return
-    const config = selectSettings(getState())
-    const includeSeen = shouldFetchSeen(kind, config)
+    const generation = settingsGeneration()
+    await dispatch(hydrateLocalLastRead())
+    if (runtime.client !== nyx || generation !== settingsGeneration()) return
+    const state = getState()
+    const config = selectSettings(state)
+    const includeSeen = shouldFetchSeen(kind, state)
     const previous = selectDiscussionList(getState(), kind)
     if (previous.isLoading && previous.includeSeen === includeSeen) return
     const isFresh = previous.fetchedAt && Date.now() - previous.fetchedAt < FRESH_FOR_MS
@@ -39,13 +43,10 @@ export const loadDiscussionList = (nyx: Nyx, kind: DiscussionListKind, force = f
 
     const id = nanoid()
     const request = { kind, id }
-    const generation = settingsGeneration()
     const isCurrent = () => runtime.client === nyx &&
       generation === settingsGeneration() && selectDiscussionList(getState(), kind).requestId === id
     dispatch(listRequested({ ...request, includeSeen, force }))
 
-    await hydrateLocalLastRead().catch(() => {})
-    if (!isCurrent()) return
     const loadCache = async () => {
       if (!config.isDiscussionCacheEnabled || previous.fetchedAt) return
       const cached = await readDiscussionListCache().catch(() => undefined)

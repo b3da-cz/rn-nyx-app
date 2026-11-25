@@ -1,175 +1,145 @@
-import {
-  initLocalLastRead,
-  getLocalLastRead,
-  getLocalLastReadEntry,
-  hasAnyLocalLastRead,
-  setLocalLastRead,
-  toggleLocalLastRead,
-  consumeLocalLastRead,
-  clearLocalLastRead,
-  isLocalLastReadEnabled,
-  applyLocalLastReadToDiscussions,
-  hydrateLocalLastRead,
-  normalizeLocalLastRead,
-  resetLocalLastRead,
-} from '../src/lib/localLastRead'
+import { applyLocalLastReadToDiscussions, isLocalLastReadEnabled, normalizeLocalLastRead } from '../src/lib/localLastRead'
+import { Storage } from '../src/lib/Storage'
+import { clearAccountStorage, runSettingsOperation } from '../src/settings/persistence'
+import { selectHasLocalLastRead, selectLocalLastReadEntries } from '../src/store/localLastRead'
+import { consumeLocalLastRead, hydrateLocalLastRead, toggleLocalLastRead } from '../src/store/localLastReadActions'
+import { sessionPhaseChanged } from '../src/store/session'
+import { saveSettings } from '../src/store/settingsActions'
+import { createAppStore } from '../src/store/store'
 
-describe('localLastRead', () => {
-  beforeEach(async () => {
-    await clearLocalLastRead()
+jest.mock('@react-navigation/native', () => ({}))
+
+const flushWrites = () => runSettingsOperation(async () => {})
+const entries = (store: ReturnType<typeof createAppStore>) => selectLocalLastReadEntries(store.getState())
+
+beforeEach(async () => {
+  await clearAccountStorage()
+})
+
+it('normalizes both the old numeric format and the current record', () => {
+  expect(normalizeLocalLastRead(null)).toEqual({})
+  expect(normalizeLocalLastRead('invalid')).toEqual({})
+  expect(normalizeLocalLastRead({
+    '100': 500,
+    '200': { postId: '600', unreadCount: 5 },
+    '300': 0,
+    '400': -5,
+    '500': 'not-a-number',
+  })).toEqual({
+    '100': { postId: 500, unreadCount: 1 },
+    '200': { postId: 600, unreadCount: 5 },
   })
+})
 
-  it('normalizes local last read records correctly', () => {
-    expect(normalizeLocalLastRead(null)).toEqual({})
-    expect(normalizeLocalLastRead('invalid')).toEqual({})
-    expect(
-      normalizeLocalLastRead({
-        '100': 500,
-        '200': { postId: '600', unreadCount: 5 },
-        '300': 0,
-        '400': -5,
-        '500': 'not-a-number',
-      }),
-    ).toEqual({
-      '100': { postId: 500, unreadCount: 1 },
-      '200': { postId: 600, unreadCount: 5 },
-    })
-  })
+it('hydrates legacy data once per store, even when two screens open together', async () => {
+  const read = jest.spyOn(Storage, 'getLocalLastReadStore').mockResolvedValue({ '100': 500 })
+  const store = createAppStore()
+  try {
+    await Promise.all([store.dispatch(hydrateLocalLastRead()), store.dispatch(hydrateLocalLastRead())])
+    expect(read).toHaveBeenCalledTimes(1)
+    expect(entries(store)['100']).toEqual({ postId: 500, unreadCount: 1 })
+  } finally {
+    read.mockRestore()
+  }
+})
 
-  it('gets, sets, and clears local last read for a discussion', async () => {
-    expect(getLocalLastRead(123)).toBeNull()
-    expect(hasAnyLocalLastRead()).toBe(false)
+it('toggles, replaces and consumes a mark only once, preserving marks from other discussions', async () => {
+  const store = createAppStore()
+  await store.dispatch(hydrateLocalLastRead())
+  expect(store.dispatch(toggleLocalLastRead(123, 4567, 4))).toEqual({ postId: 4567, unreadCount: 4 })
+  expect(selectHasLocalLastRead(store.getState())).toBe(true)
+  expect(store.dispatch(toggleLocalLastRead('123', '4567', 4))).toBeNull()
+  expect(selectHasLocalLastRead(store.getState())).toBe(false)
 
-    await setLocalLastRead(123, 4567, 5)
-    expect(getLocalLastRead(123)).toBe(4567)
-    expect(getLocalLastRead('123')).toBe(4567)
-    expect(getLocalLastReadEntry(123)).toEqual({ postId: 4567, unreadCount: 5 })
-    expect(hasAnyLocalLastRead()).toBe(true)
+  store.dispatch(toggleLocalLastRead(123, 100, 2))
+  store.dispatch(toggleLocalLastRead(123, 200, 7))
+  store.dispatch(toggleLocalLastRead(321, 500, 6))
+  expect(store.dispatch(consumeLocalLastRead('123'))).toBe(200)
+  expect(store.dispatch(consumeLocalLastRead(123))).toBeNull()
+  expect(entries(store)).toEqual({ '321': { postId: 500, unreadCount: 6 } })
+  await flushWrites()
 
-    await setLocalLastRead(123, null)
-    expect(getLocalLastRead(123)).toBeNull()
-    expect(hasAnyLocalLastRead()).toBe(false)
-  })
+  const restarted = createAppStore()
+  await restarted.dispatch(hydrateLocalLastRead())
+  expect(entries(restarted)).toEqual({ '321': { postId: 500, unreadCount: 6 } })
+})
 
-  it('toggles local last read on and off with unreadCount', async () => {
-    const first = await toggleLocalLastRead(123, 4567, 4)
-    expect(first).toEqual({ isSet: true, postId: 4567, unreadCount: 4 })
-    expect(getLocalLastRead(123)).toBe(4567)
-    expect(getLocalLastReadEntry(123)).toEqual({ postId: 4567, unreadCount: 4 })
+it('preserves marks while the feature is disabled', async () => {
+  expect(isLocalLastReadEnabled(undefined)).toBe(true)
+  expect(isLocalLastReadEnabled({})).toBe(true)
+  const store = createAppStore()
+  await store.dispatch(hydrateLocalLastRead())
+  store.dispatch(toggleLocalLastRead(100, 555, 5))
+  await store.dispatch(saveSettings({ isLocalLastReadEnabled: false }))
+  expect(selectHasLocalLastRead(store.getState())).toBe(false)
+  expect(store.dispatch(toggleLocalLastRead(100, 555, 0))).toBeUndefined()
+  expect(store.dispatch(consumeLocalLastRead(100))).toBeNull()
+  await store.dispatch(saveSettings({ isLocalLastReadEnabled: true }))
+  expect(store.dispatch(consumeLocalLastRead(100))).toBe(555)
+})
 
-    // Toggling with the same post id unsets it
-    const second = await toggleLocalLastRead(123, 4567, 4)
-    expect(second).toEqual({ isSet: false, postId: null, unreadCount: 0 })
-    expect(getLocalLastRead(123)).toBeNull()
+it('applies local badges separately from server counts and restores the original jump target', () => {
+  const serverRows = [
+    { discussion_id: 100, last_seen_post_id: 560, unreadPostCount: 10, new_images_count: 1 },
+    { discussion_id: 101, last_seen_post_id: null, unreadPostCount: 0 },
+  ]
+  const marks = { '100': { postId: 555, unreadCount: 5 }, '101': { postId: 123, unreadCount: 1 } }
+  const updated = applyLocalLastReadToDiscussions(serverRows, marks, true)
+  expect(updated[0]).toMatchObject({ last_seen_post_id: 555, unreadPostCount: 10, new_images_count: 1, localUnreadCount: 5 })
+  expect(updated[1]).toMatchObject({ last_seen_post_id: 123, unreadPostCount: 0, localUnreadCount: 1 })
+  expect(applyLocalLastReadToDiscussions(updated, {}, true)).toEqual(serverRows)
+  expect(applyLocalLastReadToDiscussions(updated, marks, false)).toEqual(serverRows)
+})
 
-    // Setting a different post id replaces it
-    await toggleLocalLastRead(123, 100, 2)
-    const third = await toggleLocalLastRead(123, 200, 7)
-    expect(third).toEqual({ isSet: true, postId: 200, unreadCount: 7 })
-    expect(getLocalLastReadEntry(123)).toEqual({ postId: 200, unreadCount: 7 })
-  })
+it('waits for a successful load before allowing writes over saved marks', async () => {
+  const store = createAppStore()
+  const read = jest.spyOn(Storage, 'getLocalLastReadStore')
+    .mockRejectedValueOnce(new Error('Temporarily unavailable'))
+    .mockResolvedValueOnce({ '123': 4567 })
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+  try {
+    expect(await store.dispatch(hydrateLocalLastRead())).toBe(false)
+    expect(store.dispatch(toggleLocalLastRead(123, 5000, 2))).toBeUndefined()
+    expect(await store.dispatch(hydrateLocalLastRead())).toBe(true)
+    expect(entries(store)['123']).toEqual({ postId: 4567, unreadCount: 1 })
+  } finally {
+    read.mockRestore()
+    warn.mockRestore()
+  }
+})
 
-  it('consumes local last read and clears it from storage for future visits', async () => {
-    await setLocalLastRead(123, 4567, 3)
-    expect(getLocalLastRead(123)).toBe(4567)
+it('ignores disk reads and pending writes after logout', async () => {
+  const store = createAppStore()
+  let openDisk = (_raw: unknown) => {}
+  let started = () => {}
+  const ready = new Promise<void>(resolve => { started = resolve })
+  const read = jest.spyOn(Storage, 'getLocalLastReadStore').mockImplementationOnce(() =>
+    new Promise(resolve => { openDisk = resolve; started() }),
+  )
+  try {
+    const pending = store.dispatch(hydrateLocalLastRead())
+    await ready
+    const clearing = clearAccountStorage()
+    store.dispatch(sessionPhaseChanged('signingOut'))
+    openDisk({ '100': 555 })
+    expect(await pending).toBe(false)
+    await clearing
+    expect(entries(store)).toEqual({})
+  } finally {
+    read.mockRestore()
+  }
 
-    const consumed = consumeLocalLastRead(123)
-    expect(consumed).toBe(4567)
-
-    // Second consume returns null because it was already cleared
-    expect(consumeLocalLastRead(123)).toBeNull()
-    expect(getLocalLastRead(123)).toBeNull()
-  })
-
-  it('clears all or specific discussion entries', async () => {
-    await setLocalLastRead(1, 10, 2)
-    await setLocalLastRead(2, 20, 4)
-
-    await clearLocalLastRead(1)
-    expect(getLocalLastRead(1)).toBeNull()
-    expect(getLocalLastRead(2)).toBe(20)
-
-    await clearLocalLastRead()
-    expect(getLocalLastRead(2)).toBeNull()
-  })
-
-  it('checks if local last read feature is enabled in config', () => {
-    expect(isLocalLastReadEnabled(undefined)).toBe(true)
-    expect(isLocalLastReadEnabled(null)).toBe(true)
-    expect(isLocalLastReadEnabled({})).toBe(true)
-    expect(isLocalLastReadEnabled({ isLocalLastReadEnabled: true })).toBe(true)
-    expect(isLocalLastReadEnabled({ isLocalLastReadEnabled: false })).toBe(false)
-  })
-
-  it('applies localUnreadCount to discussion list while preserving server unreadPostCount', async () => {
-    await setLocalLastRead(100, 555, 5)
-    await setLocalLastRead(150, 777, 3)
-
-    const discussions = [
-      { discussion_id: 100, last_seen_post_id: 560, unreadPostCount: 10, new_posts_count: 10, new_images_count: 1 },
-      { discussion_id: 150, last_seen_post_id: 780, unreadPostCount: 0, new_posts_count: 0 },
-      { discussion_id: 200, last_seen_post_id: 300, unreadPostCount: 0, new_posts_count: 0 },
-    ]
-
-    const updated = applyLocalLastReadToDiscussions(discussions, { isLocalLastReadEnabled: true })
-    // Discussion 100 has 10 server unread + 5 local unread, and jumps to local post 555
-    expect(updated[0].last_seen_post_id).toBe(555)
-    expect(updated[0].unreadPostCount).toBe(10)
-    expect(updated[0].new_images_count).toBe(1)
-    expect(updated[0].localUnreadCount).toBe(5)
-
-    // Discussion 150 has 0 server unread + 3 local unread
-    expect(updated[1].last_seen_post_id).toBe(777)
-    expect(updated[1].unreadPostCount).toBe(0)
-    expect(updated[1].localUnreadCount).toBe(3)
-
-    // Discussion 200 without local override remains unchanged
-    expect(updated[2].last_seen_post_id).toBe(300)
-    expect(updated[2].unreadPostCount).toBe(0)
-    expect(updated[2].localUnreadCount).toBeUndefined()
-
-    // If disabled in config, list is returned as-is
-    const disabled = applyLocalLastReadToDiscussions(discussions, { isLocalLastReadEnabled: false })
-    expect(disabled[0].last_seen_post_id).toBe(560)
-    expect(disabled[0].localUnreadCount).toBeUndefined()
-  })
-
-  it('survives app restart by rehydrating from storage', async () => {
-    await setLocalLastRead(999, 12345, 7)
-    expect(getLocalLastRead(999)).toBe(12345)
-
-    // Simulate process restart: memory reset and unhydrated
-    resetLocalLastRead()
-
-    // Immediate sync or async reads restore from persistent storage
-    expect(getLocalLastRead(999)).toBe(12345)
-    expect(getLocalLastReadEntry(999)).toEqual({ postId: 12345, unreadCount: 7 })
-    expect(hasAnyLocalLastRead()).toBe(true)
-
-    // Explicit hydrate call also returns the hydrated store
-    const hydrated = await hydrateLocalLastRead()
-    expect(hydrated['999']).toEqual({ postId: 12345, unreadCount: 7 })
-  })
-
-  it('resets local unread in discussions list once consumed, restoring server last seen id', async () => {
-    await setLocalLastRead(100, 555, 5)
-
-    const rawDiscussions = [
-      { discussion_id: 100, last_seen_post_id: 560, unreadPostCount: 0 },
-    ]
-
-    // Apply local unread: discussion becomes unread with local badge and post id 555
-    const withLocal = applyLocalLastReadToDiscussions(rawDiscussions, { isLocalLastReadEnabled: true })
-    expect(withLocal[0].last_seen_post_id).toBe(555)
-    expect(withLocal[0].localUnreadCount).toBe(5)
-
-    // User enters club: consumed
-    consumeLocalLastRead(100)
-    expect(getLocalLastRead(100)).toBeNull()
-
-    // Offline return: re-applying to the rendered discussion list clears local unread and restores server post id 560
-    const reset = applyLocalLastReadToDiscussions(withLocal, { isLocalLastReadEnabled: true })
-    expect(reset[0].last_seen_post_id).toBe(560)
-    expect(reset[0].localUnreadCount).toBeUndefined()
-  })
+  const other = createAppStore()
+  await other.dispatch(hydrateLocalLastRead())
+  const write = jest.spyOn(Storage, 'setLocalLastReadStore')
+  try {
+    other.dispatch(toggleLocalLastRead(100, 555, 3))
+    const clearing = clearAccountStorage()
+    other.dispatch(sessionPhaseChanged('signingOut'))
+    await clearing
+    expect(write).not.toHaveBeenCalled()
+    expect(await Storage.getLocalLastReadStore()).toBeNull()
+  } finally {
+    write.mockRestore()
+  }
 })

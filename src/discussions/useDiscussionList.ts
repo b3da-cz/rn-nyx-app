@@ -12,7 +12,7 @@ export function useDiscussionList(kind: DiscussionListKind, navigation: any) {
   const { nyx, refs, theme } = useContext(MainContext)
   const list = useAppSelector(state => selectDiscussionList(state, kind))
   const config = useAppSelector(selectSettings)
-  const includeSeen = shouldFetchSeen(kind, config)
+  const includeSeen = useAppSelector(state => shouldFetchSeen(kind, state))
   const refresh = (force: boolean) => {
     if (nyx) void dispatch(loadDiscussionList(nyx, kind, force || refs.lastDiscussionViewedAt > list.fetchedAt))
   }

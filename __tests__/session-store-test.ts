@@ -3,7 +3,8 @@ import { requestFcmRegistration } from '../src/lib/FCM'
 import { Storage } from '../src/lib/Storage'
 import { readDiscussionListCache, updateDiscussionListCache } from '../src/lib/discussionCacheIo'
 import { NyxEventsApi } from '../src/lib/NyxEventsApi'
-import { getLocalLastRead, initLocalLastRead } from '../src/lib/localLastRead'
+import { selectLocalLastReadEntries } from '../src/store/localLastRead'
+import { toggleLocalLastRead } from '../src/store/localLastReadActions'
 import { createAppStore } from '../src/store/store'
 import type { SessionRuntime } from '../src/store/session'
 import { bootstrapSession, confirmSession, requestLogin } from '../src/store/sessionActions'
@@ -111,7 +112,7 @@ it('clears the account and detaches the old SDK after acknowledging an invalid t
   await store.dispatch(bootstrapSession())
   const oldApi = runtime.client!.api
   const revoke = jest.spyOn(oldApi, 'deleteAuthToken').mockResolvedValue({})
-  initLocalLastRead({ 123: 456 })
+  store.dispatch(toggleLocalLastRead(123, 456, 1))
   oldApi.onContextUpdate.emit({ user: { mail_unread: 7 } })
   expect(store.getState().unreadCounts.mail).toBe(7)
 
@@ -123,7 +124,7 @@ it('clears the account and detaches the old SDK after acknowledging an invalid t
   expect(await Storage.getAuth()).toBeNull()
   expect(store.getState().settings.filters).toEqual([])
   expect((await readDiscussionListCache()).history).toBeNull()
-  expect(getLocalLastRead(123)).toBeNull()
+  expect(selectLocalLastReadEntries(store.getState())).toEqual({})
   oldApi.onContextUpdate.emit({ user: { mail_unread: 9 } })
   oldApi.onError.emit('late error')
   expect(store.getState().unreadCounts.mail).toBe(0)

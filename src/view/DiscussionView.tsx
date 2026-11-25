@@ -1,3 +1,4 @@
+import { consumeLocalLastRead, hydrateLocalLastRead, toggleLocalLastRead } from '../store/localLastReadActions'
 import { nanoid } from '@reduxjs/toolkit'
 import { loadDiscussionPage, readDiscussionPageCache, writeDiscussionPage } from '../discussions/discussionPageCache'
 import { copyDiscussionPosts, withDiscussionUnreadFlags } from '../discussions/discussionPostLayout'
@@ -66,11 +67,7 @@ import {
   resolveFetchProgressMode,
   revealImageInPosts,
   t,
-  consumeLocalLastRead,
-  hydrateLocalLastRead,
-  isLocalLastReadEnabled,
   showNotificationBanner,
-  toggleLocalLastRead,
   Theme,
   toEventDetail,
   wait,
@@ -81,6 +78,7 @@ type DiscussionPage = typeof emptyDiscussionPage
 type Props = {
   scope: string
   page: DiscussionPage
+  localLastReadPostId?: number
   readPage: () => DiscussionPage | undefined
   dispatch: AppDispatch
   navigation: any
@@ -108,7 +106,6 @@ type State = {
   board: any[]
   bookmarkCategories: any[]
   lastSeenPostId?: number
-  localLastReadPostId?: number
   filterText: string
   filterRating: number
   filterUser: string
@@ -161,7 +158,6 @@ export class DiscussionView extends Component<Props> {
       board: [],
       bookmarkCategories: [],
       lastSeenPostId: props.lastSeenPostId,
-      localLastReadPostId: undefined,
       filterText: '',
       filterRating: 0,
       filterUser: '',
@@ -210,8 +206,8 @@ export class DiscussionView extends Component<Props> {
     })
     this.setFocusOnStart()
     this.setTheme()
-    if (isLocalLastReadEnabled(this.mainContext?.config) && (this.props.postId || this.props.showBoard || this.props.showRights || this.props.showStats)) {
-      consumeLocalLastRead(this.props.id)
+    if (this.props.postId || this.props.showBoard || this.props.showRights || this.props.showStats) {
+      void this.consumeOpeningLastRead()
     }
     if (this.props.postId && this.props.postId > 0 && this.props.showReplies) {
       this.fetchReplies(this.props.id, this.props.postId)
@@ -345,29 +341,25 @@ export class DiscussionView extends Component<Props> {
     }
   }
 
+  async consumeOpeningLastRead() {
+    await this.props.dispatch(hydrateLocalLastRead())
+    return this.props.readPage() ? this.props.dispatch(consumeLocalLastRead(this.props.id)) : null
+  }
+
   async loadInitialDiscussion() {
-    await hydrateLocalLastRead().catch(() => {})
+    const localLastRead = await this.consumeOpeningLastRead()
     if (!this.props.readPage()) return
-    const discussionId = this.state.discussionId ? this.state.discussionId : this.props.id
-    const localLastRead = isLocalLastReadEnabled(this.mainContext?.config) ? consumeLocalLastRead(discussionId) : null
     if (this.props.jumpToLastSeen || localLastRead) {
-      await this.loadDiscussionToLastSeen(localLastRead || this.props.lastSeenPostId)
+      await this.loadDiscussionToLastSeen(localLastRead ?? this.props.lastSeenPostId)
       return
     }
     await this.reloadDiscussionLatest()
   }
 
   async loadDiscussionToLastSeen(knownLastSeenPostId?: number) {
-    await hydrateLocalLastRead().catch(() => {})
     const request = this.startRequest(undefined, true)
     if (!request) return
     const discussionId = this.props.id
-    if (!knownLastSeenPostId && isLocalLastReadEnabled(this.mainContext?.config)) {
-      const localLastRead = consumeLocalLastRead(discussionId)
-      if (localLastRead) {
-        knownLastSeenPostId = localLastRead
-      }
-    }
     if (knownLastSeenPostId && Number(knownLastSeenPostId) > 0) {
       this._lastSeenPostId = Number(knownLastSeenPostId)
       this._sessionInitialLastSeenPostId = Number(knownLastSeenPostId)
@@ -1046,51 +1038,28 @@ export class DiscussionView extends Component<Props> {
   }
 
   async onSetLastRead(post) {
-    if (!post?.discussion_id || !post?.id) {
-      return
+    if (!post?.discussion_id || !post?.id) return
+    if (!(await this.props.dispatch(hydrateLocalLastRead())) || !this.props.readPage()) return
+    const posts = this.posts
+    const unreadCount = posts.filter(item => !item.isClubStart && Number(item.id) > Number(post.id)).length
+    const mark = this.props.dispatch(toggleLocalLastRead(post.discussion_id, post.id, unreadCount))
+    if (mark === undefined) return
+
+    const lastSeenPostId = mark?.postId ?? posts.find(item => !item.isClubStart)?.id
+    if (lastSeenPostId) {
+      this._lastSeenPostId = lastSeenPostId
+      this._sessionInitialLastSeenPostId = lastSeenPostId
+      this.publishPosts(withDiscussionUnreadFlags(posts, lastSeenPostId, true))
+      this.setState({ lastSeenPostId })
     }
-    const unreadCount = (this.posts || []).filter(
-      p => !p?.isClubStart && Number(p?.id) > Number(post.id),
-    ).length
-    const result = await toggleLocalLastRead(post.discussion_id, post.id, unreadCount)
-    if (!this.props.readPage()) return
-    if (result.isSet) {
-      this._lastSeenPostId = post.id
-      this._sessionInitialLastSeenPostId = post.id
-      this.publishPosts(withDiscussionUnreadFlags(this.posts, post.id, true))
-      this.markDiscussionVisited()
-      this.setState({
-        localLastReadPostId: post.id,
-        lastSeenPostId: post.id,
-      })
-      if (Platform.OS === 'android') {
-        ToastAndroid.showWithGravity(t('lastReadSet'), ToastAndroid.SHORT, ToastAndroid.BOTTOM)
-      } else {
-        showNotificationBanner({
-          title: t('lastReadSet'),
-        })
-      }
+    this.markDiscussionVisited()
+    const title = t(mark ? 'lastReadSet' : 'lastReadCleared')
+    if (Platform.OS === 'android') {
+      ToastAndroid.showWithGravity(title, ToastAndroid.SHORT, ToastAndroid.BOTTOM)
     } else {
-      const topId = (this.posts || []).find(p => !p?.isClubStart)?.id
-      if (topId) {
-        this._lastSeenPostId = topId
-        this._sessionInitialLastSeenPostId = topId
-        this.publishPosts(withDiscussionUnreadFlags(this.posts, topId, true))
-      }
-      this.markDiscussionVisited()
-      this.setState({
-        localLastReadPostId: undefined,
-      })
-      if (Platform.OS === 'android') {
-        ToastAndroid.showWithGravity(t('lastReadCleared'), ToastAndroid.SHORT, ToastAndroid.BOTTOM)
-      } else {
-        showNotificationBanner({
-          title: t('lastReadCleared'),
-        })
-      }
+      showNotificationBanner({ title })
     }
   }
-
 
   eventDetailFromResponse(loaded: EventDetailData | null) {
     if (this._attendanceSaving) {
@@ -1347,7 +1316,7 @@ export class DiscussionView extends Component<Props> {
       isHeaderInteractive={!item.isClubStart}
       isReply={false}
       isUnread={!!item.new && !item.isClubStart}
-      isLocalLastRead={this.state.localLastReadPostId === item.id}
+      isLocalLastRead={this.props.localLastReadPostId === Number(item.id)}
       onDiscussionDetailShow={this.handleDiscussionDetailShow}
       onImage={this.handleImagesShow}
       onDelete={this.handlePostDelete}
@@ -1435,7 +1404,7 @@ export class DiscussionView extends Component<Props> {
           key={this.state.listEpoch || 'discussion'}
           ref={r => (this.refScroll = r)}
           data={listData}
-          extraData={`${this.state.localLastReadPostId || ''}_${this.state.theme?.isDark ? '1' : '0'}`}
+          extraData={`${this.props.localLastReadPostId || ''}_${this.state.theme?.isDark ? '1' : '0'}`}
           nestedScrollEnabled={true}
           removeClippedSubviews={Platform.OS === 'android'}
           windowSize={7}

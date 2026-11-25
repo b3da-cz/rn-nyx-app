@@ -3,12 +3,12 @@ import { filterBookmarkSection } from '../lib/bookmarkSections'
 import { filterDiscussions } from '../lib/Filtering'
 import { applyLocalLastReadToDiscussions } from '../lib/localLastRead'
 import { recountDiscussionList } from '../lib/Parser'
+import { selectLocalLastReadEnabled, selectLocalLastReadEntries } from '../store/localLastRead'
 import { selectDiscussionList } from '../store/discussionLists'
 import { selectBlockedUsers, selectFilters, selectSettings } from '../store/settings'
 import type { RootState } from '../store/store'
 
 const selectExcluded = createSelector([selectFilters, selectBlockedUsers], (filters, blocked) => [...filters, ...blocked])
-const selectLocalReadEnabled = (state: RootState) => selectSettings(state).isLocalLastReadEnabled
 const selectShowingRead = (state: RootState) => selectSettings(state).isShowingReadOnLists
 const selectHistory = (state: RootState) => selectDiscussionList(state, 'history')
 const selectBookmarks = (state: RootState) => selectDiscussionList(state, 'bookmarks')
@@ -21,11 +21,9 @@ const selectHistoryRows = createSelector([state => selectHistory(state).data.row
   recountDiscussionList(filterDiscussions(rows, excluded)),
 )
 export const selectVisibleHistory = createSelector([
-  selectHistoryRows, selectLocalReadEnabled, selectShowingRead,
-  // Refresh local unread markers when a list request starts or finishes.
-  state => selectHistory(state).requestId, state => selectHistory(state).isLoading,
-], (rows, isLocalLastReadEnabled, showingRead, _request, _loading) =>
-  filterBookmarkSection(applyLocalLastReadToDiscussions(rows, { isLocalLastReadEnabled }), undefined, showingRead, false),
+  selectHistoryRows, selectLocalLastReadEntries, selectLocalLastReadEnabled, selectShowingRead,
+], (rows, entries, enabled, showingRead) =>
+  filterBookmarkSection(applyLocalLastReadToDiscussions(rows, entries, enabled), undefined, showingRead, false),
 )
 
 const selectBookmarkGroups = createSelector([state => selectBookmarks(state).data.groups, selectExcluded], (groups, excluded) =>
@@ -37,12 +35,12 @@ const selectBookmarkGroups = createSelector([state => selectBookmarks(state).dat
 
 export const selectVisibleBookmarkSections = createSelector([
   selectBookmarkGroups, selectCategories, selectCustomized, selectBookmarkFilters, selectFilterEnabled,
-  selectLocalReadEnabled, selectShowingRead, state => selectBookmarks(state).requestId, state => selectBookmarks(state).isLoading,
-], (groups, categories, customized, filters, featureOn, isLocalLastReadEnabled, showingRead, _request, _loading) =>
+  selectLocalLastReadEntries, selectLocalLastReadEnabled, selectShowingRead,
+], (groups, categories, customized, filters, featureOn, entries, enabled, showingRead) =>
   groups.map(({ title, data }) => {
     const expanded = !customized || categories.includes(title)
     const visible = expanded
-      ? filterBookmarkSection(applyLocalLastReadToDiscussions(data, { isLocalLastReadEnabled }), filters[title], showingRead, featureOn)
+      ? filterBookmarkSection(applyLocalLastReadToDiscussions(data, entries, enabled), filters[title], showingRead, featureOn)
       : []
     return { title, expanded, data: visible }
   }),

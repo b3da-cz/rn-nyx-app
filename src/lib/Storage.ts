@@ -1,5 +1,6 @@
 import { createMMKV, MMKV } from 'react-native-mmkv'
 import AsyncStorage from '@react-native-async-storage/async-storage'
+import type { LocalLastReadStore } from './localLastRead'
 
 let mmkvInstance: MMKV | null = null
 try {
@@ -204,11 +205,11 @@ const getFingerprintBackgroundAt = async (): Promise<number | null> => {
 const setFingerprintBackgroundAt = async (at: number | null) =>
   set(StorageKeys.fingerprintBackgroundAt, at == null ? null : { at })
 
-const getLocalLastReadStore = async (): Promise<Record<string, number>> =>
-  (await get(StorageKeys.localLastRead)) || {}
+const getLocalLastReadStore = async (): Promise<unknown> =>
+  get(StorageKeys.localLastRead, true)
 
-const setLocalLastReadStore = async (store: Record<string, number>) =>
-  set(StorageKeys.localLastRead, store)
+const setLocalLastReadStore = async (store: LocalLastReadStore) =>
+  set(StorageKeys.localLastRead, store, true)
 
 const getCustomRemindersStore = async (): Promise<any[]> =>
   (await get(StorageKeys.customReminders)) || []

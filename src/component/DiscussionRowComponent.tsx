@@ -1,3 +1,4 @@
+import { serverLastSeenPostId } from '../lib/localLastRead'
 import React from 'react'
 import { View } from 'react-native'
 import { Text, TouchableRipple } from 'react-native-paper'
@@ -35,7 +36,7 @@ export const DiscussionRowComponent = React.memo(
           borderColor: hasUnread ? colors.primary : colors.row,
           borderLeftWidth: 3,
         }}
-        onPress={() => (typeof onPress === 'function' ? onPress(id, discussion.last_seen_post_id) : null)}
+        onPress={() => (typeof onPress === 'function' ? onPress(id, serverLastSeenPostId(discussion)) : null)}
         onLongPress={() => (typeof onLongPress === 'function' ? onLongPress(id) : null)}>
         <View style={[Styling.groups.flexRowSpbCentered, { minHeight: blocks.rowDiscussion }]}>
           <Text
@@ -97,7 +98,7 @@ export const DiscussionRowComponent = React.memo(
         prev.discussion?.new_replies_count === next.discussion?.new_replies_count &&
         prev.discussion?.new_images_count === next.discussion?.new_images_count &&
         prev.discussion?.new_links_count === next.discussion?.new_links_count &&
-        prev.discussion?.last_seen_post_id === next.discussion?.last_seen_post_id &&
+        serverLastSeenPostId(prev.discussion) === serverLastSeenPostId(next.discussion) &&
         prev.discussion?.full_name === next.discussion?.full_name &&
         prev.discussion?.discussion_name === next.discussion?.discussion_name)),
 )

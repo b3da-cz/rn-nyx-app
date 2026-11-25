@@ -2,6 +2,7 @@ import { useStore } from 'react-redux'
 import { emptyDiscussionPage, selectDiscussionPage } from '../store/discussionPages'
 import type { RootState } from '../store/store'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
+import { selectLocalLastReadPostId } from '../store/localLastRead'
 import { claimShare } from '../store/incomingShares'
 import React, { useCallback, useRef } from 'react'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -19,12 +20,14 @@ export const Discussion = ({ navigation, route }) => {
   const store = useStore<RootState>()
   const readPage = useCallback(() => selectDiscussionPage(store.getState(), scope), [store, scope])
   const page = useAppSelector(state => selectDiscussionPage(state, scope)) || emptyDiscussionPage
+  const localLastReadPostId = useAppSelector(state => selectLocalLastReadPostId(state, discussionId))
   return (
     <DiscussionView
       key={scope}
       ref={viewRef}
       scope={scope}
       page={page}
+      localLastReadPostId={localLastReadPostId}
       readPage={readPage}
       dispatch={dispatch}
       navigation={navigation}

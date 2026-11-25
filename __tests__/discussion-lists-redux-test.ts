@@ -1,5 +1,6 @@
 import { readDiscussionListCache } from '../src/lib/discussionCacheIo'
-import { initLocalLastRead, resetLocalLastRead } from '../src/lib/localLastRead'
+import { consumeLocalLastRead, toggleLocalLastRead } from '../src/store/localLastReadActions'
+import { runSettingsOperation } from '../src/settings/persistence'
 import type { Nyx } from '../src/lib/Nyx'
 import { cycleBookmarkFilter, toggleBookmarkCategory } from '../src/discussions/listPreferences'
 import { selectVisibleBookmarkSections, selectVisibleHistory } from '../src/discussions/listSelectors'
@@ -30,8 +31,8 @@ function openLists() {
 }
 
 beforeEach(async () => {
-  jest.mocked(readDiscussionListCache).mockReset()
-  resetLocalLastRead()
+  jest.mocked(readDiscussionListCache).mockReset().mockResolvedValue({ history: null, bookmarks: null })
+  await runSettingsOperation(async () => {})
   await Storage.removeAll()
 })
 
@@ -95,7 +96,7 @@ it('ignores a response superseded by a coverage change and drops results on logo
 it('derives bookmark filtering and local unread marks, and restores an all-collapsed choice', async () => {
   const { store, client, getBookmarks } = openLists()
   await store.dispatch(saveSettings({ isShowingReadOnLists: false, isDiscussionCacheEnabled: false }))
-  initLocalLastRead({ 2: { postId: 98, unreadCount: 1 } })
+  await Storage.setLocalLastReadStore({ 2: { postId: 98, unreadCount: 1 } })
   getBookmarks.mockResolvedValue({ bookmarks: [group(row(1), row(2), row(3, 2))] })
   await store.dispatch(loadDiscussionList(client, 'bookmarks'))
   expect(getBookmarks).toHaveBeenCalledWith(true)
@@ -110,4 +111,28 @@ it('derives bookmark filtering and local unread marks, and restores an all-colla
   await restarted.dispatch(hydrateSettings())
   await restarted.dispatch(loadDiscussionList(client, 'bookmarks'))
   expect(selectVisibleBookmarkSections(restarted.getState())[0].expanded).toBe(false)
+})
+
+it('updates both lists immediately without a list response when a local mark changes', async () => {
+  const { store, client, getHistory, getBookmarks } = openLists()
+  getHistory.mockResolvedValue({ discussions: [row(1), row(2)] })
+  getBookmarks.mockResolvedValue({ bookmarks: [group(row(1), row(2))] })
+  await Promise.all([
+    store.dispatch(loadDiscussionList(client, 'history')),
+    store.dispatch(loadDiscussionList(client, 'bookmarks')),
+  ])
+  await store.dispatch(saveSettings({ isShowingReadOnLists: false }))
+  expect(selectVisibleHistory(store.getState())).toEqual([])
+  const history = () => selectVisibleHistory(store.getState())
+  const bookmarks = () => selectVisibleBookmarkSections(store.getState())[0].data
+
+  store.dispatch(toggleLocalLastRead(2, 98, 2))
+  expect(history()).toMatchObject([{ discussion_id: 2, last_seen_post_id: 98, localUnreadCount: 2 }])
+  expect(bookmarks()).toMatchObject([{ discussion_id: 2, last_seen_post_id: 98, localUnreadCount: 2 }])
+
+  expect(store.dispatch(consumeLocalLastRead(2))).toBe(98)
+  expect(history()).toEqual([])
+  expect(bookmarks()).toEqual([])
+  expect(getHistory).toHaveBeenCalledTimes(1)
+  expect(getBookmarks).toHaveBeenCalledTimes(1)
 })
