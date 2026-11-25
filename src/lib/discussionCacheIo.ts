@@ -86,4 +86,6 @@ const feeds = createDiscussionCacheQueue(
 
 export const readFeedCache = () => feeds.read()
 
+export const invalidateFeedCache = () => feeds.invalidate()
+
 export const updateFeedCache = (mutate: (store: FeedCacheStore) => FeedCacheStore) => feeds.update(mutate)

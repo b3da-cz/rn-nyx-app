@@ -7,7 +7,7 @@ import { ShareClubPicker } from './ShareClubPicker'
 import { SharePreviewBox } from './SharePreviewBox'
 import { ErrorBoundary } from './ErrorBoundary'
 
-export type ShareDestination = { type: 'mail' } | { type: 'discussion'; discussionId: number; discussionName?: string }
+import type { ShareDestination } from '../store/incomingShares'
 
 type Props = {
   visible: boolean
@@ -105,7 +105,7 @@ export const ShareTargetDialog: FC<Props> = ({ visible, sharedData, nyx, theme, 
                 theme={theme}
                 onSelectClub={club => {
                   setStep('target')
-                  onSelectDestination({ type: 'discussion', discussionId: club.id, discussionName: club.name }, sharedData)
+                  onSelectDestination({ type: 'discussion', discussionId: club.id }, sharedData)
                 }}
               />
             </ErrorBoundary>

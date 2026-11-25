@@ -1,310 +1,65 @@
-import React, { Component } from 'react'
-import { FlatList, InteractionManager, TextInput, View } from 'react-native'
+import React, { Component, useContext } from 'react'
+import { FlatList, TextInput, View } from 'react-native'
 import { Button, Dialog, FAB, Portal, Text, TouchableRipple } from 'react-native-paper'
+import { useIsFocused } from '@react-navigation/native'
 import Icon from 'react-native-vector-icons/Feather'
 import { FetchProgressComponent, PostComponent } from '../component'
-import {
-  confirm,
-  createCustomReminderList,
-  CustomReminderList,
-  deleteCustomReminderList,
-  emptyFetchProgress,
-  FetchProgressEvent,
-  FetchProgressState,
-  filterDiscussions,
-  filterPostsByContent,
-  formatTimestamp,
-  galleryImagesFromPosts,
-  getCustomReminderLists,
-  MainContext,
-  Nyx,
-  preparePosts,
-  readFeedCache,
-  reconcilePosts,
-  reduceFetchProgress,
-  rememberReminders,
-  resolveFetchProgressMode,
-  revealImageInPosts,
-  subscribeCustomReminders,
-  t,
-  Theme,
-  toGalleryImages,
-  updateFeedCache,
-} from '../lib'
+import { confirm, createCustomReminderList, deleteCustomReminderList, formatTimestamp, galleryImagesFromPosts, MainContext, resolveFetchProgressMode, t, toGalleryImages } from '../lib'
+import type { CustomReminderList, Nyx, Theme } from '../lib'
+import { useListFocus } from '../discussions/useListFocus'
+import { revealFeedImage } from '../feeds/feedImages'
+import { useAppDispatch, useAppSelector } from '../store/hooks'
+import { selectCustomLists, selectFeed, type emptyFeed } from '../store/feeds'
+import { loadReminders, removeReminder } from '../store/reminderActions'
+import type { AppDispatch } from '../store/store'
 
 type TabType = 'mail' | 'discussions' | 'custom'
-
 type Props = {
   navigation: any
-}
-
-type State = {
-  activeTab: TabType
-  bookmarks: any[]
-  mail: any[]
-  customLists: CustomReminderList[]
-  images: any[]
-  isFetching: boolean
-  fetchProgress: FetchProgressState
-  isCreateDialogOpen: boolean
-  newListName: string
-  theme?: Theme
+  dispatch: AppDispatch
+  nyx: Nyx
+  theme: Theme
   isFocused: boolean
+  bookmarks: typeof emptyFeed
+  mail: typeof emptyFeed
+  customLists: CustomReminderList[]
 }
+type State = { activeTab: TabType; isCreateDialogOpen: boolean; newListName: string }
 
-export class RemindersView extends Component<Props> {
+class RemindersContent extends Component<Props, State> {
   static contextType = MainContext
-  state: Readonly<State>
-  nyx?: Nyx
-  filters: any[] = []
-  refScroll: any
-  navFocusListener?: Function
-  navBlurListener?: Function
-  navTabPressListener?: Function
-  unsubscribeCustomReminders?: () => void
-  isUnmounted = false
-  _revealQueue: Promise<any> = Promise.resolve()
+  get config() {
+    return (this.context as React.ContextType<typeof MainContext>).config
+  }
+  state: State = { activeTab: 'mail', isCreateDialogOpen: false, newListName: '' }
 
-  constructor(props) {
-    super(props)
-    this.state = {
-      activeTab: 'mail',
-      bookmarks: [],
-      mail: [],
-      customLists: [],
-      images: [],
-      isFetching: false,
-      fetchProgress: emptyFetchProgress(),
-      isCreateDialogOpen: false,
-      newListName: '',
-      theme: undefined,
-      isFocused: typeof props.navigation?.isFocused === 'function' ? props.navigation.isFocused() : true,
-    }
+  getReminders() {
+    const { dispatch, nyx, theme } = this.props
+    const fontSize = theme.metrics.fontSizes.p
+    void dispatch(loadReminders(nyx, fontSize, 'bookmarks'))
+    void dispatch(loadReminders(nyx, fontSize, 'reminderMail'))
   }
 
-  componentDidMount() {
-    this.isUnmounted = false
-    this.nyx = this.context.nyx
-    this.filters = [...this.context.filters, ...this.context.blockedUsers]
-    this.navFocusListener = this.props.navigation.addListener('focus', () => {
-      this.setState({ isFocused: true })
-      InteractionManager.runAfterInteractions(() => {
-        if (this.isUnmounted) {
-          return
-        }
-        const isFocused =
-          typeof this.props.navigation?.isFocused === 'function' ? this.props.navigation.isFocused() : true
-        if (isFocused) {
-          this.loadCustomLists()
-          if (!this.state.isFetching) {
-            this.getReminders()
-          }
-        }
-      })
-    })
-    this.navBlurListener = this.props.navigation.addListener('blur', () => {
-      this.setState({ isFocused: false })
-    })
-    this.navTabPressListener = this.props.navigation.getParent()?.addListener('tabPress', () => {
-      const isFocused =
-        typeof this.props.navigation?.isFocused === 'function' ? this.props.navigation.isFocused() : true
-      if (isFocused) {
-        this.loadCustomLists()
-        if (!this.state.isFetching) {
-          this.getReminders()
-        }
-      }
-    })
-    this.setTheme()
-    this.loadCustomLists()
-    this.unsubscribeCustomReminders = subscribeCustomReminders(() => {
-      if (!this.isUnmounted) {
-        this.loadCustomLists()
-      }
-    })
-    InteractionManager.runAfterInteractions(() => {
-      if (this.isUnmounted) {
-        return
-      }
-      const isFocused =
-        typeof this.props.navigation?.isFocused === 'function' ? this.props.navigation.isFocused() : true
-      if (isFocused && !this.state.isFetching) {
-        this.getReminders()
-      }
-    })
-  }
-
-  componentWillUnmount() {
-    this.isUnmounted = true
-    if (this.navFocusListener) {
-      this.navFocusListener()
-    }
-    if (this.navBlurListener) {
-      this.navBlurListener()
-    }
-    if (this.navTabPressListener) {
-      this.navTabPressListener()
-    }
-    if (this.unsubscribeCustomReminders) {
-      this.unsubscribeCustomReminders()
-    }
-  }
-
-  setTheme() {
-    this.setState({ theme: this.context.theme })
-  }
-
-  async loadCustomLists() {
-    const customLists = await getCustomReminderLists()
-    if (!this.isUnmounted) {
-      this.setState({ customLists })
-    }
-  }
-
-  trackLoad = (event: FetchProgressEvent) => {
-    this.setState(state => ({ fetchProgress: reduceFetchProgress(state.fetchProgress, event) }))
-  }
-
-  trackScoped = (scope: string, scopeLabel: string) => (event: FetchProgressEvent) => {
-    this.trackLoad({
-      ...event,
-      id: `${scope}:${event.id}`,
-      label: event.label || `${t(`load.${event.id}`)} · ${scopeLabel}`,
-    })
-  }
-
-  cacheOn() {
-    return this.context?.config?.isDiscussionCacheEnabled !== false
-  }
-
-  showReminders(bookmarks, mail, isFetching = false) {
-    this.setState({
-      images: galleryImagesFromPosts([...(mail || []), ...(bookmarks || [])]),
-      bookmarks: bookmarks || [],
-      mail: mail || [],
-      isFetching,
-    })
-  }
-
-  async prepareMissing(posts, onProgress?: (event: FetchProgressEvent) => void) {
-    const pending = (posts || []).filter(post => post && !post.parsed)
-    if (!pending.length) {
-      return posts || []
-    }
-    const prepared = await preparePosts(
-      pending,
-      [],
-      true,
-      this.context?.theme?.metrics?.fontSizes?.p,
-      this.context?.config?.imageDownloadMaxKb,
-      onProgress,
-    )
-    const byId = new Map(prepared.map(post => [String(post.id), post]))
-    return (posts || []).map(post => (post?.id != null && byId.get(String(post.id))) || post)
-  }
-
-  async getReminders() {
-    const request = { id: 'request', label: t('reminders.title'), done: 0, total: 2 }
-    this.nyx?.holdErrors()
-    let servedFromCache = false
-    let visibleBookmarks = this.state.bookmarks || []
-    let visibleMail = this.state.mail || []
-    try {
-      if (this.cacheOn() && !visibleBookmarks.length && !visibleMail.length) {
-        const store = await readFeedCache()
-        if (store.reminders && (store.reminders.bookmarks.length || store.reminders.mail.length)) {
-          visibleBookmarks = store.reminders.bookmarks
-          visibleMail = store.reminders.mail
-          this.showReminders(visibleBookmarks, visibleMail, true)
-          servedFromCache = true
-        }
-      }
-      this.setState({ isFetching: true, fetchProgress: reduceFetchProgress(emptyFetchProgress(), request) })
-      const bookmarks = await this.fetchReminders(
-        'bookmarks',
-        visibleBookmarks,
-        this.trackScoped('bookmarks', t('reminders.inDiscussions')),
-      )
-      this.trackLoad({ ...request, done: 1 })
-      const mail = await this.fetchReminders('mail', visibleMail, this.trackScoped('mail', t('reminders.inMail')))
-      this.trackLoad({ ...request, done: 2 })
-      if (bookmarks.ok && mail.ok) {
-        servedFromCache = false
-      } else {
-        servedFromCache = servedFromCache || visibleBookmarks.length > 0 || visibleMail.length > 0
-      }
-      this.showReminders(bookmarks.posts, mail.posts, false)
-      if ((bookmarks.ok || mail.ok) && this.cacheOn()) {
-        updateFeedCache(store => rememberReminders(store, bookmarks.posts, mail.posts)).catch(e => console.warn(e))
-      }
-    } finally {
-      this.nyx?.releaseErrors(servedFromCache)
-    }
-  }
-
-  async fetchReminders(type, visible, onProgress?: (event: FetchProgressEvent) => void) {
-    try {
-      const res = await this.nyx?.api.getReminders(type)
-      if (!res || res.error || !Array.isArray(res.posts)) {
-        return { ok: false, posts: visible || [] }
-      }
-      const filteredPosts = filterPostsByContent(filterDiscussions(res?.posts || [], this.filters), this.filters)
-      const merged = reconcilePosts(visible || [], filteredPosts)
-      const posts = await this.prepareMissing(merged.items, onProgress)
-      return { ok: true, posts }
-    } catch (e) {
-      console.warn(e)
-      return { ok: false, posts: visible || [] }
-    }
-  }
-
-  showPost(discussionId, postId) {
+  showPost(discussionId: number, postId: number) {
     this.props.navigation.push('discussion', { discussionId, postId })
   }
 
-  showImages(image) {
-    this.revealPostImage(image)
-    const list = galleryImagesFromPosts([...this.state.mail, ...this.state.bookmarks])
-    const { images, imgIndex } = toGalleryImages(image, list)
-    this.props.navigation.navigate('gallery', {
-      images,
-      imgIndex,
-      onViewImage: (img: any) => this.revealPostImage(img),
-    })
-  }
-
-  revealPostImage(image) {
-    this._revealQueue = this._revealQueue.then(() => this.revealPostImageNow(image)).catch(e => console.warn(e))
-    return this._revealQueue
-  }
-
-  async revealPostImageNow(image) {
-    const fontSize = this.context?.theme?.metrics?.fontSizes?.p
-    const bookmarks = await revealImageInPosts(this.state.bookmarks.slice(), image, fontSize)
-    const mail = await revealImageInPosts(this.state.mail.slice(), image, fontSize)
-    this.setState({
-      bookmarks,
-      mail,
-      images: galleryImagesFromPosts([...mail, ...bookmarks]),
-    })
-  }
-
-  onReminderRemove(post) {
-    let { bookmarks, mail } = this.state
-    bookmarks = bookmarks.filter(p => p.id !== post.id)
-    mail = mail.filter(p => p.id !== post.id)
-    this.showReminders(bookmarks, mail, false)
-    if (this.cacheOn()) {
-      updateFeedCache(store => rememberReminders(store, bookmarks, mail)).catch(e => console.warn(e))
+  showImages(image: any) {
+    const { dispatch, nyx, theme, mail, bookmarks } = this.props
+    const reveal = (next: unknown) => {
+      void dispatch(revealFeedImage(nyx, { key: 'reminderMail' }, next, theme.metrics.fontSizes.p))
+      void dispatch(revealFeedImage(nyx, { key: 'bookmarks' }, next, theme.metrics.fontSizes.p))
     }
+    reveal(image)
+    const { images, imgIndex } = toGalleryImages(image, galleryImagesFromPosts([...mail.items, ...bookmarks.items]))
+    this.props.navigation.navigate('gallery', { images, imgIndex, onViewImage: reveal })
   }
 
   async onCreateList() {
-    const name = this.state.newListName?.trim()
+    const name = this.state.newListName.trim()
     if (!name) return
     this.setState({ isCreateDialogOpen: false, newListName: '' })
-    await createCustomReminderList(name)
-    await this.loadCustomLists()
+    await createCustomReminderList(name).catch(error => console.warn(error))
   }
 
   async onDeleteList(listId: string) {
@@ -312,31 +67,28 @@ export class RemindersView extends Component<Props> {
       t('reminders.deleteList') || 'Smazat seznam',
       t('reminders.deleteListConfirm') || 'Opravdu chcete smazat tento seznam?',
     )
-    if (ok) {
-      await deleteCustomReminderList(listId)
-      await this.loadCustomLists()
-    }
+    if (ok) await deleteCustomReminderList(listId)
   }
 
   renderTabs() {
-    const theme = this.context.theme || this.state.theme
+    const theme = this.props.theme
     const colors = theme?.colors || ({} as any)
     const fontSizes = theme?.metrics?.fontSizes || { p: 14 }
     const tabs: { key: TabType; label: string; count: number }[] = [
       {
         key: 'mail',
         label: t('reminders.tabMail') || 'Pošta',
-        count: this.state.mail?.length || 0,
+        count: this.props.mail.items?.length || 0,
       },
       {
         key: 'discussions',
         label: t('reminders.tabDiscussions') || 'Diskuze',
-        count: this.state.bookmarks?.length || 0,
+        count: this.props.bookmarks.items?.length || 0,
       },
       {
         key: 'custom',
         label: t('reminders.tabCustom') || 'Vlastní',
-        count: this.state.customLists?.length || 0,
+        count: this.props.customLists?.length || 0,
       },
     ]
 
@@ -385,7 +137,7 @@ export class RemindersView extends Component<Props> {
   }
 
   renderCustomListRow(item: CustomReminderList) {
-    const theme = this.context.theme || this.state.theme
+    const theme = this.props.theme
     const colors = theme?.colors || ({} as any)
     const fontSizes = theme?.metrics?.fontSizes || { h3: 16, p: 14, small: 12 }
     const count = item.posts?.length || 0
@@ -464,18 +216,19 @@ export class RemindersView extends Component<Props> {
   }
 
   render() {
-    const theme = this.context.theme || this.state.theme
+    const theme = this.props.theme
     const colors = theme?.colors || ({} as any)
     const fontSizes = theme?.metrics?.fontSizes || { h3: 16, p: 14, small: 12 }
     const { activeTab } = this.state
-    const config = this.context?.config
+    const config = this.config
 
-    const currentPosts = activeTab === 'mail' ? this.state.mail : this.state.bookmarks
-    const listEmpty = activeTab === 'custom' ? this.state.customLists.length === 0 : currentPosts.length === 0
+    const feed = activeTab === 'mail' ? this.props.mail : this.props.bookmarks
+    const currentPosts = feed.items
+    const listEmpty = activeTab === 'custom' ? this.props.customLists.length === 0 : currentPosts.length === 0
 
-    const loadSteps = this.state.fetchProgress?.steps || []
+    const loadSteps = feed.progress?.steps || []
     const progressMode = resolveFetchProgressMode(config, 'lists')
-    const showProgress = progressMode !== 'off' && this.state.isFetching
+    const showProgress = progressMode !== 'off' && feed.fetching
     const loadActive = showProgress && loadSteps.length > 0 && activeTab !== 'custom'
 
     return (
@@ -484,7 +237,7 @@ export class RemindersView extends Component<Props> {
 
         {loadActive && !listEmpty && (
           <FetchProgressComponent
-            progress={this.state.fetchProgress}
+            progress={feed.progress}
             fill={false}
             detailed={progressMode === 'detailed'}
           />
@@ -492,11 +245,9 @@ export class RemindersView extends Component<Props> {
 
         {activeTab === 'custom' ? (
           <FlatList
-            data={this.state.customLists}
+            data={this.props.customLists}
             keyExtractor={item => item.id}
-            extraData={this.state}
-            refreshing={false}
-            onRefresh={() => this.loadCustomLists()}
+            extraData={theme}
             style={{ flex: 1 }}
             contentContainerStyle={
               listEmpty
@@ -539,16 +290,16 @@ export class RemindersView extends Component<Props> {
           <FlatList
             data={currentPosts}
             keyExtractor={item => String(item.id)}
-            extraData={this.state}
+            extraData={theme}
             initialNumToRender={20}
-            refreshing={this.state.isFetching && !showProgress}
+            refreshing={feed.fetching && !showProgress}
             onRefresh={() => this.getReminders()}
             style={{ flex: 1 }}
             contentContainerStyle={listEmpty ? { flexGrow: 1 } : undefined}
             ListEmptyComponent={
               showProgress ? (
                 <FetchProgressComponent
-                  progress={this.state.fetchProgress}
+                  progress={feed.progress}
                   fill
                   detailed={progressMode === 'detailed'}
                 />
@@ -579,7 +330,7 @@ export class RemindersView extends Component<Props> {
               <PostComponent
                 key={item.id}
                 post={item}
-                nyx={this.nyx!}
+                nyx={this.props.nyx}
                 isHeaderInteractive={false}
                 isReply={false}
                 isUnread={item.new}
@@ -588,18 +339,18 @@ export class RemindersView extends Component<Props> {
                 onHeaderPress={() => (item.discussion_id > 0 ? this.showPost(item.discussion_id, item.id) : null)}
                 onDiscussionDetailShow={(discussionId, postId) => this.showPost(discussionId, postId)}
                 onImage={image => this.showImages(image)}
-                onReminder={post => this.onReminderRemove(post)}
+                onReminder={post => this.props.dispatch(removeReminder(this.props.nyx, activeTab === 'mail' ? 'reminderMail' : 'bookmarks', post.id))}
               />
             )}
           />
         )}
 
         {/* FAB on Custom Tab */}
-        {this.state.isFocused && activeTab === 'custom' && (
+        {this.props.isFocused && activeTab === 'custom' && (
           <FAB
             icon="plus"
             color="#FFFFFF"
-            visible={this.state.isFocused && activeTab === 'custom'}
+            visible={this.props.isFocused && activeTab === 'custom'}
             style={{
               position: 'absolute',
               margin: 16,
@@ -721,4 +472,20 @@ export class RemindersView extends Component<Props> {
       </View>
     )
   }
+}
+
+export function RemindersView({ navigation }: { navigation: any }) {
+  const { nyx, theme } = useContext(MainContext)
+  const dispatch = useAppDispatch()
+  const isFocused = useIsFocused()
+  const bookmarks = useAppSelector(state => selectFeed(state, 'bookmarks'))
+  const mail = useAppSelector(state => selectFeed(state, 'reminderMail'))
+  const customLists = useAppSelector(selectCustomLists)
+  useListFocus(navigation, () => {
+    if (!nyx || !theme?.metrics) return
+    void dispatch(loadReminders(nyx, theme.metrics.fontSizes.p, 'bookmarks'))
+    void dispatch(loadReminders(nyx, theme.metrics.fontSizes.p, 'reminderMail'))
+  })
+  if (!nyx || !theme?.colors) return null
+  return <RemindersContent {...{ navigation, dispatch, nyx, theme, isFocused, bookmarks, mail, customLists }} />
 }

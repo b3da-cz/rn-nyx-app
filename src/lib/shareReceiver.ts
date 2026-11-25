@@ -12,6 +12,7 @@ export type SharedFile = {
 }
 
 export type SharedData = {
+  id: string
   type: 'text' | 'file'
   purpose?: 'share' | 'open'
   tooBig?: boolean
@@ -59,23 +60,19 @@ export const getInitialShare = async (): Promise<SharedData | null> => {
     return null
   }
   try {
-    const data = await ShareReceiver.getInitialShare()
-    if (data) {
-      await ShareReceiver.clearInitialShare()
-    }
-    return data
+    return await ShareReceiver.getInitialShare()
   } catch (e) {
     console.warn('[ShareReceiver] getInitialShare error:', e)
     return null
   }
 }
 
-export const clearInitialShare = async (): Promise<void> => {
+export const acknowledgeShare = async (id: string): Promise<void> => {
   if (Platform.OS !== 'android' || !ShareReceiver) {
     return
   }
   try {
-    await ShareReceiver.clearInitialShare()
+    await ShareReceiver.clearInitialShare(id)
   } catch (_) {}
 }
 
@@ -107,11 +104,6 @@ export const subscribeShareReceived = (callback: (data: SharedData) => void): ((
   if (Platform.OS !== 'android') {
     return () => {}
   }
-  const sub = DeviceEventEmitter.addListener('onShareReceived', async (data: SharedData) => {
-    try {
-      await clearInitialShare()
-    } catch (_) {}
-    callback(data)
-  })
+  const sub = DeviceEventEmitter.addListener('onShareReceived', callback)
   return () => sub.remove()
 }

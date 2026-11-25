@@ -4,26 +4,22 @@
  */
 import React, { useState, useCallback, useEffect, useLayoutEffect, useRef, useMemo } from 'react'
 import type { ReactNode } from 'react'
-import { Linking, LogBox, Platform, StatusBar, ToastAndroid, UIManager, useColorScheme } from 'react-native'
+import { Linking, LogBox, Platform, StatusBar, UIManager, useColorScheme } from 'react-native'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { NavigationContainer } from '@react-navigation/native'
 import { Provider as PaperProvider } from 'react-native-paper'
 import { Provider as ReduxProvider } from 'react-redux'
 import RNBootSplash from 'react-native-bootsplash'
-import { AppGuard, confirm, LoaderComponent, NestedBackHandler, RatingPromptComponent, ShareTargetDialog, ShareDestination } from './src/component'
+import { AppGuard, confirm, LoaderComponent, NestedBackHandler, RatingPromptComponent } from './src/component'
 import {
   createTheme,
-  getInitialShare,
   importTheme,
   MainContext,
   navigationRef,
-  openLocalTextFile,
-  SharedData,
-  subscribeShareReceived,
-  t,
   ThemeContext,
 } from './src/lib'
+import { IncomingShareDialog } from './src/feeds/IncomingShareDialog'
 import { Router } from './src/Router'
 import { LoginView } from './src/view'
 import { useAppDispatch, useAppSelector } from './src/store/hooks'
@@ -62,13 +58,11 @@ const AppContent: () => ReactNode = () => {
   const refs = useRef<any>({}).current
   const systemTheme = useColorScheme()
   const themeType = config.theme === 'system' ? systemTheme : config.theme
-  const [sharedData, setSharedData] = useState<SharedData | null>(null)
-  const [isShareDialogVisible, setIsShareDialogVisible] = useState(false)
+  const [navigationReady, setNavigationReady] = useState(false)
 
   useLayoutEffect(() => {
     if (isSignedIn) return
-    setSharedData(null)
-    setIsShareDialogVisible(false)
+    setNavigationReady(false)
     Object.keys(refs).forEach(key => delete refs[key])
   }, [isSignedIn, refs])
 
@@ -93,104 +87,6 @@ const AppContent: () => ReactNode = () => {
       sub.remove()
     }
   }, [handleDeepLink])
-
-  useEffect(() => {
-    if (!isSignedIn) return
-    const takeShare = (data: SharedData | null) => {
-      if (!data) {
-        return
-      }
-      if (data.purpose === 'open') {
-        if (data.tooBig) {
-          ToastAndroid.show(t('file.tooBig'), ToastAndroid.LONG)
-          return
-        }
-        if (data.file?.uri) {
-          openLocalTextFile(data.file.uri, data.file.name || 'file.txt')
-        }
-        return
-      }
-      if (data.text || data.file) {
-        setSharedData(data)
-        setIsShareDialogVisible(true)
-      }
-    }
-    let cancelled = false
-    const boot = async () => {
-      for (let attempt = 0; attempt < 8 && !cancelled; attempt += 1) {
-        const data = await getInitialShare()
-        if (cancelled) {
-          return
-        }
-        if (data) {
-          takeShare(data)
-          return
-        }
-        await new Promise(resolve => setTimeout(resolve, 300))
-      }
-    }
-    boot()
-    const unsub = subscribeShareReceived(takeShare)
-    return () => {
-      cancelled = true
-      unsub()
-    }
-  }, [isSignedIn])
-
-  const handleShareDestination = (dest: ShareDestination, data: SharedData) => {
-    setIsShareDialogVisible(false)
-    setSharedData(null)
-    if (!navigationRef.isReady()) return
-    const isGallery = (navigationRef.getCurrentRoute() as any)?.name === 'gallery'
-    if (isGallery) {
-      navigationRef.goBack()
-    }
-    const doNavigate = () => {
-      if (!navigationRef.isReady()) return
-      const sharedAt = Date.now()
-      if (dest.type === 'mail') {
-        const mailParams = {
-          sharedText: data.text,
-          sharedFile: data.file,
-          sharedAt,
-        }
-        const currentRoute = (navigationRef.getCurrentRoute() as any)?.name
-        if (currentRoute && currentRoute !== 'tabs') {
-          ;(navigationRef.current as any)?.navigate('tabs')
-        }
-        const mailRoute = refs?.tabState?.routes?.find((r: any) => r.name === 'mailStack')
-        const targetKey = mailRoute?.key || 'mailStack'
-        if (refs?.jumpTo) {
-          refs.jumpTo(targetKey)
-        }
-        if (refs?.tabNav?.navigate) {
-          refs.tabNav.navigate('mailStack', { screen: 'mail', params: mailParams })
-        } else if (refs?.nav?.navigate) {
-          refs.nav.navigate('mailStack', { screen: 'mail', params: mailParams })
-        } else {
-          ;(navigationRef.current as any)?.navigate('tabs', {
-            screen: 'mailStack',
-            params: { screen: 'mail', params: mailParams },
-          })
-        }
-        setTimeout(() => {
-          refs?.MailView?.handleSharedContent?.(mailParams)
-        }, 300)
-      } else if (dest.type === 'discussion') {
-        ;(navigationRef.current as any)?.navigate('discussion', {
-          discussionId: dest.discussionId,
-          sharedText: data.text,
-          sharedFile: data.file,
-          sharedAt,
-        })
-      }
-    }
-    if (isGallery) {
-      setTimeout(doNavigate, 150)
-    } else {
-      doNavigate()
-    }
-  }
 
   const splashDismissed = useRef(false)
   useEffect(() => {
@@ -233,11 +129,10 @@ const AppContent: () => ReactNode = () => {
               {isLoading && <LoaderComponent theme={theme} />}
               {isSignedIn && nyx && (
                 <>
-                  <NavigationContainer ref={navigationRef} theme={theme}>
+                  <NavigationContainer ref={navigationRef} theme={theme} onReady={() => setNavigationReady(true)}>
                     <NestedBackHandler navigationRef={navigationRef} />
                     <Router
                       nyx={nyx}
-                      refs={refs}
                       theme={theme}
                     />
                   </NavigationContainer>
@@ -249,17 +144,7 @@ const AppContent: () => ReactNode = () => {
                       }
                     }}
                   />
-                  <ShareTargetDialog
-                    visible={isShareDialogVisible}
-                    sharedData={sharedData}
-                    nyx={nyx}
-                    theme={theme}
-                    onSelectDestination={handleShareDestination}
-                    onDismiss={() => {
-                      setIsShareDialogVisible(false)
-                      setSharedData(null)
-                    }}
-                  />
+                  <IncomingShareDialog nyx={nyx} theme={theme} ready={navigationReady} />
                 </>
               )}
               {!isLoading && !isSignedIn && <LoginView theme={theme} />}

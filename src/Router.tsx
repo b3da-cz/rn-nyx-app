@@ -1,3 +1,7 @@
+import { navigateToFeed } from './feeds/navigateToFeed'
+import { useAppDispatch } from './store/hooks'
+import { refreshIncomingMail } from './store/mailActions'
+import { loadNotifications } from './store/notificationActions'
 /**
  * @format
  * @flow
@@ -52,7 +56,6 @@ import {
 
 type Props = {
   nyx: Nyx
-  refs: any
   theme: Theme
 }
 
@@ -286,14 +289,13 @@ const TabContainer = ({ navigation }) => {
   )
 }
 
-export const Router = ({ nyx, refs, theme }: Props) => {
+export const Router = ({ nyx, theme }: Props) => {
 
   const themeRef = useRef(theme)
   themeRef.current = theme
   const nyxRef = useRef(nyx)
   nyxRef.current = nyx
-  const refsRef = useRef(refs)
-  refsRef.current = refs
+  const dispatch = useAppDispatch()
 
   useEffect(() => {
     purgeExpiredLlmHistory().catch(() => undefined)
@@ -301,24 +303,11 @@ export const Router = ({ nyx, refs, theme }: Props) => {
     const stopFcm = subscribeFCM(message => {
       nyxRef.current?.api?.getContext()
       switch (message.type) {
-        case 'new_mail':
-          const navigateToMail = async () => {
-            if (!active) return
-            const currentRefs = refsRef.current
-            const mailRoute = currentRefs?.tabState?.routes?.find((r: any) => r.name === 'mailStack')
-            const targetKey = mailRoute?.key || 'mailStack'
-            if (currentRefs?.jumpTo) {
-              currentRefs.jumpTo(targetKey)
-            }
-            if (currentRefs?.tabNav?.navigate) {
-              currentRefs.tabNav.navigate('mailStack', { screen: 'mail' })
-            } else if (currentRefs?.nav?.navigate) {
-              currentRefs.nav.navigate('mailStack', { screen: 'mail' })
-            } else if (rootNav?.navigate) {
-              rootNav.navigate('mailStack', { screen: 'mail' })
-            }
-            await wait(200)
-            if (active) currentRefs?.MailView?.getLatestMessages()
+        case 'new_mail': {
+          const navigateToMail = () => {
+            if (!active || !nyxRef.current) return
+            void dispatch(refreshIncomingMail(nyxRef.current, themeRef.current.metrics.fontSizes.p))
+            navigateToFeed('mailStack')
           }
           if (!message.isForegroundMsg) {
             setTimeout(navigateToMail, 300)
@@ -330,18 +319,20 @@ export const Router = ({ nyx, refs, theme }: Props) => {
               tintColor: rgbToHex(themeRef.current.colors.secondary),
               icon: 'mail',
               onClick: async () => {
-                await navigateToMail()
+                navigateToMail()
                 RNNotificationBanner.Dismiss()
               },
             })
           }
           break
-        case 'reply':
-          if (!message.isForegroundMsg && rootNav && typeof rootNav.navigate === 'function') {
-            setTimeout(() => {
-              if (active) rootNav.navigate('notificationsStack', { screen: 'notifications' })
-            }, 300)
+        }
+        case 'reply': {
+          const navigateToNotifications = () => {
+            if (!active || !nyxRef.current) return
+            void dispatch(loadNotifications(nyxRef.current, themeRef.current.metrics.fontSizes.p, true))
+            navigateToFeed('notificationsStack')
           }
+          if (!message.isForegroundMsg) setTimeout(navigateToNotifications, 300)
           if (message.isForegroundMsg) {
             showNotificationBanner({
               title: message.title,
@@ -350,7 +341,7 @@ export const Router = ({ nyx, refs, theme }: Props) => {
               icon: 'corner-down-right',
               onClick: async () => {
                 if (!active) return
-                rootNav.navigate('notificationsStack', { screen: 'notifications' })
+                navigateToNotifications()
                 if (message.discussionId > 0) {
                   await wait()
                   if (active) rootNav.push('discussion', { discussionId: message.discussionId, postId: message.postId })
@@ -360,6 +351,7 @@ export const Router = ({ nyx, refs, theme }: Props) => {
             })
           }
           break
+        }
       }
     })
     const unsubLlm = LlmQueue.onTaskCompleted(task => {
@@ -390,7 +382,7 @@ export const Router = ({ nyx, refs, theme }: Props) => {
         unsubLlm()
       }
     }
-  }, [])
+  }, [dispatch])
 
   return (
     <RootStack.Navigator

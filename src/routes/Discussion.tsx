@@ -1,3 +1,5 @@
+import { useAppDispatch } from '../store/hooks'
+import { claimShare } from '../store/incomingShares'
 import React, { useRef } from 'react'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { androidStackBottomInset } from '../component'
@@ -7,7 +9,8 @@ export const Discussion = ({ navigation, route }) => {
   const viewRef = useRef<DiscussionView>(null)
   const insets = useSafeAreaInsets()
   const bottomInset = Math.max(insets.bottom, androidStackBottomInset)
-  const { discussionId, postId, showBoard, showHeader, showReplies, showStats, showRights, jumpToLastSeen, lastSeenPostId, sharedText, sharedFile, sharedAt } =
+  const dispatch = useAppDispatch()
+  const { discussionId, postId, showBoard, showHeader, showReplies, showStats, showRights, jumpToLastSeen, lastSeenPostId, shareId } =
     route.params
   return (
     <DiscussionView
@@ -23,9 +26,8 @@ export const Discussion = ({ navigation, route }) => {
       showRights={showRights}
       jumpToLastSeen={jumpToLastSeen}
       lastSeenPostId={lastSeenPostId}
-      sharedText={sharedText}
-      sharedFile={sharedFile}
-      sharedAt={sharedAt}
+      shareId={shareId}
+      takeShare={() => shareId ? dispatch(claimShare(shareId, { type: 'discussion', discussionId })) : undefined}
       onDiscussionFetched={({ title, uploadedFiles }) => navigation.setOptions({ title })} //todo show uploaded files len if any
       onImages={(images, imgIndex) =>
         navigation.navigate('gallery', {

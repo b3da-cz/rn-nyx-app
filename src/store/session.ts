@@ -18,6 +18,7 @@ export type SessionRuntime = {
   client?: Nyx
   bootstrap?: Promise<void>
   stopUnreadCounts?: () => void
+  stopCustomLists?: () => void
   stopLogout?: () => void
 }
 

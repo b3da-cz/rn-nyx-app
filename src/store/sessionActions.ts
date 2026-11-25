@@ -1,4 +1,5 @@
-import { invalidateDiscussionListCache } from '../lib/discussionCacheIo'
+import { invalidateCustomReminderMemory } from '../lib/customReminders'
+import { invalidateDiscussionListCache, invalidateFeedCache } from '../lib/discussionCacheIo'
 import { Nyx } from '../lib/Nyx'
 import { Storage } from '../lib/Storage'
 import { hydrateLocalLastRead, resetLocalLastRead } from '../lib/localLastRead'
@@ -8,6 +9,7 @@ import { persistAuth, requestAuth, restoreAuth, verifyAuth, type StoredAuth } fr
 import { subscribeAccountFcm } from './fcmSettings'
 import { selectSessionPhase, sessionPhaseChanged, type SessionRuntime } from './session'
 import { hydrateSettings } from './settingsActions'
+import { bindCustomLists } from './customReminderBinding'
 import { subscribeUnreadCounts } from './unreadCounts'
 import type { AppDispatch, RootState } from './store'
 
@@ -22,6 +24,7 @@ function attachClient(runtime: SessionRuntime, dispatch: AppDispatch) {
 }
 
 function openSession(runtime: SessionRuntime, dispatch: AppDispatch, client: Nyx, forceFcm = false) {
+  runtime.stopCustomLists = bindCustomLists(client, dispatch, runtime)
   runtime.stopUnreadCounts = subscribeUnreadCounts(client.api.onContextUpdate, dispatch)
   void dispatch(subscribeAccountFcm(client, forceFcm)).catch(() => console.warn('Failed to register notifications'))
   dispatch(sessionPhaseChanged('signedIn'))
@@ -105,6 +108,8 @@ const endSession = () =>
     client.dispose()
     const clearing = clearAccountStorage()
     dispatch(sessionPhaseChanged('signingOut'))
+    runtime.stopCustomLists?.()
+    runtime.stopCustomLists = undefined
     runtime.stopUnreadCounts?.()
     runtime.stopUnreadCounts = undefined
     resetMessageDraftMemory()
@@ -114,7 +119,7 @@ const endSession = () =>
     } catch {
       console.warn('Failed to clear account storage')
     }
-    await invalidateDiscussionListCache()
+    await Promise.all([invalidateDiscussionListCache(), invalidateFeedCache(), invalidateCustomReminderMemory()])
     await dispatch(hydrateSettings())
     dispatch(sessionPhaseChanged('signedOut'))
   }

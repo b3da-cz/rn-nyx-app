@@ -1,3 +1,4 @@
+import { runSettingsOperation, settingsGeneration } from '../settings/persistence'
 import { Storage } from './Storage'
 
 export type CustomReminderList = {
@@ -112,7 +113,19 @@ const saveAndNotify = async (lists: CustomReminderList[]) => {
   notifyListeners()
 }
 
-export const createCustomReminderList = async (name: string): Promise<CustomReminderList> => {
+function mutateLists<T>(change: () => Promise<T>, fallback: () => T) {
+  const generation = settingsGeneration()
+  return runSettingsOperation(() => generation === settingsGeneration() ? change() : Promise.resolve(fallback()))
+}
+
+export async function invalidateCustomReminderMemory() {
+  await initPromise?.catch(() => undefined)
+  cachedLists = null
+  cachedPostIds = new Set()
+  notifyListeners()
+}
+
+export const createCustomReminderList = (name: string): Promise<CustomReminderList> => mutateLists(async () => {
   const lists = await getCustomReminderLists()
   const trimmedName = name?.trim() || 'Nový seznam'
   const now = Date.now()
@@ -126,12 +139,12 @@ export const createCustomReminderList = async (name: string): Promise<CustomRemi
   const next = [newList, ...lists]
   await saveAndNotify(next)
   return newList
-}
+}, () => { throw new Error('Account changed before saving the reminder list') })
 
-export const renameCustomReminderList = async (
+export const renameCustomReminderList = (
   id: string,
   name: string,
-): Promise<CustomReminderList | null> => {
+): Promise<CustomReminderList | null> => mutateLists(async () => {
   const lists = await getCustomReminderLists()
   const idx = lists.findIndex(l => l.id === id)
   if (idx < 0) return null
@@ -144,17 +157,17 @@ export const renameCustomReminderList = async (
   next[idx] = updated
   await saveAndNotify(next)
   return updated
-}
+}, () => null)
 
-export const deleteCustomReminderList = async (id: string): Promise<boolean> => {
+export const deleteCustomReminderList = (id: string): Promise<boolean> => mutateLists(async () => {
   const lists = await getCustomReminderLists()
   const next = lists.filter(l => l.id !== id)
   if (next.length === lists.length) return false
   await saveAndNotify(next)
   return true
-}
+}, () => false)
 
-export const addPostToCustomList = async (listId: string, post: any): Promise<boolean> => {
+export const addPostToCustomList = (listId: string, post: any): Promise<boolean> => mutateLists(async () => {
   if (!post || post.id == null) return false
   const lists = await getCustomReminderLists()
   const idx = lists.findIndex(l => l.id === listId)
@@ -178,12 +191,12 @@ export const addPostToCustomList = async (listId: string, post: any): Promise<bo
   next[idx] = updated
   await saveAndNotify(next)
   return true
-}
+}, () => false)
 
-export const removePostFromCustomList = async (
+export const removePostFromCustomList = (
   listId: string,
   postId: number | string,
-): Promise<boolean> => {
+): Promise<boolean> => mutateLists(async () => {
   const lists = await getCustomReminderLists()
   const idx = lists.findIndex(l => l.id === listId)
   if (idx < 0) return false
@@ -199,11 +212,11 @@ export const removePostFromCustomList = async (
   next[idx] = updated
   await saveAndNotify(next)
   return true
-}
+}, () => false)
 
-export const removePostFromAllCustomLists = async (
+export const removePostFromAllCustomLists = (
   postId: number | string,
-): Promise<boolean> => {
+): Promise<boolean> => mutateLists(async () => {
   const lists = await getCustomReminderLists()
   const idStr = String(postId)
   let changed = false
@@ -224,7 +237,7 @@ export const removePostFromAllCustomLists = async (
     await saveAndNotify(next)
   }
   return changed
-}
+}, () => false)
 
 export const isPostInCustomReminders = (postId: number | string): boolean => {
   if (postId == null) return false

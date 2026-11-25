@@ -1,3 +1,4 @@
+import type { SharedData } from '../lib/shareReceiver'
 import React, { Component } from 'react'
 import {
   ActivityIndicator,
@@ -263,11 +264,27 @@ export class MessageBoxDialog extends Component<Props> {
     }
   }
 
-  showDialog(isFromFab = false) {
+  private sharedContentQueue: Promise<void> = Promise.resolve()
+
+  openSharedContent(share: SharedData) {
+    this.sharedContentQueue = this.sharedContentQueue.then(async () => {
+      if (!this.alive) return
+      await new Promise<void>(resolve => this.showDialog(false, resolve))
+      if (this.isMailComposer()) await this.mailQueue
+      if (!this.alive) return
+      if (share.text) await this.addText(share.text)
+      if (share.file) await this.uploadCustomFile(share.file)
+    }).catch(error => console.warn(error))
+    return this.sharedContentQueue
+  }
+
+  showDialog(isFromFab = false, afterOpen?: () => void) {
     this.openedFocus = false
-    this.setState({ isDialogVisible: true })
-    if (this.props.params.mailRecipient?.length && !isFromFab) {
-      this.setState({ selectedRecipient: this.props.params.mailRecipient, searchPhrase: '', users: [] })
+    const recipient = this.props.params.mailRecipient
+    if (recipient?.length && !isFromFab) {
+      this.setState({ isDialogVisible: true, selectedRecipient: recipient, searchPhrase: '', users: [] }, afterOpen)
+    } else {
+      this.setState({ isDialogVisible: true }, afterOpen)
     }
     this.loadUploadSettings()
     this.fetchUploadedFiles()
@@ -638,7 +655,7 @@ export class MessageBoxDialog extends Component<Props> {
   }
 
   addText(text, addNewline = false) {
-    this.ensureClubDraft().then(() => {
+    return this.ensureClubDraft().then(() => {
       if (!this.alive) {
         return
       }

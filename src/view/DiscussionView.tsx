@@ -1,3 +1,4 @@
+import type { SharedData } from '../lib/shareReceiver'
 import { getLlmCredentials } from '../settings/persistence'
 import React, { Component } from 'react'
 import { ActivityIndicator, FlatList, Platform, RefreshControl, ToastAndroid, View } from 'react-native'
@@ -89,9 +90,8 @@ type Props = {
   showRights?: boolean
   jumpToLastSeen?: boolean
   lastSeenPostId?: number
-  sharedText?: string
-  sharedFile?: any
-  sharedAt?: number
+  shareId?: string
+  takeShare: () => SharedData | undefined
   onDiscussionFetched: Function
   onImages: Function
   // onHeaderSwipe: Function,
@@ -156,9 +156,6 @@ export class DiscussionView extends Component<Props> {
   refMsgBoxDialog: any
   navFocusListener?: Function
   navBlurListener?: Function
-  _lastHandledSharedText?: string
-  _lastHandledSharedFile?: any
-  _lastHandledSharedAt?: number
   constructor(props) {
     super(props)
     this.state = {
@@ -270,28 +267,10 @@ export class DiscussionView extends Component<Props> {
   }
 
   handleSharedContent() {
-    const isNewShare = Boolean(this.props.sharedAt && this.props.sharedAt !== this._lastHandledSharedAt)
-    const hasText = Boolean(this.props.sharedText && (this.props.sharedText !== this._lastHandledSharedText || isNewShare))
-    const hasFile = Boolean(this.props.sharedFile && (this.props.sharedFile !== this._lastHandledSharedFile || isNewShare))
-    if (hasText || hasFile) {
-      this._lastHandledSharedText = this.props.sharedText
-      this._lastHandledSharedFile = this.props.sharedFile
-      this._lastHandledSharedAt = this.props.sharedAt
-      const tryOpen = (attempt = 0) => {
-        if (this.refMsgBoxDialog) {
-          this.refMsgBoxDialog.showDialog()
-          if (this.props.sharedText) {
-            this.refMsgBoxDialog.addText(this.props.sharedText)
-          }
-          if (this.props.sharedFile) {
-            this.refMsgBoxDialog.uploadCustomFile(this.props.sharedFile)
-          }
-        } else if (attempt < 10) {
-          setTimeout(() => tryOpen(attempt + 1), 200)
-        }
-      }
-      setTimeout(() => tryOpen(), 300)
-    }
+    if (!this.props.shareId || !this.refMsgBoxDialog || !this.props.navigation.isFocused()) return
+    const share = this.props.takeShare()
+    if (!share) return
+    this.refMsgBoxDialog.openSharedContent(share)
   }
 
   markDiscussionVisited() {

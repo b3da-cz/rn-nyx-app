@@ -2,6 +2,8 @@ import { configureStore } from '@reduxjs/toolkit'
 import { unreadCountsReducer } from './unreadCounts'
 import { settingsReducer } from './settings'
 import { discussionListsReducer } from './discussionLists'
+import { incomingSharesReducer } from './incomingShares'
+import { feedsReducer } from './feeds'
 import { postListsReducer } from './postLists'
 import { sessionReducer, type SessionRuntime } from './session'
 
@@ -12,6 +14,8 @@ export const createAppStore = (sessionRuntime: SessionRuntime = {}) => configure
     session: sessionReducer,
     discussionLists: discussionListsReducer,
     postLists: postListsReducer,
+    feeds: feedsReducer,
+    incomingShares: incomingSharesReducer,
   },
   middleware: getDefaultMiddleware => getDefaultMiddleware({ thunk: { extraArgument: sessionRuntime } }),
 })
