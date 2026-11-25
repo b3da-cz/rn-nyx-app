@@ -8,7 +8,7 @@ import { notificationPosts } from '../lib/Parser'
 import { resolveFetchProgressMode } from '../lib/fetchProgress'
 import { galleryImagesFromPosts, toGalleryImages } from '../lib/Util'
 import { useListFocus } from '../discussions/useListFocus'
-import { revealFeedImage } from '../feeds/feedImages'
+import { showGallery } from '../routes/showGallery'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { selectFeed } from '../store/feeds'
 import { loadNotifications } from '../store/notificationActions'
@@ -29,10 +29,8 @@ export function NotificationsView({ navigation }: { navigation: any }) {
   const loadActive = showProgress && feed.progress.steps.length > 0
   const showPost = (discussionId: number, postId: number) => navigation.push('discussion', { discussionId, postId })
   const showImages = (image: any) => {
-    const reveal = (next: unknown) => dispatch(revealFeedImage(nyx, { key: 'notifications' }, next, fontSize))
-    void reveal(image)
     const { images, imgIndex } = toGalleryImages(image, galleryImagesFromPosts(notificationPosts(feed.items)))
-    navigation.navigate('gallery', { images, imgIndex, onViewImage: reveal })
+    showGallery(dispatch, navigation, { images, imgIndex, source: { type: 'feeds', keys: ['notifications'], fontSize } }, image)
   }
 
   const renderItem = (item: any) => {

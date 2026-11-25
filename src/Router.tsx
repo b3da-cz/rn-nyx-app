@@ -2,6 +2,7 @@ import { navigateToFeed } from './feeds/navigateToFeed'
 import { useAppDispatch } from './store/hooks'
 import { refreshIncomingMail } from './store/mailActions'
 import { loadNotifications } from './store/notificationActions'
+import { Gallery } from './routes/Gallery'
 /**
  * @format
  * @flow
@@ -44,7 +45,6 @@ import {
 import {
   AboutView,
   FileView,
-  ImageModal,
   NotepadEditView,
   NotepadEntryView,
   NotepadView,
@@ -62,33 +62,6 @@ type Props = {
 const FileScreen = ({ route }) => (
   <FileView path={route?.params?.path || ''} name={route?.params?.name || ''} external={!!route?.params?.external} />
 )
-
-const Gallery = ({ navigation, route }) => {
-  const { images, imgIndex, onClose, onRated, onViewImage } = route.params || {}
-  const currentIndexRef = useRef(imgIndex || 0)
-  useEffect(() => {
-    const unsub = navigation.addListener('beforeRemove', () => {
-      const img = images?.[currentIndexRef.current]
-      if (img?.postId != null) {
-        onClose?.(img.postId)
-      }
-    })
-    return unsub
-  }, [navigation, images, onClose])
-  return (
-    <ImageModal
-      images={images}
-      imgIndex={imgIndex}
-      isShowing={true}
-      onIndexChange={i => {
-        currentIndexRef.current = i
-        onViewImage?.(images?.[i])
-      }}
-      onRated={onRated}
-      onExit={() => navigation.goBack()}
-    />
-  )
-}
 
 // Screen components have to stay the same function across renders. An inline
 // component is a new type every time, so React Navigation remounts the screen

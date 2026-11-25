@@ -4,14 +4,8 @@ import { SearchView } from '../view'
 export const Search = ({ navigation }) => {
   return (
     <SearchView
+      navigation={navigation}
       onNavigation={({ discussionId, postId }) => navigation.push('discussion', { discussionId, postId })}
-      onImages={(images, imgIndex, onViewImage) =>
-        navigation.navigate('gallery', {
-          images,
-          imgIndex,
-          onViewImage,
-        })
-      }
       onUserSelected={username =>
         navigation.navigate('mailStack', {
           screen: 'mail',

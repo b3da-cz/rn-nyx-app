@@ -7,15 +7,16 @@ import Icon from 'react-native-vector-icons/Feather'
 import { clampJpegQuality, isResizableImageUpload, jpegUploadName, JPEG_QUALITY_DEFAULT } from './compose'
 import { parsedForFreshPost } from './feedCache'
 import { rgbToHex } from './Palette'
+import type { GalleryImage } from '../store/gallery'
 
 // ImageViewer treats IImageInfo width/height as the display size and never
 // scales up, so discussion thumbnail layout sizes must not be forwarded.
-const toGalleryImage = (img: any, post?: any) => {
+const toGalleryImage = (img: any, post?: any): GalleryImage | null => {
   const url = img?.url || img?.src
   if (!url) {
     return null
   }
-  const next: any = { url, src: img.src || url }
+  const next: GalleryImage = { url, src: img.src || url }
   if (img.id) {
     next.id = img.id
   }
@@ -45,10 +46,10 @@ const toGalleryImage = (img: any, post?: any) => {
 }
 
 export const galleryImagesFromPosts = (posts: any[] = []) =>
-  posts.flatMap(p => (p.parsed?.images || []).map(img => toGalleryImage(img, p))).filter(img => !!img)
+  posts.flatMap(p => (p.parsed?.images || []).map(img => toGalleryImage(img, p))).filter((img): img is GalleryImage => !!img)
 
 export const toGalleryImages = (image: any, list: any[] = []) => {
-  const images = (list || []).map(img => toGalleryImage(img)).filter(img => !!img)
+  const images = (list || []).map(img => toGalleryImage(img)).filter((img): img is GalleryImage => !!img)
   const key = image?.url || image?.src
   let imgIndex = images.findIndex(img => img.url === key)
   if (imgIndex < 0) {

@@ -8,16 +8,15 @@ import { exclusiveLastPostsFilter } from '../lib/lastPosts'
 import { useListFocus } from '../discussions/useListFocus'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { loadLastPosts } from '../store/postListActions'
-import { revealPostListImage } from '../store/postListImages'
+import { showGallery } from '../routes/showGallery'
 import { selectLastPostsFilter, selectPostList } from '../store/postLists'
 import { selectSettings } from '../store/settings'
 
 type Props = {
   navigation: any
-  onImages: (images: any[], imgIndex: number, onViewImage: (image: unknown) => void) => void
 }
 
-export function LastPostsView({ navigation, onImages }: Props) {
+export function LastPostsView({ navigation }: Props) {
   const dispatch = useAppDispatch()
   const { nyx, theme } = useContext(MainContext)
   const filter = useAppSelector(selectLastPostsFilter)
@@ -29,10 +28,8 @@ export function LastPostsView({ navigation, onImages }: Props) {
 
   if (!theme?.colors || !nyx) return null
   const showImages = (image: any) => {
-    const reveal = (next: unknown) => { void dispatch(revealPostListImage(nyx, 'lastPosts', result.id, next, fontSize)) }
-    reveal(image)
     const { images, imgIndex } = toGalleryImages(image, galleryImagesFromPosts(result.posts))
-    onImages(images, imgIndex, reveal)
+    showGallery(dispatch, navigation, { images, imgIndex, source: { type: 'postList', kind: 'lastPosts', id: result.id, fontSize } }, image)
   }
   const openPost = (discussionId: number, postId?: number) => navigation.push('discussion', { discussionId, postId })
   const listEmpty = !result.posts.length

@@ -70,6 +70,7 @@ import {
   toEventDetail,
   wait,
 } from '../lib'
+import { showGallery } from '../routes/showGallery'
 
 type DiscussionPage = typeof emptyDiscussionPage
 
@@ -93,7 +94,6 @@ type Props = {
   shareId?: string
   takeShare: () => SharedData | undefined
   onDiscussionFetched: Function
-  onImages: Function
   // onHeaderSwipe: Function,
 }
 type State = {
@@ -904,10 +904,10 @@ export class DiscussionView extends Component<Props> {
   }
 
   showImages(image, imageList?) {
-    this.revealPostImage(image)
     const sourceList = imageList?.length > 0 ? imageList : galleryImagesFromPosts(this.posts)
     const { images, imgIndex } = toGalleryImages(image, sourceList)
-    this.props.onImages(images, imgIndex)
+    const { dispatch, navigation, scope } = this.props
+    showGallery(dispatch, navigation, { images, imgIndex, source: { type: 'discussion', scope } }, image)
   }
 
   revealPostImage(image) {

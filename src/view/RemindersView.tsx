@@ -7,7 +7,7 @@ import { FetchProgressComponent, PostComponent } from '../component'
 import { confirm, createCustomReminderList, deleteCustomReminderList, formatTimestamp, galleryImagesFromPosts, MainContext, resolveFetchProgressMode, t, toGalleryImages } from '../lib'
 import type { CustomReminderList, Nyx, Theme } from '../lib'
 import { useListFocus } from '../discussions/useListFocus'
-import { revealFeedImage } from '../feeds/feedImages'
+import { showGallery } from '../routes/showGallery'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { selectCustomLists, selectFeed, type emptyFeed } from '../store/feeds'
 import { loadReminders, removeReminder } from '../store/reminderActions'
@@ -45,14 +45,11 @@ class RemindersContent extends Component<Props, State> {
   }
 
   showImages(image: any) {
-    const { dispatch, nyx, theme, mail, bookmarks } = this.props
-    const reveal = (next: unknown) => {
-      void dispatch(revealFeedImage(nyx, { key: 'reminderMail' }, next, theme.metrics.fontSizes.p))
-      void dispatch(revealFeedImage(nyx, { key: 'bookmarks' }, next, theme.metrics.fontSizes.p))
-    }
-    reveal(image)
+    const { dispatch, navigation, theme, mail, bookmarks } = this.props
     const { images, imgIndex } = toGalleryImages(image, galleryImagesFromPosts([...mail.items, ...bookmarks.items]))
-    this.props.navigation.navigate('gallery', { images, imgIndex, onViewImage: reveal })
+    showGallery(dispatch, navigation, {
+      images, imgIndex, source: { type: 'feeds', keys: ['reminderMail', 'bookmarks'], fontSize: theme.metrics.fontSizes.p },
+    }, image)
   }
 
   async onCreateList() {

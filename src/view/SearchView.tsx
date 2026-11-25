@@ -9,17 +9,17 @@ import type { SearchSection } from '../lib/search'
 import { kindLabel, SearchKindSwitch } from '../discussions/SearchKindSwitch'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { searchPosts } from '../store/postListActions'
-import { revealPostListImage } from '../store/postListImages'
+import { showGallery } from '../routes/showGallery'
 import { selectPostList, selectSearchQuery } from '../store/postLists'
 import { selectSettings } from '../store/settings'
 
 type Props = {
   onNavigation: (target: { discussionId: number; postId?: number }) => void
   onUserSelected: (username: string) => void
-  onImages: (images: any[], imgIndex: number, onViewImage: (image: unknown) => void) => void
+  navigation: Parameters<typeof showGallery>[1]
 }
 
-export function SearchView({ onNavigation, onUserSelected, onImages }: Props) {
+export function SearchView({ onNavigation, onUserSelected, navigation }: Props) {
   const dispatch = useAppDispatch()
   const { nyx, theme } = useContext(MainContext)
   const query = useAppSelector(selectSearchQuery)
@@ -34,10 +34,8 @@ export function SearchView({ onNavigation, onUserSelected, onImages }: Props) {
   const fontSize = theme.metrics.fontSizes.p
   const search = (next?: Partial<typeof query>, older = false) => { void dispatch(searchPosts(nyx, fontSize, next, older)) }
   const showImages = (image: any) => {
-    const reveal = (next: unknown) => { void dispatch(revealPostListImage(nyx, 'search', result.id, next, fontSize)) }
-    reveal(image)
     const { images, imgIndex } = toGalleryImages(image, galleryImagesFromPosts(result.posts))
-    onImages(images, imgIndex, reveal)
+    showGallery(dispatch, navigation, { images, imgIndex, source: { type: 'postList', kind: 'search', id: result.id, fontSize } }, image)
   }
   const listEmpty = !sections.some(section => section.data.length)
   const showProgress = progressMode !== 'off' && result.isFetching

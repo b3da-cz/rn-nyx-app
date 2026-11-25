@@ -6,7 +6,7 @@ import { MainContext } from '../lib/MainContext'
 import { galleryImagesFromPosts, toGalleryImages } from '../lib/Util'
 import { resolveFetchProgressMode } from '../lib/fetchProgress'
 import { useListFocus } from '../discussions/useListFocus'
-import { revealFeedImage } from '../feeds/feedImages'
+import { showGallery } from '../routes/showGallery'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { claimShare } from '../store/incomingShares'
 import { mailFeedKey, mailReminderChanged, selectFeed, selectMailConversations, selectMailRecipient } from '../store/feeds'
@@ -60,10 +60,8 @@ export function MailView({ navigation, shareId, composeUsername, composeAt }: Pr
   const selectRecipient = (value: string) => dispatch(selectMailConversation(nyx, fontSize, value))
   const reply = (username: string) => composer.current?.openMailReply(username)
   const showImages = (image: any) => {
-    const reveal = (next: unknown) => dispatch(revealFeedImage(nyx, { key }, next, fontSize))
-    void reveal(image)
     const { images, imgIndex } = toGalleryImages(image, galleryImagesFromPosts(feed.items))
-    navigation.navigate('gallery', { images, imgIndex, onViewImage: reveal })
+    showGallery(dispatch, navigation, { images, imgIndex, source: { type: 'feeds', keys: [key], fontSize } }, image)
   }
   const showProgress = mode !== 'off' && feed.fetching
   const listEmpty = !feed.items.length

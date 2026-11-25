@@ -26,7 +26,9 @@ import {
 import { LlmAssistantTab, LlmLibraryTab, LlmSegmentedRow } from '../component/llm'
 import { LlmAnswerDock } from '../component/llm/LlmResultSection'
 import { getLlmCredentials } from '../settings/persistence'
-import { useAppSelector } from '../store/hooks'
+import { showGallery } from '../routes/showGallery'
+import type { GalleryImage } from '../store/gallery'
+import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { selectLlmHistory } from '../store/llm'
 import { useLlmAnswerScroll } from '../component/llm/useLlmAnswerScroll'
 
@@ -51,6 +53,7 @@ export const LlmAssistantView: React.FC<Props> = ({
   agentRule,
   viewerRights,
 }) => {
+  const dispatch = useAppDispatch()
   const {
     colors,
     metrics: { blocks, fontSizes },
@@ -88,9 +91,9 @@ export const LlmAssistantView: React.FC<Props> = ({
       postId: postId ? Number(postId) : undefined,
     })
   }, [navigation])
-  const openImages = useCallback((images: any[], imgIndex: number) => {
-    navigation.navigate('gallery', { images, imgIndex })
-  }, [navigation])
+  const openImages = useCallback((images: GalleryImage[], imgIndex: number) => {
+    showGallery(dispatch, navigation, { images, imgIndex })
+  }, [dispatch, navigation])
   const [followAnswer, setFollowAnswer] = useState(false)
   const [answerDock, setAnswerDock] = useState<LlmAnswerDock | null>(null)
   const answerScroll = useLlmAnswerScroll(scrollRef, setFollowAnswer)

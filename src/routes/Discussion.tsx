@@ -1,10 +1,11 @@
 import { useStore } from 'react-redux'
+import { listenToDiscussionGallery } from '../discussions/discussionGallery'
 import { emptyDiscussionPage, selectDiscussionPage } from '../store/discussionPages'
 import type { RootState } from '../store/store'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { selectLocalLastReadPostId } from '../store/localLastRead'
 import { claimShare } from '../store/incomingShares'
-import React, { useCallback, useRef } from 'react'
+import React, { useCallback, useEffect, useRef } from 'react'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { androidStackBottomInset } from '../component'
 import { DiscussionView } from '../view'
@@ -21,6 +22,7 @@ export const Discussion = ({ navigation, route }) => {
   const readPage = useCallback(() => selectDiscussionPage(store.getState(), scope), [store, scope])
   const page = useAppSelector(state => selectDiscussionPage(state, scope)) || emptyDiscussionPage
   const localLastReadPostId = useAppSelector(state => selectLocalLastReadPostId(state, discussionId))
+  useEffect(() => listenToDiscussionGallery(dispatch, () => viewRef.current), [dispatch])
   return (
     <DiscussionView
       key={scope}
@@ -44,16 +46,6 @@ export const Discussion = ({ navigation, route }) => {
       shareId={shareId}
       takeShare={() => shareId ? dispatch(claimShare(shareId, { type: 'discussion', discussionId })) : undefined}
       onDiscussionFetched={({ title }) => navigation.setOptions({ title })} //todo show uploaded files len if any
-      onImages={(images, imgIndex) =>
-        navigation.navigate('gallery', {
-          images,
-          imgIndex,
-          onClose: (focusPostId: number) =>
-            viewRef.current?.flushImageReveals()?.then(() => viewRef.current?.scrollToPostById(focusPostId)),
-          onViewImage: (img: any) => viewRef.current?.revealPostImage(img),
-          onRated: (updatedPost: any) => viewRef.current?.onPostRated(updatedPost),
-        })
-      }
     />
   )
 }

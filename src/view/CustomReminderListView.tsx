@@ -6,7 +6,7 @@ import { DoubleTapDeleteButton, PostComponent, StackHeaderComponent } from '../c
 import { deleteCustomReminderList, removePostFromCustomList } from '../lib/customReminders'
 import { MainContext } from '../lib/MainContext'
 import { galleryImagesFromPosts, toGalleryImages } from '../lib/Util'
-import { revealFeedImage } from '../feeds/feedImages'
+import { showGallery } from '../routes/showGallery'
 import { selectCustomLists } from '../store/feeds'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 
@@ -22,10 +22,9 @@ export function CustomReminderListView({ navigation, route }: { navigation: any;
   }
   const showPost = (discussionId: number, postId: number) => navigation.push('discussion', { discussionId, postId })
   const showImages = (image: any) => {
-    const reveal = (next: unknown) => dispatch(revealFeedImage(nyx, { listId }, next, theme?.metrics?.fontSizes?.p))
-    void reveal(image)
+    const fontSize = theme?.metrics?.fontSizes?.p
     const { images, imgIndex } = toGalleryImages(image, galleryImagesFromPosts(list?.posts || []))
-    navigation.navigate('gallery', { images, imgIndex, onViewImage: reveal })
+    showGallery(dispatch, navigation, { images, imgIndex, source: { type: 'customList', listId, fontSize } }, image)
   }
   const colors = theme?.colors || ({} as any)
   const fontSizes = theme?.metrics?.fontSizes || { h3: 16, p: 14, small: 12 }

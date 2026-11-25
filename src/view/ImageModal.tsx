@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Animated, Easing, StyleSheet, Text, ToastAndroid, TouchableOpacity, View } from 'react-native'
 import Icon from 'react-native-vector-icons/Feather'
 import FA from 'react-native-vector-icons/FontAwesome'
@@ -7,16 +7,18 @@ import RNFetchBlob from 'react-native-blob-util'
 import Share from 'react-native-share'
 import Clipboard from '@react-native-clipboard/clipboard'
 import { ImageLoaderComponent } from '../component'
-import { MainContext, fetchImageByteLength, formatImageSizeKb, rememberLoadedImageUrl, t } from '../lib'
+import { fetchImageByteLength, formatImageSizeKb, rememberLoadedImageUrl, t } from '../lib'
+import type { GalleryImage } from '../store/gallery'
+import { useAppSelector } from '../store/hooks'
+import { selectSettings } from '../store/settings'
 
 type Props = {
-  isShowing?: boolean
-  images: any[]
-  imgIndex?: number
-  animationType?: 'fade' | 'none' | 'slide' | undefined
-  onExit: Function
-  onIndexChange?: (index: number) => void
-  onRated?: (updatedPost: any) => void
+  images: GalleryImage[]
+  imgIndex: number
+  ratings: Record<string, string>
+  onExit: () => void
+  onIndexChange: (index: number) => void
+  onRate: (index: number, vote: 'positive' | 'negative') => Promise<void>
 }
 
 const mimeFromUrl = (url: string) => {
@@ -40,41 +42,14 @@ const isNegativeRating = (rating?: string | null) => !!rating && `${rating}`.inc
 const CHROME_FADE_OUT_MS = 360
 const CHROME_FADE_IN_MS = 170
 
-const ratingsFromImages = (images: any[] = []) => {
-  const next: Record<string, string | undefined> = {}
-  for (const img of images) {
-    if (img?.postId != null && img.myRating != null) {
-      next[String(img.postId)] = img.myRating
-    }
-  }
-  return next
-}
-
-export const ImageModal = ({ isShowing = true, images, imgIndex = 0, onExit, onIndexChange, onRated }: Props) => {
-  const { nyx, config } = useContext(MainContext) as any
+export const ImageModal = ({ images, imgIndex, ratings, onExit, onIndexChange, onRate }: Props) => {
+  const imageTimeout = useAppSelector(state => selectSettings(state).imageFileTimeoutMs)
   const sharing = useRef(false)
   const ratingLock = useRef(false)
-  const urls = useMemo(
-    () =>
-      (images || [])
-        .map(img => {
-          const url = img?.url || img?.src
-          if (!url) {
-            return null
-          }
-          const next = { ...img, url }
-          delete next.width
-          delete next.height
-          return next
-        })
-        .filter(img => !!img),
-    [images],
-  )
+  // ImageViewer mutates its image objects while rendering.
+  const urls = useMemo(() => images.map(image => ({ ...image })), [images])
   const index = urls.length ? Math.min(Math.max(0, imgIndex || 0), urls.length - 1) : 0
   const [currentIndex, setCurrentIndex] = useState(index)
-  const [ratingsByPost, setRatingsByPost] = useState<Record<string, string | undefined>>(() =>
-    ratingsFromImages(images),
-  )
   const [sizeLabel, setSizeLabel] = useState(() => formatImageSizeKb(urls[index]?.byteLength))
   const chromeOn = useRef(true)
   const [chromeInteractive, setChromeInteractive] = useState(true)
@@ -102,7 +77,7 @@ export const ImageModal = ({ isShowing = true, images, imgIndex = 0, onExit, onI
     }
     let cancelled = false
     setSizeLabel(null)
-    fetchImageByteLength(img?.url || img?.src, config?.imageFileTimeoutMs).then(bytes => {
+    fetchImageByteLength(img?.url || img?.src, imageTimeout).then(bytes => {
       if (!cancelled) {
         setSizeLabel(formatImageSizeKb(bytes))
       }
@@ -110,51 +85,19 @@ export const ImageModal = ({ isShowing = true, images, imgIndex = 0, onExit, onI
     return () => {
       cancelled = true
     }
-  }, [config?.imageFileTimeoutMs, currentIndex, urls])
+  }, [imageTimeout, currentIndex, urls])
 
   const setIndex = (i?: number) => {
     const next = urls.length ? Math.min(Math.max(0, i || 0), urls.length - 1) : 0
     setCurrentIndex(next)
-    onIndexChange?.(next)
+    onIndexChange(next)
   }
 
-  const imgAt = (i?: number) => {
-    if (!urls.length) {
-      return undefined
-    }
-    return urls[Math.min(Math.max(0, i || 0), urls.length - 1)]
-  }
-
-  const ratingOf = (img: any) => {
-    if (!img) {
-      return undefined
-    }
-    const key = img.postId != null ? String(img.postId) : ''
-    if (key && Object.prototype.hasOwnProperty.call(ratingsByPost, key)) {
-      return ratingsByPost[key]
-    }
-    return img.myRating
-  }
-
-  const rateImage = async (img: any, vote: 'positive' | 'negative') => {
-    if (!nyx || !img?.postId || img.canBeRated === false || ratingLock.current) {
-      return
-    }
-    const rating = ratingOf(img) as string | undefined
+  const rateImage = async (imageIndex: number, vote: 'positive' | 'negative') => {
+    if (ratingLock.current) return
     ratingLock.current = true
     try {
-      const post = {
-        id: img.postId,
-        discussion_id: img.discussionId,
-        my_rating: rating,
-      }
-      const nextVote = rating?.includes(vote) ? 'remove' : vote
-      const res = await nyx.ratePost(post, nextVote)
-      if (res?.error) {
-        return
-      }
-      setRatingsByPost(prev => ({ ...prev, [String(img.postId)]: res?.my_rating ?? '' }))
-      onRated?.(res)
+      await onRate(imageIndex, vote)
     } catch (e) {
       console.warn(e)
     } finally {
@@ -211,10 +154,6 @@ export const ImageModal = ({ isShowing = true, images, imgIndex = 0, onExit, onI
     }
   }
 
-  if (!isShowing) {
-    return null
-  }
-
   return (
     <View style={styles.root}>
       <ImageViewer
@@ -233,10 +172,11 @@ export const ImageModal = ({ isShowing = true, images, imgIndex = 0, onExit, onI
         menuContext={{ saveToLocal: t('share'), cancel: t('cancel') }}
         renderIndicator={() => <View />}
         renderHeader={i => {
-          const shown = imgAt(i)
-          const rating = ratingOf(shown)
-          const showRate = !!nyx && shown?.postId != null && shown?.canBeRated !== false
-          const page = (typeof i === 'number' ? i : currentIndex) + 1
+          const imageIndex = typeof i === 'number' ? i : currentIndex
+          const shown = urls[imageIndex]
+          const rating = shown?.postId == null ? shown?.myRating : ratings[String(shown.postId)] ?? shown.myRating
+          const showRate = shown?.postId != null && shown.canBeRated !== false
+          const page = imageIndex + 1
           return (
             <Animated.View
               style={[styles.header, { opacity: chromeOpacity }]}
@@ -257,7 +197,7 @@ export const ImageModal = ({ isShowing = true, images, imgIndex = 0, onExit, onI
                   style={styles.headerBtn}
                   accessibilityRole="button"
                   hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                  onPress={() => rateImage(shown, 'positive')}
+                  onPress={() => rateImage(imageIndex, 'positive')}
                 >
                   {isPositiveRating(rating) ? (
                     <FA name="thumbs-up" size={22} color="green" />
@@ -271,7 +211,7 @@ export const ImageModal = ({ isShowing = true, images, imgIndex = 0, onExit, onI
                   style={styles.headerBtn}
                   accessibilityRole="button"
                   hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                  onPress={() => rateImage(shown, 'negative')}
+                  onPress={() => rateImage(imageIndex, 'negative')}
                 >
                   {isNegativeRating(rating) ? (
                     <FA name="thumbs-down" size={22} color="red" />
