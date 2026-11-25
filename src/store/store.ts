@@ -1,7 +1,9 @@
 import { configureStore } from '@reduxjs/toolkit'
 import { unreadCountsReducer } from './unreadCounts'
 import { localLastReadReducer } from './localLastRead'
+import { messageDraftsReducer } from './messageDrafts'
 import { settingsReducer } from './settings'
+import { discussionRightsReducer } from './discussionRights'
 import { discussionPagesReducer } from './discussionPages'
 import { discussionListsReducer } from './discussionLists'
 import { incomingSharesReducer } from './incomingShares'
@@ -13,10 +15,12 @@ export const createAppStore = (sessionRuntime: SessionRuntime = {}) => configure
   reducer: {
     unreadCounts: unreadCountsReducer,
     localLastRead: localLastReadReducer,
+    messageDrafts: messageDraftsReducer,
     settings: settingsReducer,
     session: sessionReducer,
     discussionLists: discussionListsReducer,
     discussionPages: discussionPagesReducer,
+    discussionRights: discussionRightsReducer,
     postLists: postListsReducer,
     feeds: feedsReducer,
     incomingShares: incomingSharesReducer,

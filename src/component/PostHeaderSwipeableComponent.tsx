@@ -224,11 +224,10 @@ export class PostHeaderSwipeableComponent extends Component<Props> {
   async deletePost(post) {
     const res = await confirm(t('confirm'), `${t('delete.post')}?`)
     if (res) {
-      if (this.props.mailMode) {
-        await this.props.nyx.api.deleteMail(post.id)
-      } else {
-        await this.props.nyx.api.deletePost(post.discussion_id, post.id)
-      }
+      const result = this.props.mailMode
+        ? await this.props.nyx.api.deleteMail(post.id)
+        : await this.props.nyx.api.deletePost(post.discussion_id, post.id)
+      if (result?.error) return
       if (this.refSwipeable) {
         this.refSwipeable.close()
       }

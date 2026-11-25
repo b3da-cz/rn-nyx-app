@@ -3,7 +3,7 @@ import { invalidateDiscussionCache, invalidateDiscussionListCache, invalidateFee
 import { Nyx } from '../lib/Nyx'
 import { Storage } from '../lib/Storage'
 import { hydrateLocalLastRead } from './localLastReadActions'
-import { resetMessageDraftMemory } from '../lib/messageDrafts'
+import { cancelDraftFlush } from './messageDraftActions'
 import { clearAccountStorage } from '../settings/persistence'
 import { persistAuth, requestAuth, restoreAuth, verifyAuth, type StoredAuth } from '../session/authentication'
 import { subscribeAccountFcm } from './fcmSettings'
@@ -112,7 +112,7 @@ const endSession = () =>
     runtime.stopCustomLists = undefined
     runtime.stopUnreadCounts?.()
     runtime.stopUnreadCounts = undefined
-    resetMessageDraftMemory()
+    cancelDraftFlush(runtime)
     try {
       await clearing
     } catch {

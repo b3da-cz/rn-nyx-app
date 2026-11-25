@@ -1,4 +1,7 @@
-import React, { useContext, useEffect, useRef, useState } from 'react'
+import { useAppDispatch, useAppSelector } from '../store/hooks'
+import { discussionRightsClosed, discussionRightsOpened, discussionRightsRowKey, selectDiscussionRights } from '../store/discussionRights'
+import { editDiscussionRights, loadDiscussionRights } from '../store/discussionRightsActions'
+import React, { useCallback, useContext, useEffect, useState } from 'react'
 import { ActivityIndicator, FlatList, Platform, RefreshControl, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Dialog, FAB, Portal, Text, TextInput, TouchableRipple } from 'react-native-paper'
@@ -11,17 +14,14 @@ import { LlmSegmentedRow } from './llm'
 import { UserIconComponent } from './UserIconComponent'
 import { UserRowComponent } from './UserRowComponent'
 import {
-  applyRightsResponse,
   clampDiscussionDays,
   DISCUSSION_DAYS_MAX,
   DISCUSSION_DAYS_MIN,
   DiscussionRightKey,
-  DiscussionRightsPage,
   DiscussionRightsRow,
   isRightsManager,
   MainContext,
   foldSearch,
-  parseDiscussionRightsPage,
   rightsLogLabel,
   RIGHTS_TABLE_COLUMNS,
   rightKeysFor,
@@ -65,150 +65,42 @@ const daysLabel = (daysLeft: number | null) => {
 }
 
 export const DiscussionRightsComponent = ({ id }: Props) => {
-  const { nyx, config } = useContext(MainContext)
+  const { config } = useContext(MainContext)
   const theme = useTheme()
   const insets = useSafeAreaInsets()
   const {
     colors,
     metrics: { blocks, fontSizes },
   } = theme
-  const [page, setPage] = useState<DiscussionRightsPage>({ rows: [], log: [], canEdit: false })
-  const [isFetching, setIsFetching] = useState(true)
-  const [loadError, setLoadError] = useState(false)
+  const key = String(id)
+  const dispatch = useAppDispatch()
+  const { page, operation, loadError } = useAppSelector(state => selectDiscussionRights(state, key))
   const [tab, setTab] = useState<'list' | 'log'>('list')
-  const [selected, setSelected] = useState<DiscussionRightsRow | null>(null)
-  const [pendingKey, setPendingKey] = useState<string | null>(null)
+  const [selectedKey, setSelectedKey] = useState<string | null>(null)
   const [isAddOpen, setIsAddOpen] = useState(false)
-  const [isAdding, setIsAdding] = useState(false)
-  const [isRemoving, setIsRemoving] = useState(false)
   const [listQuery, setListQuery] = useState('')
-  const daysLock = useRef(false)
+  const selected = page.rows.find(row => discussionRightsRowKey(row) === selectedKey) || null
+  const isFetching = operation?.kind === 'load'
+  const isAdding = operation?.kind === 'add'
+  const isRemoving = operation?.kind === 'remove'
+  const pendingKey = operation && !isFetching && !isAdding && !isRemoving ? operation.kind : null
 
-  const load = async () => {
-    setIsFetching(true)
-    try {
-      const html = await nyx?.api.getDiscussionRightsPage(id)
-      const parsed = parseDiscussionRightsPage(html || '')
-      setPage(parsed)
-      setLoadError(parsed.rows.length === 0)
-      if (parsed.log.length === 0) {
-        setTab('list')
-      }
-    } catch (e) {
-      setLoadError(true)
-    } finally {
-      setIsFetching(false)
-    }
-  }
-
+  const load = useCallback(() => dispatch(loadDiscussionRights(key)), [dispatch, key])
   useEffect(() => {
-    load()
-  }, [id])
+    dispatch(discussionRightsOpened(key))
+    void load()
+    return () => { dispatch(discussionRightsClosed(key)) }
+  }, [dispatch, key, load])
 
-  const openRow = (row: DiscussionRightsRow) => {
-    if (!page.canEdit || row.kind === 'owner') {
-      return
-    }
-    setSelected(row)
-  }
-
-  const toggle = async (row: DiscussionRightsRow, key: DiscussionRightKey) => {
-    if (pendingKey) {
-      return
-    }
-    const next = !row.rights[key]
-    const previous = row
-    const optimistic = { ...row, rights: { ...row.rights, [key]: next } }
-    setSelected(optimistic)
-    setPage(current => ({
-      ...current,
-      rows: current.rows.map(item => (sameRow(item, row) ? optimistic : item)),
-    }))
-    setPendingKey(key)
-    const res = await nyx?.api.setDiscussionRight(id, key, next, row.username || undefined)
-    if (!res || res.error) {
-      setSelected(previous)
-      setPage(current => ({
-        ...current,
-        rows: current.rows.map(item => (sameRow(item, row) ? previous : item)),
-      }))
-    } else {
-      const applied = applyRightsResponse(optimistic, res)
-      setSelected(applied)
-      setPage(current => ({
-        ...current,
-        rows: current.rows.map(item => (sameRow(item, row) ? applied : item)),
-      }))
-    }
-    setPendingKey(null)
-  }
-
-  const setDays = async (row: DiscussionRightsRow, daysLeft: number) => {
-    if (pendingKey || daysLock.current || !row.username || daysLeft === (row.daysLeft ?? DISCUSSION_DAYS_MIN)) {
-      return
-    }
-    const nextDays = clampDiscussionDays(daysLeft)
-    const previous = row
-    const optimistic = { ...row, daysLeft: nextDays }
-    daysLock.current = true
-    setSelected(optimistic)
-    setPage(current => ({
-      ...current,
-      rows: current.rows.map(item => (sameRow(item, row) ? optimistic : item)),
-    }))
-    setPendingKey('days')
-    try {
-      const res = await nyx?.api.setDiscussionDaysLeft(id, row.username, nextDays)
-      if (!res || res.error) {
-        setSelected(previous)
-        setPage(current => ({
-          ...current,
-          rows: current.rows.map(item => (sameRow(item, row) ? previous : item)),
-        }))
-      } else {
-        const applied = applyRightsResponse(optimistic, res)
-        setSelected(applied)
-        setPage(current => ({
-          ...current,
-          rows: current.rows.map(item => (sameRow(item, row) ? applied : item)),
-        }))
-      }
-    } finally {
-      daysLock.current = false
-      setPendingKey(null)
-    }
-  }
-
+  const toggle = (row: DiscussionRightsRow, right: DiscussionRightKey) =>
+    dispatch(editDiscussionRights(key, { type: 'toggle', row: discussionRightsRowKey(row), right }))
+  const setDays = (row: DiscussionRightsRow, days: number) =>
+    dispatch(editDiscussionRights(key, { type: 'days', row: discussionRightsRowKey(row), days }))
   const addUser = async (username: string) => {
-    if (isAdding) {
-      return
-    }
-    setIsAdding(true)
-    const res = await nyx?.api.addDiscussionRights(id, username)
-    setIsAdding(false)
-    if (!res || res.error) {
-      return
-    }
-    setIsAddOpen(false)
-    load()
+    if (await dispatch(editDiscussionRights(key, { type: 'add', username }))) setIsAddOpen(false)
   }
-
   const removeUser = async (row: DiscussionRightsRow) => {
-    if (isRemoving || pendingKey || !row.username) {
-      return
-    }
-    setIsRemoving(true)
-    const res = await nyx?.api.deleteDiscussionRights(id, row.username)
-    setIsRemoving(false)
-    if (!res || res.error) {
-      return
-    }
-    setSelected(null)
-    setPage(current => ({
-      ...current,
-      rows: current.rows.filter(item => !sameRow(item, row)),
-    }))
-    load()
+    if (await dispatch(editDiscussionRights(key, { type: 'remove', row: discussionRightsRowKey(row) }))) setSelectedKey(null)
   }
 
   const listNeedle = listQuery.trim()
@@ -237,7 +129,7 @@ export const DiscussionRightsComponent = ({ id }: Props) => {
           <TouchableRipple
             disabled={!page.canEdit || item.kind === 'owner'}
             rippleColor={colors.ripple}
-            onPress={() => openRow(item)}
+            onPress={() => setSelectedKey(discussionRightsRowKey(item))}
             style={{ marginTop: blocks.small }}>
             <View style={{ flexDirection: 'row', alignItems: 'stretch', minHeight: blocks.rowDiscussion }}>
               <View
@@ -312,7 +204,7 @@ export const DiscussionRightsComponent = ({ id }: Props) => {
         row={selected}
         pendingKey={pendingKey}
         removing={isRemoving}
-        onDismiss={() => (pendingKey || isRemoving ? null : setSelected(null))}
+        onDismiss={() => (pendingKey || isRemoving ? null : setSelectedKey(null))}
         onToggle={toggle}
         onRemove={removeUser}
         onSetDays={setDays}
@@ -340,8 +232,6 @@ export const DiscussionRightsComponent = ({ id }: Props) => {
     </View>
   )
 }
-
-const sameRow = (a: DiscussionRightsRow, b: DiscussionRightsRow) => a.kind === b.kind && a.username === b.username
 
 const VerticalHeader = ({ label, width, marginLeft }: { label: string; width: number; marginLeft: number }) => {
   const {

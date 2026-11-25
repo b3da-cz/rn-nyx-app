@@ -1,3 +1,4 @@
+import { applyDiscussionPostChanges, type DiscussionPostChange } from '../discussions/discussionPostLayout'
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
 import { initialOlderEndState, noteOlderPage } from '../lib/discussionScroll'
 import { emptyFetchProgress, reduceFetchProgress, type FetchProgressEvent } from '../lib/fetchProgress'
@@ -7,6 +8,8 @@ import type { RootState } from './store'
 export type DiscussionRequest = { scope: string; id: string }
 
 export const emptyDiscussionPage = {
+  discussionId: '',
+  changesDuringLoad: [] as DiscussionPostChange[],
   requestId: null as string | null,
   progress: emptyFetchProgress(),
   olderEnd: initialOlderEndState(),
@@ -23,8 +26,8 @@ const discussionPages = createSlice({
   name: 'discussionPages',
   initialState,
   reducers: {
-    discussionPageOpened(state, { payload: scope }: PayloadAction<string>) {
-      state[scope] = emptyDiscussionPage
+    discussionPageOpened(state, { payload }: PayloadAction<{ scope: string; discussionId: string }>) {
+      state[payload.scope] = { ...emptyDiscussionPage, discussionId: payload.discussionId }
     },
     discussionPageClosed(state, { payload: scope }: PayloadAction<string>) {
       delete state[scope]
@@ -33,6 +36,7 @@ const discussionPages = createSlice({
       const page = state[payload.scope]
       if (!page) return
       page.requestId = payload.id
+      page.changesDuringLoad = []
       page.progress = payload.event ? reduceFetchProgress(emptyFetchProgress(), payload.event) : emptyFetchProgress()
       if (payload.reset) {
         page.olderEnd = initialOlderEndState()
@@ -46,13 +50,25 @@ const discussionPages = createSlice({
     },
     discussionLoadFinished(state, { payload }: PayloadAction<DiscussionRequest>) {
       const page = state[payload.scope]
-      if (page?.requestId === payload.id) page.requestId = null
+      if (page?.requestId !== payload.id) return
+      page.requestId = null
+      page.changesDuringLoad = []
     },
     discussionContentPublished(state, { payload }: PayloadAction<{ scope: string; posts: any[]; header?: any[]; requestId?: string }>) {
       const page = state[payload.scope]
       if (!page || (payload.requestId && page.requestId !== payload.requestId)) return
-      page.posts = payload.posts
-      if (payload.header) page.header = payload.header
+      const changes = payload.requestId ? page.changesDuringLoad : []
+      page.posts = applyDiscussionPostChanges(payload.posts, changes)
+      if (payload.header) page.header = applyDiscussionPostChanges(payload.header, changes)
+    },
+    discussionPostChanged(state, { payload }: PayloadAction<DiscussionPostChange & { discussionId: string }>) {
+      const { discussionId, ...change } = payload
+      for (const page of Object.values(state)) {
+        if (page?.discussionId !== discussionId) continue
+        page.posts = applyDiscussionPostChanges(page.posts, [change])
+        page.header = applyDiscussionPostChanges(page.header, [change])
+        if (page.requestId) page.changesDuringLoad.push(change)
+      }
     },
     discussionOlderPageRecorded(state, { payload }: PayloadAction<{ scope: string; generation: number; count: number }>) {
       const page = state[payload.scope]
@@ -77,6 +93,6 @@ const discussionPages = createSlice({
 export const discussionPagesReducer = discussionPages.reducer
 export const {
   discussionPageOpened, discussionPageClosed, discussionLoadStarted, discussionLoadProgressed,
-  discussionLoadFinished, discussionContentPublished, discussionOlderPageRecorded, discussionOlderMissCleared,
+  discussionLoadFinished, discussionContentPublished, discussionPostChanged, discussionOlderPageRecorded, discussionOlderMissCleared,
 } = discussionPages.actions
 export const selectDiscussionPage = (state: RootState, scope: string) => state.discussionPages[scope]

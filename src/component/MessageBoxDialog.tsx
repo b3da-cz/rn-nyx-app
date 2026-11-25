@@ -1,3 +1,6 @@
+import { settingsGeneration } from '../settings/persistence'
+import { clearSentDraft, flushMessageDrafts, hydrateMessageDrafts, openMailDraft, readMessageDraft, rememberDraft } from '../store/messageDraftActions'
+import type { AppDispatch } from '../store/store'
 import type { SharedData } from '../lib/shareReceiver'
 import React, { Component } from 'react'
 import {
@@ -41,15 +44,11 @@ import {
   showNotificationBanner,
   clubDraftKey,
   mailDraftKey,
-  hydrateMessageDrafts,
-  readMessageDraft,
-  rememberDraft,
-  switchMailDraft,
-  flushMessageDrafts,
   DraftBucket,
 } from '../lib'
 
 type Props = {
+  dispatch: AppDispatch
   nyx: Nyx
   isVisible: boolean
   params: { discussionId?: number; mailRecipient?: string; isGitIssue?: boolean }
@@ -57,7 +56,7 @@ type Props = {
   fabBottomPosition?: number
   fabTopPosition?: number
   fabIcon?: string
-  onSend: Function
+  onSend: (keepOpen?: boolean) => void
   onDismiss?: Function
 }
 type State = {
@@ -69,7 +68,7 @@ type State = {
   isMenuVisible: boolean
   isQualityMenuVisible: boolean
   issueTitle: string
-  selectedSize: string
+  selectedSize: string | number
   selectedQuality: number
   message: string
   msgBoxSelection: { start: number; end: number }
@@ -81,7 +80,7 @@ type State = {
   keyboardHeight: number
   keyboardVisible: boolean
 }
-export class MessageBoxDialog extends Component<Props> {
+export class MessageBoxDialog extends Component<Props, State> {
   static contextType = MainContext
   state: Readonly<State>
   refMsgBox: any
@@ -94,6 +93,8 @@ export class MessageBoxDialog extends Component<Props> {
   kbTimers: Array<ReturnType<typeof setTimeout>>
   alive = true
   messageText = ''
+  readonly draftGeneration = settingsGeneration()
+  draftRecipient?: string
   draftEpoch = 0
   clubDraftReady?: Promise<void>
   mailQueue: Promise<void> = Promise.resolve()
@@ -238,23 +239,16 @@ export class MessageBoxDialog extends Component<Props> {
     this.keyboardHideSub?.remove()
     this.dimensionsSub?.remove()
     this.appStateSub?.remove()
-    this.persistOpenDraft()
-    flushMessageDrafts().catch(() => undefined)
+    this.flushDrafts()
   }
 
   componentDidUpdate(prevProps, prevState) {
     if (prevProps.params.discussionId !== this.props.params.discussionId) {
-      const previousKey = clubDraftKey(prevProps.params.discussionId)
-      if (previousKey) {
-        rememberDraft('club', previousKey, this.messageText)
-      }
       this.messageText = ''
+      this.setState({ message: '' })
       this.draftEpoch += 1
       this.clubDraftReady = undefined
       this.ensureClubDraft()
-    }
-    if (this.isMailComposer() && prevState.selectedRecipient !== this.state.selectedRecipient) {
-      this.queueMailDraftSwitch(prevState.selectedRecipient, this.state.selectedRecipient)
     }
     if (this.state.isDialogVisible && !prevState.isDialogVisible && (this.kbEvent || Keyboard.isVisible())) {
       if (!this.kbEvent && Keyboard.metrics()) {
@@ -278,14 +272,17 @@ export class MessageBoxDialog extends Component<Props> {
     return this.sharedContentQueue
   }
 
-  showDialog(isFromFab = false, afterOpen?: () => void) {
+  openMailReply(recipient: string) {
+    this.showDialog(false, undefined, recipient)
+  }
+
+  showDialog(isFromFab = false, afterOpen?: () => void, replyRecipient?: string) {
     this.openedFocus = false
-    const recipient = this.props.params.mailRecipient
+    const recipient = replyRecipient ?? this.props.params.mailRecipient
     if (recipient?.length && !isFromFab) {
-      this.setState({ isDialogVisible: true, selectedRecipient: recipient, searchPhrase: '', users: [] }, afterOpen)
-    } else {
-      this.setState({ isDialogVisible: true }, afterOpen)
+      this.setMailRecipient(recipient, '')
     }
+    this.setState({ isDialogVisible: true }, afterOpen)
     this.loadUploadSettings()
     this.fetchUploadedFiles()
     setTimeout(() => this.refMsgBox?.focus(), 100)
@@ -307,8 +304,7 @@ export class MessageBoxDialog extends Component<Props> {
     if (state !== 'background' && state !== 'inactive') {
       return
     }
-    this.persistOpenDraft()
-    flushMessageDrafts().catch(() => undefined)
+    this.flushDrafts()
   }
 
   isMailComposer() {
@@ -331,7 +327,7 @@ export class MessageBoxDialog extends Component<Props> {
       return clubDraftKey(this.props.params.discussionId)
     }
     if (bucket === 'mail') {
-      return mailDraftKey(this.state.selectedRecipient)
+      return mailDraftKey(this.draftRecipient)
     }
     return ''
   }
@@ -346,12 +342,13 @@ export class MessageBoxDialog extends Component<Props> {
       this.clubDraftReady = Promise.resolve()
       return this.clubDraftReady
     }
-    this.clubDraftReady = hydrateMessageDrafts()
-      .then(() => {
+    this.clubDraftReady = this.props.dispatch(hydrateMessageDrafts(this.draftGeneration))
+      .then(loaded => {
+        if (!loaded) this.clubDraftReady = undefined
         if (!this.alive || epoch !== this.draftEpoch || this.messageText) {
           return
         }
-        const text = readMessageDraft('club', key)
+        const text = this.props.dispatch(readMessageDraft(this.draftGeneration, 'club', key))
         if (!text || this.messageText) {
           return
         }
@@ -368,33 +365,33 @@ export class MessageBoxDialog extends Component<Props> {
     if (!bucket || !key) {
       return
     }
-    rememberDraft(bucket, key, this.messageText)
+    this.props.dispatch(rememberDraft(this.draftGeneration, bucket, key, this.messageText))
   }
 
-  queueMailDraftSwitch(previous?: string, next?: string) {
-    const snapshot = this.messageText
-    this.mailQueue = this.mailQueue
-      .then(async () => {
-        await hydrateMessageDrafts()
-        if (!this.alive) {
-          return
-        }
-        const typedSince = this.messageText !== snapshot
-        if (!typedSince) {
-          const text = switchMailDraft(previous, next, snapshot)
-          this.messageText = text
-          if (this.state.message !== text) {
-            this.setState({ message: text })
-          }
-          return
-        }
-        switchMailDraft(previous, next, snapshot)
-        const nextKey = mailDraftKey(next)
-        if (nextKey) {
-          rememberDraft('mail', nextKey, this.messageText)
-        }
-      })
-      .catch(error => console.warn('message draft', error))
+  flushDrafts() {
+    void this.props.dispatch(flushMessageDrafts(this.draftGeneration))
+  }
+
+  setMailRecipient(recipient: string, searchPhrase: string) {
+    const previousKey = mailDraftKey(this.draftRecipient)
+    const key = mailDraftKey(recipient)
+    this.draftRecipient = recipient
+    if (previousKey === key) {
+      this.setState({ selectedRecipient: recipient, searchPhrase, users: [] })
+      return
+    }
+
+    const epoch = ++this.draftEpoch
+    this.messageText = this.props.dispatch(openMailDraft(this.draftGeneration, previousKey, recipient, this.messageText))
+    this.setState({ selectedRecipient: recipient, searchPhrase, users: [], message: this.messageText })
+    this.mailQueue = this.props.dispatch(hydrateMessageDrafts(this.draftGeneration)).then(() => {
+      if (!this.alive || epoch !== this.draftEpoch) return
+      const text = this.props.dispatch(readMessageDraft(this.draftGeneration, 'mail', key))
+      if (text !== this.messageText) {
+        this.messageText = text
+        this.setState({ message: text })
+      }
+    })
   }
 
   onMessageChange(val: string) {
@@ -443,7 +440,7 @@ export class MessageBoxDialog extends Component<Props> {
 
   async selectRecipient(user) {
     LayoutAnimation.configureNext(LayoutAnimConf.easeInEaseOut)
-    this.setState({ searchPhrase: user.username, selectedRecipient: user.username, users: [] })
+    this.setMailRecipient(user.username, user.username)
   }
 
   selectSize = size => {
@@ -481,6 +478,22 @@ export class MessageBoxDialog extends Component<Props> {
     return `${message}${message?.length > 0 ? '\n' : ''}${tag}`
   }
 
+  applyUploadedFile(uploaded: any, epoch: number) {
+    if (!this.alive || this.draftGeneration !== settingsGeneration()) return
+    const message = epoch === this.draftEpoch ? this.messageWithVideoTag(this.messageText, uploaded) : this.messageText
+    if (message !== this.messageText) {
+      this.messageText = message
+      this.persistOpenDraft()
+    }
+    this.setState(current => ({
+      isUploading: false,
+      uploadedFiles: current.uploadedFiles.some(file => file.id === uploaded.id)
+        ? current.uploadedFiles
+        : [...current.uploadedFiles, uploaded],
+      message: this.messageText,
+    }))
+  }
+
   async appendFile() {
     if (this.state.isUploading) {
       return
@@ -494,23 +507,11 @@ export class MessageBoxDialog extends Component<Props> {
         return
       }
       this.setState({ isUploading: true })
+      const epoch = this.draftEpoch
       const res = await this.props.nyx.api.uploadFile(file, this.props.params?.discussionId)
       if (res?.id && res.id > 0) {
         LayoutAnimation.configureNext(LayoutAnimConf.easeInEaseOut)
-        this.setState(prev => {
-          const uploaded = {
-            ...res,
-            size: file.size != null ? file.size : res.size,
-          }
-          const message = this.messageWithVideoTag(prev.message, uploaded)
-          this.messageText = message
-          this.persistOpenDraft()
-          return {
-            isUploading: false,
-            uploadedFiles: prev.uploadedFiles?.length ? [...prev.uploadedFiles, uploaded] : [uploaded],
-            message,
-          }
-        })
+        this.applyUploadedFile({ ...res, size: file.size ?? res.size }, epoch)
         Bugfender.log('INFO', 'upload file ok')
       } else {
         this.setState({ isUploading: false })
@@ -580,6 +581,7 @@ export class MessageBoxDialog extends Component<Props> {
         return
       }
       const discId = this.props.params?.discussionId
+      const epoch = this.draftEpoch
       const res = await this.props.nyx.api.uploadFile(targetFile, discId)
       if (res?.id && res.id > 0) {
         LayoutAnimation.configureNext(LayoutAnimConf.easeInEaseOut)
@@ -587,18 +589,7 @@ export class MessageBoxDialog extends Component<Props> {
           ...res,
           size: targetFile.size != null ? targetFile.size : res.size,
         }
-        this.setState(prev => {
-          const message = this.messageWithVideoTag(prev.message, uploaded)
-          this.messageText = message
-          this.persistOpenDraft()
-          return {
-            isUploading: false,
-            uploadedFiles: prev.uploadedFiles?.some(f => f.id === uploaded.id)
-              ? prev.uploadedFiles
-              : [...(prev.uploadedFiles || []), uploaded],
-            message,
-          }
-        })
+        this.applyUploadedFile(uploaded, epoch)
         Bugfender.log('INFO', 'upload shared file ok')
         await this.fetchUploadedFiles()
       } else {
@@ -655,8 +646,9 @@ export class MessageBoxDialog extends Component<Props> {
   }
 
   addText(text, addNewline = false) {
-    return this.ensureClubDraft().then(() => {
-      if (!this.alive) {
+    const epoch = this.draftEpoch
+    return Promise.all([this.ensureClubDraft(), this.mailQueue]).then(() => {
+      if (!this.alive || epoch !== this.draftEpoch) {
         return
       }
       const base = this.messageText || ''
@@ -675,23 +667,37 @@ export class MessageBoxDialog extends Component<Props> {
     if (!(this.state.message.length || this.state.uploadedFiles.length)) {
       return
     }
+    if (this.state.isFetching || this.draftGeneration !== settingsGeneration()) return
+    const sentText = this.messageText
+    const bucket = this.draftBucket()
+    const key = this.draftKey()
+    const epoch = this.draftEpoch
     this.setState({ isFetching: true })
     let res
-    if (this.props.params.discussionId && this.props.params.discussionId > 0) {
-      res = await this.props.nyx.api.postToDiscussion(this.props.params.discussionId, this.state.message)
-    } else if (this.state.selectedRecipient && this.state.selectedRecipient.length > 0) {
-      res = await this.props.nyx.api.sendPrivateMessage(this.state.selectedRecipient, this.state.message)
-    } else if (this.props.params.isGitIssue) {
-      res = await createIssue(this.state.issueTitle, this.state.message)
-      this.setState({ isFetching: false })
+    try {
+      if (bucket === 'club') {
+        res = await this.props.nyx.api.postToDiscussion(this.props.params.discussionId!, sentText)
+      } else if (bucket === 'mail' && this.draftRecipient) {
+        res = await this.props.nyx.api.sendPrivateMessage(this.draftRecipient, sentText)
+      } else if (this.props.params.isGitIssue) {
+        res = await createIssue(this.state.issueTitle, sentText)
+      }
+    } catch (error) {
+      console.warn(error)
+    } finally {
+      if (this.alive) this.setState({ isFetching: false })
     }
-    if (!res || res?.error) {
-      console.warn(res)
+    if (!res || res.error) return
+    if (bucket && key) {
+      this.props.dispatch(clearSentDraft(this.draftGeneration, bucket, key, sentText))
+      this.flushDrafts()
+    }
+    if (!this.alive || this.draftGeneration !== settingsGeneration()) return
+    if (epoch !== this.draftEpoch || this.messageText !== sentText) {
+      this.props.onSend(true)
       return
     }
     this.messageText = ''
-    this.persistOpenDraft()
-    flushMessageDrafts().catch(() => undefined)
     this.clearKeyboardSync()
     this.setState({
       isFetching: false,
@@ -705,8 +711,7 @@ export class MessageBoxDialog extends Component<Props> {
   }
 
   dismissDialog() {
-    this.persistOpenDraft()
-    flushMessageDrafts().catch(() => undefined)
+    this.flushDrafts()
     this.clearKeyboardSync()
     this.setState({ isDialogVisible: false, keyboardVisible: false, keyboardHeight: 0 })
     typeof this.props.onDismiss === 'function' && this.props.onDismiss()

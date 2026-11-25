@@ -4,7 +4,7 @@ import { invalidateDiscussionCache, readCachedDiscussion } from '../src/lib/disc
 import { clearAccountStorage, settingsGeneration } from '../src/settings/persistence'
 import {
   discussionContentPublished, discussionLoadFinished, discussionLoadProgressed, discussionLoadStarted,
-  discussionOlderPageRecorded, discussionPageClosed, discussionPageOpened, selectDiscussionPage,
+  discussionOlderPageRecorded, discussionPageClosed, discussionPageOpened, discussionPostChanged, selectDiscussionPage,
 } from '../src/store/discussionPages'
 import { sessionPhaseChanged } from '../src/store/session'
 import { createAppStore } from '../src/store/store'
@@ -20,8 +20,8 @@ const nestedRequest = { scope: nested, id: 'replies' }
 it('keeps requests and posts independent across two routes for the same discussion', () => {
   const store = createAppStore()
   const page = (scope: string) => selectDiscussionPage(store.getState(), scope)
-  store.dispatch(discussionPageOpened(main))
-  store.dispatch(discussionPageOpened(nested))
+  store.dispatch(discussionPageOpened({ scope: main, discussionId: '15' }))
+  store.dispatch(discussionPageOpened({ scope: nested, discussionId: '15' }))
   store.dispatch(discussionLoadStarted(older))
   store.dispatch(discussionLoadStarted(nestedRequest))
   store.dispatch(discussionContentPublished({ scope: nested, requestId: nestedRequest.id, posts: [{ id: 33 }] }))
@@ -41,7 +41,7 @@ it('keeps requests and posts independent across two routes for the same discussi
 it('ignores page results, progress and pagination from a superseded load or logged-out session', () => {
   const store = createAppStore()
   const page = () => selectDiscussionPage(store.getState(), main)
-  store.dispatch(discussionPageOpened(main))
+  store.dispatch(discussionPageOpened({ scope: main, discussionId: '15' }))
   store.dispatch(discussionLoadStarted(older))
   store.dispatch(discussionLoadStarted({ ...filtered, reset: true }))
   const active = page()
@@ -59,7 +59,7 @@ it('ignores page results, progress and pagination from a superseded load or logg
 
 it('can recalculate layouts and unread flags without mutating stored posts', () => {
   const store = createAppStore()
-  store.dispatch(discussionPageOpened(main))
+  store.dispatch(discussionPageOpened({ scope: main, discussionId: '15' }))
   store.dispatch(discussionContentPublished({
     scope: main,
     posts: [{ id: 40, new: false, parsed: { height: 100 } }, { id: 39, new: true }],
@@ -71,6 +71,31 @@ it('can recalculate layouts and unread flags without mutating stored posts', () 
   expect(updated.map(post => post.new)).toEqual([true, false])
   expect(original.map(post => post.new)).toEqual([false, true])
   expect(original[0].parsed.height).toBe(100)
+})
+
+it('updates other open screens and retains mutations when a page request completes', () => {
+  const store = createAppStore()
+  const posts = [
+    { id: 40, rating: 0, parsed: { height: 80, offset: 80 } },
+    { id: 39, parsed: { height: 120, offset: 200 } },
+    { id: 38, parsed: { height: 100, offset: 300 } },
+  ]
+  store.dispatch(discussionPageOpened({ scope: main, discussionId: '15' }))
+  store.dispatch(discussionPageOpened({ scope: nested, discussionId: '15' }))
+  store.dispatch(discussionPageOpened({ scope: 'other', discussionId: '16' }))
+  store.dispatch(discussionContentPublished({ scope: main, posts }))
+  store.dispatch(discussionContentPublished({ scope: nested, posts: [], header: [posts[0]] }))
+  store.dispatch(discussionContentPublished({ scope: 'other', posts }))
+  store.dispatch(discussionLoadStarted(older))
+  store.dispatch(discussionPostChanged({ discussionId: '15', postId: '40', patch: { rating: 1 } }))
+  store.dispatch(discussionPostChanged({ discussionId: '15', postId: 39, patch: null }))
+  store.dispatch(discussionContentPublished({ scope: main, requestId: older.id, posts }))
+  expect(selectDiscussionPage(store.getState(), main)?.posts).toEqual([
+    { id: 40, rating: 1, parsed: { height: 80, offset: 80 } },
+    { id: 38, parsed: { height: 100, offset: 180 } },
+  ])
+  expect(selectDiscussionPage(store.getState(), nested)?.header[0].rating).toBe(1)
+  expect(selectDiscussionPage(store.getState(), 'other')?.posts).toBe(posts)
 })
 
 describe('discussion page cache', () => {

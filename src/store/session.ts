@@ -15,6 +15,7 @@ const session = createSlice({
 })
 
 export type SessionRuntime = {
+  draftFlushTimer?: ReturnType<typeof setTimeout>
   client?: Nyx
   bootstrap?: Promise<void>
   stopUnreadCounts?: () => void

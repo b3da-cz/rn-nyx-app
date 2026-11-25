@@ -187,7 +187,8 @@ export class PostHeaderComponent extends Component<Props> {
   async deletePost(post) {
     const res = await confirm(t('confirm'), `${t('delete.post')}?`)
     if (res) {
-      await this.props.nyx.api.deletePost(post.discussion_id, post.id)
+      const result = await this.props.nyx.api.deletePost(post.discussion_id, post.id)
+      if (result?.error) return
       this.toggleButtons(false)
       this.props.onDelete(post.id)
     }

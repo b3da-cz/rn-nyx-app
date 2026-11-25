@@ -1,13 +1,14 @@
 import { consumeLocalLastRead, hydrateLocalLastRead, toggleLocalLastRead } from '../store/localLastReadActions'
 import { nanoid } from '@reduxjs/toolkit'
 import { loadDiscussionPage, readDiscussionPageCache, writeDiscussionPage } from '../discussions/discussionPageCache'
-import { copyDiscussionPosts, withDiscussionUnreadFlags } from '../discussions/discussionPostLayout'
+import { applyDiscussionPostChanges, copyDiscussionPosts, withDiscussionUnreadFlags } from '../discussions/discussionPostLayout'
 import { runSettingsOperation, settingsGeneration } from '../settings/persistence'
 import {
   discussionContentPublished, discussionLoadFinished, discussionLoadProgressed, discussionLoadStarted, discussionOlderMissCleared,
-  discussionOlderPageRecorded, discussionPageClosed, discussionPageOpened, type DiscussionRequest,
+  discussionOlderPageRecorded, discussionPostChanged, discussionPageClosed, discussionPageOpened, type DiscussionRequest,
   emptyDiscussionPage,
 } from '../store/discussionPages'
+import { deleteDiscussionPost } from '../store/discussionPostActions'
 import type { AppDispatch } from '../store/store'
 import type { SharedData } from '../lib/shareReceiver'
 import { getLlmCredentials } from '../settings/persistence'
@@ -35,7 +36,6 @@ import {
   eventDetailContentKey,
   exactCachedPosts,
   findCachedDiscussion,
-  forgetCachedPost,
   putCachedDiscussion,
   syncCachedPosts,
   updateDiscussionCache,
@@ -186,7 +186,7 @@ export class DiscussionView extends Component<Props> {
   }
 
   componentDidMount() {
-    this.props.dispatch(discussionPageOpened(this.props.scope))
+    this.props.dispatch(discussionPageOpened({ scope: this.props.scope, discussionId: String(this.props.id) }))
     this.markDiscussionVisited()
     this.config = this.mainContext.config
     this.nyx = this.mainContext.nyx
@@ -683,8 +683,10 @@ export class DiscussionView extends Component<Props> {
         )
       if (this.discussionCacheOn() && (!fromCache || hadMissingCachedLayouts)) {
         const pageIds = new Set((filteredPosts || []).map(post => String(post.id)))
-        const pagePosts = nextPosts.filter(post => pageIds.has(String(post.id)))
-        writeDiscussionPage(generation, discussionId, pageKey, res, pagePosts, header, this.mainContext?.config?.discussionCacheLimit)
+        const changes = this.props.readPage()?.changesDuringLoad || []
+        const pagePosts = applyDiscussionPostChanges(nextPosts.filter(post => pageIds.has(String(post.id))), changes)
+        const cacheHeader = header ? applyDiscussionPostChanges(header, changes) : undefined
+        writeDiscussionPage(generation, discussionId, pageKey, res, pagePosts, cacheHeader, this.mainContext?.config?.discussionCacheLimit)
           .catch(e => console.warn(e))
       }
       return res?.posts?.length || 0
@@ -779,7 +781,7 @@ export class DiscussionView extends Component<Props> {
       })
       this.onDiscussionFetched(title)
       if (this.discussionCacheOn()) {
-        writeDiscussionPage(generation, discussionId, 'board', res, board, undefined, this.mainContext?.config?.discussionCacheLimit)
+        writeDiscussionPage(generation, discussionId, 'board', res, this.posts, undefined, this.mainContext?.config?.discussionCacheLimit)
           .catch(e => console.warn(e))
       }
     } catch (e) {
@@ -971,19 +973,8 @@ export class DiscussionView extends Component<Props> {
     this.persistPostLayouts(this.posts)
   }
 
-  onPostDelete(postId) {
-    if (!this.props.readPage()) return
-    const posts = this.posts.filter(p => p.id != postId)
-    this.publishPosts(assignPostOffsets(copyDiscussionPosts(posts)))
-    const discussionId = this.state.discussionId || this.props.id
-    const generation = settingsGeneration()
-    runSettingsOperation(async () => {
-      if (generation !== settingsGeneration()) return
-      await updateDiscussionCache(store => {
-        const entry = findCachedDiscussion(store, discussionId)
-        return entry ? putCachedDiscussion(store, forgetCachedPost(entry, postId)) : store
-      })
-    }).catch(e => console.warn(e))
+  onPostDelete(postId: string | number) {
+    this.props.dispatch(deleteDiscussionPost(this.props.scope, postId))
   }
 
   showMsgBox() {
@@ -998,43 +989,38 @@ export class DiscussionView extends Component<Props> {
     this.setState({ isSubmenuVisible: false, isMsgBoxVisible: true })
   }
 
+  patchPost(postId: string | number, patch: Record<string, unknown>) {
+    if (postId == null || !this.props.readPage()) return
+    this.props.dispatch(discussionPostChanged({ discussionId: String(this.props.id), postId, patch }))
+  }
+
+  reloadPostLocation(location?: string) {
+    if (!this.props.readPage()) return
+    if (location === 'home') void this.fetchDiscussionBoard()
+    if (location === 'header') void this.reloadDiscussionLatest().catch(() => undefined)
+  }
+
   onPostRated(updatedPost) {
-    if (updatedPost?.error) {
+    if (!updatedPost || updatedPost.error) return
+    if (updatedPost.id == null || typeof updatedPost.rating !== 'number') {
+      this.reloadPostLocation(updatedPost.location)
       return
     }
-    if (updatedPost?.location === 'home') {
-      this.fetchDiscussionBoard()
-    } else if (updatedPost?.location === 'header') {
-      this.reloadDiscussionLatest()
-    } else {
-      const previous = this.posts.find(p => p.id === updatedPost.id)
-      if (!previous) return
-      const post = { ...previous }
-      post.my_rating = updatedPost.my_rating
-      post.rating = updatedPost.rating
-      const posts = getDistinctPosts([post], this.posts)
-      this.publishPosts(posts)
-    }
+    this.patchPost(updatedPost.id, { my_rating: updatedPost.my_rating, rating: updatedPost.rating })
   }
 
   onDiceRollOrPollVote(updatedPost) {
-    if (!updatedPost || updatedPost?.error) {
+    if (!updatedPost || updatedPost.error) return
+    const { id, content_raw, location } = updatedPost
+    if (id == null || !content_raw) {
+      this.reloadPostLocation(location)
       return
     }
-    if (updatedPost?.location === 'home') {
-      this.fetchDiscussionBoard()
-    } else if (updatedPost?.location === 'header') {
-      this.reloadDiscussionLatest()
-    } else {
-      const parsedPosts = parsePostsContent([updatedPost])
-      const posts = getDistinctPosts(parsedPosts, this.posts)
-      this.publishPosts(posts)
-    }
+    this.patchPost(id, { content_raw })
   }
 
-  onReminder(post, isReminder) {
-    const update = (item: any) => item.id === post.id ? { ...item, reminder: isReminder } : item
-    this.publishPosts(this.posts.map(update), this.header.map(update))
+  onReminder(post) {
+    this.patchPost(post.id, { reminder: !!post.reminder })
   }
 
   async onSetLastRead(post) {
@@ -1304,7 +1290,7 @@ export class DiscussionView extends Component<Props> {
   handlePostRated = updatedPost => this.onPostRated(updatedPost)
   handleDiceRoll = updatedPost => this.onDiceRollOrPollVote(updatedPost)
   handlePollVote = updatedPost => this.onDiceRollOrPollVote(updatedPost)
-  handleReminder = (post, isReminder) => this.onReminder(post, isReminder)
+  handleReminder = post => this.onReminder(post)
   handleSetLastRead = p => this.onSetLastRead(p)
   handlePostHeight = (postId, height) => this.onPostHeight(postId, height)
 
@@ -1476,14 +1462,15 @@ export class DiscussionView extends Component<Props> {
         {/*(todo avoid Portal if possible, esp. with TextInput child)*/}
         {/*<Portal>*/}
         <MessageBoxDialog
-          ref={r => (this.refMsgBoxDialog = r)}
+          dispatch={this.props.dispatch}
+          ref={r => { this.refMsgBoxDialog = r }}
           nyx={this.nyx!}
           params={{ discussionId: this.props.id }}
           isVisible={false}
           onDismiss={() => this.setState({ isSubmenuVisible: true, isMsgBoxVisible: false })}
-          onSend={() => {
-            this.setState({ isSubmenuVisible: true, isMsgBoxVisible: false })
-            this.reloadDiscussionLatest(true)
+          onSend={keepOpen => {
+            if (!keepOpen) this.setState({ isSubmenuVisible: true, isMsgBoxVisible: false })
+            void this.reloadDiscussionLatest(!keepOpen).catch(() => undefined)
           }}
         />
         {/*</Portal>*/}

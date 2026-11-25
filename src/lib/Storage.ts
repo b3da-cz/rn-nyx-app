@@ -1,5 +1,6 @@
 import { createMMKV, MMKV } from 'react-native-mmkv'
 import AsyncStorage from '@react-native-async-storage/async-storage'
+import type { MessageDraftStore } from './messageDrafts'
 import type { LocalLastReadStore } from './localLastRead'
 
 let mmkvInstance: MMKV | null = null
@@ -470,9 +471,9 @@ const setDiscussionListCache = async cache => {
   }
 }
 
-const getMessageDrafts = async () => get(StorageKeys.messageDrafts)
+const getMessageDrafts = async () => get(StorageKeys.messageDrafts, true)
 
-const setMessageDrafts = async drafts => set(StorageKeys.messageDrafts, drafts)
+const setMessageDrafts = async (drafts: MessageDraftStore) => set(StorageKeys.messageDrafts, drafts, true)
 
 const getLlmClubPrompt = async (discussionId: number | string): Promise<string> => {
   const store = (await get(StorageKeys.llmClubPrompts)) || {}

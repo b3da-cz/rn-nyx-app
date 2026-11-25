@@ -58,10 +58,7 @@ export function MailView({ navigation, shareId, composeUsername, composeAt }: Pr
 
   if (!nyx || !theme?.colors) return null
   const selectRecipient = (value: string) => dispatch(selectMailConversation(nyx, fontSize, value))
-  const reply = (username: string) => {
-    setReplyTo(username)
-    if (username !== recipient) void selectRecipient(username)
-  }
+  const reply = (username: string) => composer.current?.openMailReply(username)
   const showImages = (image: any) => {
     const reveal = (next: unknown) => dispatch(revealFeedImage(nyx, { key }, next, fontSize))
     void reveal(image)
@@ -111,11 +108,12 @@ export function MailView({ navigation, shareId, composeUsername, composeAt }: Pr
             onDiscussionDetailShow={(discussionId, postId) => navigation.push('discussion', { discussionId, postId })}
             onImage={showImages}
             onDelete={() => refresh(true)}
-            onReminder={(post, reminder) => dispatch(mailReminderChanged({ id: post.id, reminder }))}
+            onReminder={post => dispatch(mailReminderChanged({ id: post.id, reminder: !!post.reminder }))}
           />
         )}
       />
       <MessageBoxDialog
+        dispatch={dispatch}
         ref={composer}
         nyx={nyx}
         params={{ mailRecipient: recipient === 'all' ? '' : recipient }}

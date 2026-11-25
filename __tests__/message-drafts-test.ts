@@ -1,116 +1,79 @@
+import { clubDraftKey, mailDraftKey, normalizeMessageDrafts } from '../src/lib/messageDrafts'
+import { Storage } from '../src/lib/Storage'
+import { clearAccountStorage, settingsGeneration } from '../src/settings/persistence'
 import {
-  applyMailRecipientChange,
-  clubDraftKey,
-  emptyMessageDrafts,
-  flushMessageDrafts,
-  mailDraftKey,
-  normalizeMessageDrafts,
-  readDraft,
-  readMessageDraft,
-  rememberDraft,
-  resetMessageDraftMemory,
-  switchMailDraft,
-  writeDraft,
-} from '../src/lib/messageDrafts'
+  cancelDraftFlush, clearSentDraft, flushMessageDrafts, hydrateMessageDrafts, openMailDraft, rememberDraft,
+} from '../src/store/messageDraftActions'
+import { selectMessageDraft } from '../src/store/messageDrafts'
+import { sessionPhaseChanged, type SessionRuntime } from '../src/store/session'
+import { createAppStore } from '../src/store/store'
 
-jest.mock('../src/lib/Storage', () => ({
-  Storage: {
-    getMessageDrafts: jest.fn(async () => null),
-    setMessageDrafts: jest.fn(async () => undefined),
-  },
-}))
+jest.mock('@react-navigation/native', () => ({}))
 
-describe('message draft keys', () => {
-  it('keeps a club id and a mail username apart', () => {
-    expect(clubDraftKey(12)).toBe('12')
-    expect(clubDraftKey('8')).toBe('8')
-    expect(clubDraftKey(0)).toBe('')
-    expect(clubDraftKey(null)).toBe('')
-    expect(mailDraftKey(' pepa ')).toBe('PEPA')
-    expect(mailDraftKey('')).toBe('')
-  })
+beforeEach(async () => { await clearAccountStorage() })
 
-  it('drops a blank draft and keeps the other one', () => {
-    const club = writeDraft({}, '4', 'text do klubu')
-    const mail = writeDraft({}, 'PEPA', 'soukromě')
-    expect(readDraft(writeDraft(club, '4', '   '), '4')).toBe('')
-    expect(readDraft(mail, 'PEPA')).toBe('soukromě')
-    expect(normalizeMessageDrafts({ club: { '4': '  ' }, mail: { PEPA: 'a' }, extra: 1 })).toEqual({
-      club: {},
-      mail: { PEPA: 'a' },
-    })
+it('separates club keys from canonical mail usernames and drops blank drafts', () => {
+  expect(clubDraftKey(12)).toBe('12')
+  expect(clubDraftKey(0)).toBe('')
+  expect(mailDraftKey(' pepa ')).toBe('PEPA')
+  expect(normalizeMessageDrafts({ club: { '4': '  ' }, mail: { PEPA: 'a' }, extra: 1 })).toEqual({
+    club: {}, mail: { PEPA: 'a' },
   })
 })
 
-describe('mail recipient change', () => {
-  const stored = { PEPA: 'rozepsáno Pepovi', KAREL: 'Karlovi' }
+it('merges edits and deletions made before hydration with the existing drafts on disk', async () => {
+  await Storage.setMessageDrafts({ club: { '15': 'old', '16': 'keep' }, mail: { PEPA: 'Pepa', KAREL: 'Karel' } })
+  const generation = settingsGeneration()
+  const store = createAppStore()
+  store.dispatch(rememberDraft(generation, 'club', '15', 'updated'))
+  store.dispatch(rememberDraft(generation, 'mail', 'PEPA', ' '))
+  await store.dispatch(flushMessageDrafts(generation))
 
-  it('shows the saved text when the username is chosen and the field is empty', () => {
-    const applied = applyMailRecipientChange({
-      drafts: stored,
-      previousUsername: '',
-      nextUsername: 'pepa',
-      currentText: '',
-    })
-    expect(applied.text).toBe('rozepsáno Pepovi')
-    expect(applied.drafts.PEPA).toBe('rozepsáno Pepovi')
-    expect(applied.drafts.KAREL).toBe('Karlovi')
-  })
-
-  it('stores the previous username before opening the next draft', () => {
-    const applied = applyMailRecipientChange({
-      drafts: stored,
-      previousUsername: 'PEPA',
-      nextUsername: 'karel',
-      currentText: 'ještě něco',
-    })
-    expect(applied.drafts.PEPA).toBe('ještě něco')
-    expect(applied.text).toBe('Karlovi')
-  })
-
-  it('keeps text typed before any username is chosen', () => {
-    const applied = applyMailRecipientChange({
-      drafts: stored,
-      previousUsername: undefined,
-      nextUsername: 'PEPA',
-      currentText: 'nový text',
-    })
-    expect(applied.text).toBe('nový text')
-    expect(applied.drafts.PEPA).toBe('nový text')
-  })
-
-  it('removes a draft that was cleared', () => {
-    const applied = applyMailRecipientChange({
-      drafts: stored,
-      previousUsername: 'PEPA',
-      nextUsername: '',
-      currentText: ' ',
-    })
-    expect(applied.text).toBe('')
-    expect(applied.drafts.PEPA).toBeUndefined()
+  const restarted = createAppStore()
+  await restarted.dispatch(hydrateMessageDrafts(generation))
+  expect(restarted.getState().messageDrafts.drafts).toEqual({
+    club: { '15': 'updated', '16': 'keep' }, mail: { KAREL: 'Karel' },
   })
 })
 
-describe('message draft memory', () => {
-  const { Storage } = require('../src/lib/Storage')
+it('switches recipients quickly without carrying a previous recipient’s draft over', async () => {
+  await Storage.setMessageDrafts({ club: {}, mail: { PEPA: 'Pepa', KAREL: 'Karel' } })
+  const generation = settingsGeneration()
+  const { dispatch } = createAppStore()
+  await dispatch(hydrateMessageDrafts(generation))
+  expect(dispatch(openMailDraft(generation, '', 'pepa', ''))).toBe('Pepa')
+  dispatch(rememberDraft(generation, 'mail', 'PEPA', 'new Pepa'))
+  expect(dispatch(openMailDraft(generation, 'PEPA', 'karel', 'new Pepa'))).toBe('Karel')
+  expect(dispatch(openMailDraft(generation, 'KAREL', 'PEPA', 'Karel'))).toBe('new Pepa')
+  expect(dispatch(openMailDraft(generation, '', 'ada', 'typed before picking'))).toBe('typed before picking')
+  await dispatch(flushMessageDrafts(generation))
+})
 
-  beforeEach(() => {
-    resetMessageDraftMemory()
-    Storage.setMessageDrafts.mockClear()
-  })
+it('clears only the text that was sent, preserving newer edits and other conversations', async () => {
+  const generation = settingsGeneration()
+  const store = createAppStore()
+  store.dispatch(rememberDraft(generation, 'mail', 'PEPA', 'new text'))
+  store.dispatch(rememberDraft(generation, 'mail', 'KAREL', 'for Karel'))
+  store.dispatch(clearSentDraft(generation, 'mail', 'PEPA', 'older text'))
+  expect(selectMessageDraft(store.getState(), 'mail', 'PEPA')).toBe('new text')
+  store.dispatch(clearSentDraft(generation, 'mail', 'PEPA', 'new text'))
+  await store.dispatch(flushMessageDrafts(generation))
+  expect(await Storage.getMessageDrafts()).toEqual({ club: {}, mail: { KAREL: 'for Karel' } })
+})
 
-  it('remembers a club draft and a mail draft in one store', async () => {
-    rememberDraft('club', clubDraftKey(15), 'v klubu')
-    const text = switchMailDraft(undefined, 'fuxo', '')
-    expect(text).toBe('')
-    switchMailDraft('fuxo', 'fuxo', 'mail text')
-    rememberDraft('mail', 'FUXO', 'mail text')
-    await flushMessageDrafts()
-    expect(Storage.setMessageDrafts).toHaveBeenCalledWith({
-      club: { '15': 'v klubu' },
-      mail: { FUXO: 'mail text' },
-    })
-    expect(readMessageDraft('club', '15')).toBe('v klubu')
-    expect(emptyMessageDrafts()).toEqual({ club: {}, mail: {} })
-  })
+it('rejects stale editor writes after logout and clears the persisted drafts', async () => {
+  const runtime: SessionRuntime = {}
+  const store = createAppStore(runtime)
+  const generation = settingsGeneration()
+  store.dispatch(rememberDraft(generation, 'club', '15', 'old account'))
+  await store.dispatch(flushMessageDrafts(generation))
+  const clearing = clearAccountStorage()
+  store.dispatch(sessionPhaseChanged('signingOut'))
+  cancelDraftFlush(runtime)
+  await clearing
+  store.dispatch(sessionPhaseChanged('signedIn'))
+  store.dispatch(rememberDraft(generation, 'club', '15', 'stale editor'))
+  await store.dispatch(flushMessageDrafts(generation))
+  expect(selectMessageDraft(store.getState(), 'club', '15')).toBe('')
+  expect(await Storage.getMessageDrafts()).toBeNull()
 })

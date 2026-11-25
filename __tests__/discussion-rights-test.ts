@@ -1,3 +1,7 @@
+import type { Nyx } from '../src/lib/Nyx'
+import { discussionRightsClosed, discussionRightsOpened, discussionRightsRowKey, selectDiscussionRights } from '../src/store/discussionRights'
+import { editDiscussionRights, loadDiscussionRights } from '../src/store/discussionRightsActions'
+import { createAppStore } from '../src/store/store'
 import {
   applyRightsResponse,
   clampDiscussionDays,
@@ -11,6 +15,8 @@ import {
   rightsTableCell,
   searchMatchRanges,
 } from '../src/lib/discussionRights'
+
+jest.mock('@react-navigation/native', () => ({}))
 
 const PAGE = `
 <section id=discussion-rights class="is first-column-icons" data-discussion-type="discussion"><header>přístupová práva</header><main><table><thead><tr><th> <th>přezdívka</thead>
@@ -258,4 +264,46 @@ describe('rightsLogLabel', () => {
     expect(rightsLogLabel('zmena prav', 'správa nástěnky')).toBe('správa nástěnky')
     expect(rightsLogLabel('právo zápisu', 'správa nástěnky')).toBe('právo zápisu')
   })
+})
+
+it('shares rights between two screens and rolls back a rejected optimistic change', async () => {
+  const setDiscussionRight = jest.fn()
+  const getDiscussionRightsPage = jest.fn().mockResolvedValue(EDITABLE)
+  const client = { api: { getDiscussionRightsPage, setDiscussionRight } } as unknown as Nyx
+  const store = createAppStore({ client })
+  store.dispatch(discussionRightsOpened('15'))
+  await store.dispatch(loadDiscussionRights('15'))
+  store.dispatch(discussionRightsOpened('15'))
+  const entry = () => selectDiscussionRights(store.getState(), '15')
+  const row = discussionRightsRowKey(entry().page.rows[1])
+  let reject = (_error: Error) => {}
+  setDiscussionRight.mockReturnValueOnce(new Promise((_, fail) => { reject = fail }))
+  const change = store.dispatch(editDiscussionRights('15', { type: 'toggle', row, right: 'write' }))
+  expect(entry().page.rows[1].rights.write).toBe(true)
+  await expect(store.dispatch(editDiscussionRights('15', { type: 'toggle', row, right: 'write' }))).resolves.toBe(false)
+  reject(new Error('offline'))
+  await expect(change).resolves.toBe(false)
+  expect(entry().page.rows[1].rights.write).toBe(false)
+  expect(entry().operation).toBeNull()
+  store.dispatch(discussionRightsClosed('15'))
+  expect(entry().page.rows).not.toHaveLength(0)
+  store.dispatch(discussionRightsClosed('15'))
+  expect(entry().page.rows).toHaveLength(0)
+})
+
+it('ignores a stale rights response after the last viewer closes the page', async () => {
+  let respond = (_html: string) => {}
+  const getDiscussionRightsPage = jest.fn()
+    .mockReturnValueOnce(new Promise(resolve => { respond = resolve }))
+    .mockResolvedValueOnce(PAGE)
+  const client = { api: { getDiscussionRightsPage } } as unknown as Nyx
+  const store = createAppStore({ client })
+  store.dispatch(discussionRightsOpened('15'))
+  const older = store.dispatch(loadDiscussionRights('15'))
+  store.dispatch(discussionRightsClosed('15'))
+  store.dispatch(discussionRightsOpened('15'))
+  await store.dispatch(loadDiscussionRights('15'))
+  respond(EDITABLE)
+  await older
+  expect(selectDiscussionRights(store.getState(), '15').page.canEdit).toBe(false)
 })
