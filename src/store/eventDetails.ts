@@ -6,6 +6,7 @@ import type { RootState } from './store'
 type EventDetail = {
   detail?: EventDetailData
   revision?: string
+  networkReadOrder?: number
   operation?: 'reload' | 'attendance'
 }
 
@@ -19,12 +20,14 @@ const eventDetails = createSlice({
       key: string
       detail: EventDetailData
       revision?: string
+      order: number
       fromCache: boolean
     }>) => {
-      const { key, revision, detail, fromCache } = payload
+      const { key, revision, detail, order, fromCache } = payload
       const entry = state[key]
       if (entry?.operation || entry?.revision !== revision || (fromCache && entry?.detail)) return
-      state[key] = { detail, revision }
+      if (entry?.networkReadOrder !== undefined && order <= entry.networkReadOrder) return
+      state[key] = { detail, revision, networkReadOrder: fromCache ? undefined : order }
     },
     eventDetailStarted: (state, { payload }: PayloadAction<{
       key: string

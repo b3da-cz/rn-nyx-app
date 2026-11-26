@@ -4,7 +4,7 @@ import { defaultEventFilters, type EventDetailData } from '../src/lib/events'
 import { eventsCacheKey, rememberEventsQuery } from '../src/lib/feedCache'
 import type { Nyx } from '../src/lib/Nyx'
 import { Storage } from '../src/lib/Storage'
-import { readEventDetailRevision, reloadEventAttendees, setEventAttendance } from '../src/store/eventDetailActions'
+import { beginEventDetailRead, reloadEventAttendees, setEventAttendance } from '../src/store/eventDetailActions'
 import { eventDetailReceived, selectEventDetail } from '../src/store/eventDetails'
 import { loadEventTimeline, loadEventTimelineDay } from '../src/store/eventTimelineActions'
 import { selectEventTimeline } from '../src/store/eventTimeline'
@@ -108,9 +108,11 @@ it('deduplicates timeline day requests and ignores a day response after a timeli
 it('keeps attendance optimistic, rolls back errors and rejects stale page details', async () => {
   const { store, getDiscussion, setEventAttendance: save } = openEvents()
   const detail: EventDetailData = { name: 'First', parsed: null, images: [], going: 0, interested: 0, myAttendance: 'none', attendees: [] }
-  store.dispatch(eventDetailReceived({ key: '1', detail, fromCache: false }))
-  store.dispatch(eventDetailReceived({ key: '2', detail: { ...detail, name: 'Second' }, fromCache: false }))
-  const olderRevision = store.dispatch(readEventDetailRevision('1'))
+  const publish = (key: string, data: EventDetailData) =>
+    store.dispatch(eventDetailReceived({ ...store.dispatch(beginEventDetailRead(key)), detail: data, fromCache: false }))
+  publish('1', detail)
+  publish('2', { ...detail, name: 'Second' })
+  const olderRead = store.dispatch(beginEventDetailRead('1'))
   const rejected = deferred<{ error: string }>()
   save.mockReturnValueOnce(rejected.promise).mockResolvedValueOnce({})
   getDiscussion.mockResolvedValue({ discussion_common: {
@@ -127,11 +129,26 @@ it('keeps attendance optimistic, rolls back errors and rejects stale page detail
   const pending = store.dispatch(setEventAttendance('1', 'going'))
   await store.dispatch(reloadEventAttendees('1'))
   await pending
-  store.dispatch(eventDetailReceived({ key: '1', detail, revision: olderRevision, fromCache: false }))
+  store.dispatch(eventDetailReceived({ ...olderRead, detail, fromCache: false }))
   expect(selectEventDetail(store.getState(), '1')?.detail).toMatchObject({ name: 'Updated', myAttendance: 'going' })
   expect(selectEventDetail(store.getState(), '2')?.detail?.name).toBe('Second')
   expect(getDiscussion).toHaveBeenCalledTimes(1)
 
   store.dispatch(sessionPhaseChanged('signingOut'))
   expect(selectEventDetail(store.getState(), '1')).toBeUndefined()
+})
+
+it.each([false, true])('orders live event detail above older responses and cache (fromCache: %s)', fromCache => {
+  const { store } = openEvents()
+  const key = '1'
+  const older = store.dispatch(beginEventDetailRead(key))
+  const newer = store.dispatch(beginEventDetailRead(key))
+  const detail: EventDetailData = { name: 'Event', parsed: null, images: [], going: 0, interested: 0, myAttendance: 'none', attendees: [] }
+
+  store.dispatch(eventDetailReceived({ ...newer, detail, fromCache }))
+  store.dispatch(eventDetailReceived({
+    ...older, detail: { ...detail, going: 1, myAttendance: 'going' }, fromCache: false,
+  }))
+
+  expect(selectEventDetail(store.getState(), key)?.detail?.myAttendance).toBe(fromCache ? 'going' : 'none')
 })

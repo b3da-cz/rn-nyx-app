@@ -6,8 +6,12 @@ import { eventDetailSettled, eventDetailStarted, selectEventDetail } from './eve
 import type { SessionRuntime } from './session'
 import type { AppDispatch, RootState } from './store'
 
-export const readEventDetailRevision = (key: string) =>
-  (_dispatch: AppDispatch, getState: () => RootState) => selectEventDetail(getState(), key)?.revision
+export const beginEventDetailRead = (key: string) =>
+  (_dispatch: AppDispatch, getState: () => RootState, runtime: SessionRuntime) => {
+    const order = (runtime.eventDetailReadOrder ?? 0) + 1
+    runtime.eventDetailReadOrder = order
+    return { key, order, revision: selectEventDetail(getState(), key)?.revision }
+  }
 
 async function fetchEventDetail(nyx: Nyx, key: string) {
   const response = await nyx.api.getDiscussion(key)

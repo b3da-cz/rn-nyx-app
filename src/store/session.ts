@@ -16,6 +16,7 @@ const session = createSlice({
 
 export type SessionRuntime = {
   eventAttendance?: Map<string, Promise<void>>
+  eventDetailReadOrder?: number
   draftFlushTimer?: ReturnType<typeof setTimeout>
   client?: Nyx
   bootstrap?: Promise<void>

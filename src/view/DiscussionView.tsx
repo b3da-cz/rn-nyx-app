@@ -1,5 +1,5 @@
 import { DiscussionEventDetail } from '../component/DiscussionEventDetail'
-import { readEventDetailRevision } from '../store/eventDetailActions'
+import { beginEventDetailRead } from '../store/eventDetailActions'
 import { eventDetailReceived } from '../store/eventDetails'
 import { consumeLocalLastRead, hydrateLocalLastRead, toggleLocalLastRead } from '../store/localLastReadActions'
 import { nanoid } from '@reduxjs/toolkit'
@@ -527,7 +527,7 @@ export class DiscussionView extends Component<Props> {
     const progress = this.trackLoad(request)
     if (opts.request) progress(event)
     const eventKey = String(this.props.id)
-    const eventRevision = this.props.dispatch(readEventDetailRevision(eventKey))
+    const eventRead = this.props.dispatch(beginEventDetailRead(eventKey))
     const generation = settingsGeneration()
     let servedFromCache = false
     this.props.nyx?.holdErrors()
@@ -559,7 +559,7 @@ export class DiscussionView extends Component<Props> {
       }
       if (res?.discussion_common && !res.error && discussionId === eventKey) {
         const detail = toEventDetail(res.discussion_common)
-        if (detail) this.props.dispatch(eventDetailReceived({ key: eventKey, detail, revision: eventRevision, fromCache }))
+        if (detail) this.props.dispatch(eventDetailReceived({ ...eventRead, detail, fromCache }))
       }
       if (!res?.posts?.length) {
         return res && !res.error ? 0 : -1
