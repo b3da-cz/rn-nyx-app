@@ -28,15 +28,25 @@ async function readFilters() {
 
 export const hydrateSettings = () => (dispatch: AppDispatch, getState: () => RootState) => runSettingsOperation(async () => {
   const generation = settingsGeneration()
+  const [config, filters, blockedUsers] = await Promise.allSettled([
+    Storage.getConfig(), Storage.getFilters(), Storage.getBlockedUsers(),
+  ])
+  if (generation !== settingsGeneration()) return selectSettings(getState())
+  if (filters.status === 'rejected' || blockedUsers.status === 'rejected') {
+    console.warn('Failed to load content filters')
+  }
+  dispatch(filtersLoaded({
+    filters: filters.status === 'fulfilled' && Array.isArray(filters.value) ? filters.value : [],
+    blockedUsers: blockedUsers.status === 'fulfilled' && Array.isArray(blockedUsers.value) ? blockedUsers.value : [],
+  }))
   try {
-    const [stored, filters] = await Promise.all([Storage.getConfig(), readFilters()])
-    if (generation !== settingsGeneration()) return selectSettings(getState())
+    if (config.status === 'rejected') throw config.reason
+    const stored = config.value
     const migrated = stored ? migrateStoredSettings(stored) : undefined
     if (stored && migrated !== stored) {
       await Storage.setConfig(migrated).catch(() => console.warn('Failed to migrate settings'))
     }
     if (generation !== settingsGeneration()) return selectSettings(getState())
-    dispatch(filtersLoaded(filters))
     return publishSettings(dispatch, migrated)
   } catch {
     console.warn('Failed to load settings')

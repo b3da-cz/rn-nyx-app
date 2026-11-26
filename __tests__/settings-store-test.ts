@@ -71,6 +71,23 @@ it('merges concurrent theme, language and FCM changes and rehydrates them after 
   expect(await Storage.getConfig()).toHaveProperty('fcmToken', 'device-token')
 })
 
+it.each(['getFilters', 'getBlockedUsers'] as const)('loads the fingerprint setting when %s fails', async read => {
+  await Storage.setConfig({ isFingerprintLockEnabled: true })
+  await Storage.setFilters(['phrase'])
+  await Storage.setBlockedUsers(['user'])
+  jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+  jest.spyOn(Storage, read).mockRejectedValueOnce(new Error('read failed'))
+
+  const store = createAppStore()
+  const config = await store.dispatch(hydrateSettings())
+
+  expect(config).toMatchObject({ isLoaded: true, isFingerprintLockEnabled: true })
+  expect(store.getState().settings).toMatchObject({
+    filters: read === 'getFilters' ? [] : ['phrase'],
+    blockedUsers: read === 'getBlockedUsers' ? [] : ['user'],
+  })
+})
+
 it('keeps the current configuration on a read or write failure and accepts a later save', async () => {
   const store = createAppStore()
   await store.dispatch(hydrateSettings())
