@@ -9,7 +9,7 @@ import { showGallery } from '../routes/showGallery'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { claimShare } from '../store/incomingShares'
 import { mailFeedKey, mailReminderChanged, selectFeed, selectMailConversations, selectMailRecipient } from '../store/feeds'
-import { loadMail, selectMailConversation } from '../store/mailActions'
+import { loadMail, refreshLatestMail, selectMailConversation } from '../store/mailActions'
 import { selectSettings } from '../store/settings'
 import { useSessionClient } from '../lib/SessionClientContext'
 import { useTheme } from '../lib/Theme'
@@ -59,6 +59,7 @@ export function MailView({ navigation, shareId, composeUsername, composeAt }: Pr
   }, [dispatch, focused, shareId])
 
   if (!nyx || !theme?.colors) return null
+  const refreshAfterWrite = () => { void dispatch(refreshLatestMail(nyx, fontSize)) }
   const selectRecipient = (value: string) => dispatch(selectMailConversation(nyx, fontSize, value))
   const reply = (username: string) => composer.current?.openMailReply(username)
   const showImages = (image: any) => {
@@ -107,7 +108,7 @@ export function MailView({ navigation, shareId, composeUsername, composeAt }: Pr
             onReply={(_discussionId, _postId, username) => reply(username || item.username)}
             onDiscussionDetailShow={(discussionId, postId) => navigation.push('discussion', { discussionId, postId })}
             onImage={showImages}
-            onDelete={() => refresh(true)}
+            onDelete={refreshAfterWrite}
             onReminder={post => dispatch(mailReminderChanged({ id: post.id, reminder: !!post.reminder }))}
           />
         )}
@@ -120,7 +121,7 @@ export function MailView({ navigation, shareId, composeUsername, composeAt }: Pr
         fabBackgroundColor={theme.colors.secondary}
         fabIcon="email"
         isVisible={focused}
-        onSend={() => refresh(true)}
+        onSend={refreshAfterWrite}
       />
     </View>
   )

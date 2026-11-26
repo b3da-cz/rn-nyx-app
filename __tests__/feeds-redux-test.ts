@@ -3,7 +3,7 @@ import type { Nyx } from '../src/lib/Nyx'
 import { invalidateFeedCache, updateFeedCache } from '../src/lib/discussionCacheIo'
 import { rememberMailPage, rememberNotifications, rememberReminders } from '../src/lib/feedCache'
 import { mailFeedKey, selectCustomLists, selectFeed, selectMailConversations, selectMailRecipient } from '../src/store/feeds'
-import { loadMail, refreshIncomingMail, selectMailConversation } from '../src/store/mailActions'
+import { loadMail, refreshLatestMail, selectMailConversation } from '../src/store/mailActions'
 import { bindCustomLists } from '../src/store/customReminderBinding'
 import { createCustomReminderList, invalidateCustomReminderMemory } from '../src/lib/customReminders'
 import { loadReminders, removeReminder } from '../src/store/reminderActions'
@@ -74,7 +74,7 @@ it('supersedes an older refresh on push and ignores results after logout', async
   getMail.mockImplementationOnce(defer).mockResolvedValueOnce({ posts: [post(2)] })
   const first = store.dispatch(loadMail(client, 15))
   await pending
-  await store.dispatch(refreshIncomingMail(client, 15))
+  await store.dispatch(refreshLatestMail(client, 15))
   respond({ posts: [post(1)] })
   await first
   expect(ids(mailFeedKey('all'))).toEqual([2])
@@ -88,6 +88,25 @@ it('supersedes an older refresh on push and ignores results after logout', async
   respond({ posts: [post(3)] })
   await late
   expect(ids(mailFeedKey('all'))).toEqual([])
+})
+
+it('refreshes the inbox and selected conversation after a mail write during pagination', async () => {
+  const { store, client, getMail, ids } = openFeeds()
+  let finishPaging: (posts: ReturnType<typeof post>[]) => void = () => {}
+  getMail.mockResolvedValueOnce({ posts: [post(2), post(1)] })
+    .mockImplementationOnce(() => new Promise(resolve => { finishPaging = posts => resolve({ posts }) }))
+    .mockResolvedValueOnce({ posts: [post(3), post(1)] })
+    .mockResolvedValueOnce({ posts: [post(3), post(1)] })
+
+  await store.dispatch(selectMailConversation(client, 15, 'Alice'))
+  const paging = store.dispatch(loadMail(client, 15, { older: true }))
+  expect(getMail).toHaveBeenLastCalledWith('?user=Alice&order=older_than&from_id=1')
+  await store.dispatch(refreshLatestMail(client, 15))
+  finishPaging([post(0)])
+  await paging
+
+  expect(ids(mailFeedKey('all'))).toEqual([3, 1])
+  expect(ids(mailFeedKey('Alice'))).toEqual([3, 1])
 })
 
 it('restores notifications offline and replaces the cache view when Nyx responds', async () => {

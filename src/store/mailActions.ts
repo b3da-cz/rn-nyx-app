@@ -79,7 +79,7 @@ export const selectMailConversation = (nyx: Nyx, fontSize: number, recipient: st
     return dispatch(loadMail(nyx, fontSize, { recipient }))
   }
 
-export const refreshIncomingMail = (nyx: Nyx, fontSize: number) =>
+export const refreshLatestMail = (nyx: Nyx, fontSize: number) =>
   async (dispatch: AppDispatch, getState: () => RootState) => {
     const recipient = selectMailRecipient(getState())
     await Promise.all([
