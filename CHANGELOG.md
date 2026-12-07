@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.9
+- sjednocení pevných stylů dialogů pro výběr cíle sdílení a upomínky včetně výběru klubu
+
 ## 0.41.8
 - přesun pevných stylů záložek, historie, řádků diskuzí, záhlaví sekcí a přepínače hledání
 

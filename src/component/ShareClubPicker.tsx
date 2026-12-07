@@ -1,8 +1,9 @@
 import React, { FC, useEffect, useState } from 'react'
-import { ActivityIndicator, ScrollView, TextInput, View } from 'react-native'
+import { ActivityIndicator, ScrollView, StyleSheet, TextInput, View } from 'react-native'
 import { Text, TouchableRipple } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/Feather'
 import { Nyx, ShareClub, Theme, parseShareDiscussions, t } from '../lib'
+import { targetDialogStyles } from './targetDialogStyles'
 
 type Props = { nyx: Nyx; theme?: Theme; onSelectClub: (club: ShareClub) => void }
 
@@ -44,8 +45,8 @@ export const ShareClubPicker: FC<Props> = ({ nyx, theme, onSelectClub }) => {
   }
 
   const renderSectionHeader = (title: string) => (
-    <View style={{ backgroundColor: colors.tertiary || '#4a0e0e', height: 26, justifyContent: 'center', paddingHorizontal: 8, marginBottom: 2 }}>
-      <Text style={{ color: '#fff', fontSize: 11, fontWeight: 'bold', textTransform: 'uppercase' }}>{title}</Text>
+    <View style={[targetDialogStyles.sectionHeader, { backgroundColor: colors.tertiary || '#4a0e0e' }]}>
+      <Text style={[targetDialogStyles.sectionTitle, styles.sectionTitle]}>{title}</Text>
     </View>
   )
 
@@ -57,17 +58,18 @@ export const ShareClubPicker: FC<Props> = ({ nyx, theme, onSelectClub }) => {
       <TouchableRipple
         key={`${prefix}_${item.id}`}
         onPress={() => onSelectClub(item)}
-        style={{
-          backgroundColor: colors.row || colors.card || '#1a1b1d',
-          borderLeftWidth: 3,
-          borderLeftColor: borderColor,
-          paddingVertical: 9,
-          paddingHorizontal: 10,
-          marginBottom: 2,
-        }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text numberOfLines={1} style={{ flex: 1, color: textColor, fontSize: fontSizes.p }}>{item.name}</Text>
-          {isUnread && <Text style={{ color: textColor, fontSize: fontSizes.small, marginLeft: 8 }}>{String(item.unreadCount)}</Text>}
+        style={[
+          targetDialogStyles.choice,
+          targetDialogStyles.compactChoice,
+          { backgroundColor: colors.row || colors.card || '#1a1b1d', borderLeftColor: borderColor },
+        ]}>
+        <View style={styles.clubRow}>
+          <Text numberOfLines={1} style={[styles.clubName, { color: textColor, fontSize: fontSizes.p }]}>{item.name}</Text>
+          {isUnread && (
+            <Text style={[styles.unreadCount, { color: textColor, fontSize: fontSizes.small }]}>
+              {String(item.unreadCount)}
+            </Text>
+          )}
         </View>
       </TouchableRipple>
     )
@@ -76,19 +78,18 @@ export const ShareClubPicker: FC<Props> = ({ nyx, theme, onSelectClub }) => {
   const filteredHistory = searchPhrase.trim().length > 0 && searchResults.length === 0
     ? history.filter(h => h.name.toLowerCase().includes(searchPhrase.trim().toLowerCase()))
     : history
+  const noClubsStyle = [styles.noClubs, { color: colors.disabled }]
 
   return (
     <View>
       <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          backgroundColor: colors.background || '#161719',
-          borderBottomWidth: 2,
-          borderBottomColor: isFocused ? (colors.primary || '#d32f2f') : 'transparent',
-          paddingHorizontal: 8,
-          // marginBottom: 8,
-        }}>
+        style={[
+          styles.searchRow,
+          {
+            backgroundColor: colors.background || '#161719',
+            borderBottomColor: isFocused ? (colors.primary || '#d32f2f') : 'transparent',
+          },
+        ]}>
         <Icon name="search" size={15} color={isFocused ? (colors.primary || '#d32f2f') : colors.disabled} />
         <TextInput
           value={searchPhrase}
@@ -98,28 +99,28 @@ export const ShareClubPicker: FC<Props> = ({ nyx, theme, onSelectClub }) => {
           placeholder={t('share.searchClub') || 'Hledat klub...'}
           placeholderTextColor={colors.disabled}
           selectionColor={colors.primary}
-          style={{ flex: 1, height: 38, color: colors.text, paddingHorizontal: 8, fontSize: fontSizes.p }}
+          style={[styles.searchInput, { color: colors.text, fontSize: fontSizes.p }]}
         />
         {searchPhrase.length > 0 && (
-          <TouchableRipple onPress={() => handleSearch('')} style={{ padding: 4 }}>
+          <TouchableRipple onPress={() => handleSearch('')} style={targetDialogStyles.iconButton}>
             <Icon name="x" size={15} color={colors.disabled} />
           </TouchableRipple>
         )}
       </View>
-      <ScrollView style={{ maxHeight: 320 }} contentContainerStyle={{ marginTop: 3 }} keyboardShouldPersistTaps="handled">
+      <ScrollView style={styles.list} contentContainerStyle={styles.listContent} keyboardShouldPersistTaps="handled">
         {isSearching ? (
-          <ActivityIndicator size="small" color={colors.primary} style={{ marginVertical: 16 }} />
+          <ActivityIndicator size="small" color={colors.primary} style={styles.loading} />
         ) : searchPhrase.trim().length >= 3 ? (
           searchResults.length > 0 ? (
             <>{renderSectionHeader(t('share.searchResults') || 'Výsledky hledání')}{searchResults.map(c => renderItem(c, 's'))}</>
           ) : (
-            <Text style={{ color: colors.disabled, textAlign: 'center', marginVertical: 20 }}>{t('share.noClubs') || 'Žádné kluby nenalezeny'}</Text>
+            <Text style={noClubsStyle}>{t('share.noClubs') || 'Žádné kluby nenalezeny'}</Text>
           )
         ) : searchPhrase.trim().length > 0 ? (
           filteredHistory.length > 0 ? (
             <>{renderSectionHeader(t('share.recentClubs') || 'Poslední navštívené')}{filteredHistory.map(c => renderItem(c, 'fh'))}</>
           ) : (
-            <Text style={{ color: colors.disabled, textAlign: 'center', marginVertical: 20 }}>{t('share.noClubs') || 'Žádné kluby nenalezeny'}</Text>
+            <Text style={noClubsStyle}>{t('share.noClubs') || 'Žádné kluby nenalezeny'}</Text>
           )
         ) : history.length > 0 ? (
           <View>{renderSectionHeader(t('share.recentClubs') || 'Poslední navštívené')}{history.map(c => renderItem(c, 'h'))}</View>
@@ -128,3 +129,16 @@ export const ShareClubPicker: FC<Props> = ({ nyx, theme, onSelectClub }) => {
     </View>
   )
 }
+
+const styles = StyleSheet.create({
+  sectionTitle: { color: '#fff' },
+  clubRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  clubName: { flex: 1 },
+  unreadCount: { marginLeft: 8 },
+  searchRow: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 2, paddingHorizontal: 8 },
+  searchInput: { flex: 1, height: 38, paddingHorizontal: 8 },
+  list: { maxHeight: 320 },
+  listContent: { marginTop: 3 },
+  loading: { marginVertical: 16 },
+  noClubs: { textAlign: 'center', marginVertical: 20 },
+})

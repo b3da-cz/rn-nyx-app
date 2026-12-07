@@ -1,5 +1,5 @@
 import React, { FC, useEffect, useState } from 'react'
-import { ScrollView, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 import { Button, Dialog, Portal, Text, TouchableRipple } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/Feather'
 import {
@@ -10,6 +10,7 @@ import {
   Theme,
   useTheme,
 } from '../lib'
+import { targetDialogStyles } from './targetDialogStyles'
 
 type Props = {
   visible: boolean
@@ -65,51 +66,31 @@ export const ReminderTargetDialog: FC<Props> = ({
       <Dialog
         visible={visible}
         onDismiss={onDismiss}
-        style={{
-          backgroundColor: colors.surface || '#222426',
-          borderRadius: 4,
-          marginHorizontal: 12,
-          overflow: 'hidden',
-          maxHeight: '85%',
-        }}>
+        style={[targetDialogStyles.dialog, styles.dialog, { backgroundColor: colors.surface || '#222426' }]}>
         {/* Header */}
         <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            backgroundColor: colors.card || '#2a2b2e',
-            paddingHorizontal: 12,
-            paddingVertical: 10,
-            borderBottomWidth: 0.5,
-            borderBottomColor: colors.border || '#333',
-          }}>
-          <Icon name="bell" size={18} color={colors.primary || '#d32f2f'} style={{ marginRight: 10 }} />
-          <Text style={{ flex: 1, color: colors.text, fontSize: fontSizes.h3, fontWeight: 'bold' }}>
+          style={[
+            targetDialogStyles.header,
+            { backgroundColor: colors.card || '#2a2b2e', borderBottomColor: colors.border || '#333' },
+          ]}>
+          <Icon name="bell" size={18} color={colors.primary || '#d32f2f'} style={targetDialogStyles.headerIcon} />
+          <Text style={[targetDialogStyles.headerTitle, { color: colors.text, fontSize: fontSizes.h3 }]}>
             {t('reminders.targetDialogTitle') || 'Přidat do připomínek'}
           </Text>
-          <TouchableRipple onPress={onDismiss} style={{ padding: 4 }}>
+          <TouchableRipple onPress={onDismiss} style={targetDialogStyles.iconButton}>
             <Icon name="x" size={18} color={colors.disabled || '#888'} />
           </TouchableRipple>
         </View>
 
-        <Dialog.Content style={{ paddingHorizontal: 2, paddingTop: 2, paddingBottom: 0 }}>
+        <Dialog.Content style={targetDialogStyles.content}>
           {/* Top Primary Button: Nyx Reminders */}
           <TouchableRipple
             onPress={onSaveToNyx}
             rippleColor={colors.ripple}
-            style={{
-              backgroundColor: colors.primary || '#d32f2f',
-              paddingVertical: 10,
-              paddingHorizontal: 12,
-              borderRadius: 0,
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginBottom: 4,
-            }}>
+            style={[targetDialogStyles.choiceRow, styles.nyxButton, { backgroundColor: colors.primary || '#d32f2f' }]}>
             <>
-              <Icon name="bell" size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
-              <Text style={{ color: '#FFFFFF', fontSize: fontSizes.p, fontWeight: '700' }}>
+              <Icon name="bell" size={18} color="#FFFFFF" style={styles.nyxIcon} />
+              <Text style={[styles.nyxLabel, { fontSize: fontSizes.p }]}>
                 {nyxLabel}
               </Text>
             </>
@@ -117,27 +98,15 @@ export const ReminderTargetDialog: FC<Props> = ({
 
           {/* Section Divider / Label */}
           <View
-            style={{
-              backgroundColor: colors.card || '#2a2b2e',
-              height: 26,
-              justifyContent: 'center',
-              paddingHorizontal: 8,
-              marginBottom: 2,
-            }}>
-            <Text
-              style={{
-                color: colors.faded || '#888',
-                fontSize: 11,
-                fontWeight: 'bold',
-                textTransform: 'uppercase',
-              }}>
+            style={[targetDialogStyles.sectionHeader, { backgroundColor: colors.card || '#2a2b2e' }]}>
+            <Text style={[targetDialogStyles.sectionTitle, { color: colors.faded || '#888' }]}>
               {t('reminders.saveToCustom') || 'Uložit do vlastního seznamu'}
             </Text>
           </View>
 
           {/* Custom Lists List or Empty State */}
           {lists.length > 0 ? (
-            <ScrollView style={{ maxHeight: 240 }} nestedScrollEnabled>
+            <ScrollView style={styles.list} nestedScrollEnabled>
               {lists.map(list => {
                 const count = list.posts?.length || 0
                 return (
@@ -145,32 +114,30 @@ export const ReminderTargetDialog: FC<Props> = ({
                     key={list.id}
                     onPress={() => onSaveToCustomList(list.id)}
                     rippleColor={colors.ripple}
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      paddingVertical: 9,
-                      paddingHorizontal: 10,
-                      backgroundColor: colors.row || colors.card || '#1a1b1d',
-                      borderLeftWidth: 3,
-                      borderLeftColor: colors.secondary || '#4dabf7',
-                      borderRadius: 0,
-                      marginBottom: 2,
-                    }}>
+                    style={[
+                      targetDialogStyles.choice,
+                      targetDialogStyles.choiceRow,
+                      targetDialogStyles.compactChoice,
+                      {
+                        backgroundColor: colors.row || colors.card || '#1a1b1d',
+                        borderLeftColor: colors.secondary || '#4dabf7',
+                      },
+                    ]}>
                     <>
                       <Icon
                         name="bookmark"
                         size={16}
                         color={colors.secondary || '#4dabf7'}
-                        style={{ marginRight: 10 }}
+                        style={styles.listIcon}
                       />
-                      <View style={{ flex: 1 }}>
+                      <View style={styles.listLabel}>
                         <Text
                           numberOfLines={1}
-                          style={{ color: colors.text, fontSize: fontSizes.p, fontWeight: 'bold' }}>
+                          style={[styles.listTitle, { color: colors.text, fontSize: fontSizes.p }]}>
                           {list.name}
                         </Text>
                       </View>
-                      <Text style={{ color: colors.faded || '#888', fontSize: fontSizes.small, marginRight: 8 }}>
+                      <Text style={[styles.listCount, { color: colors.faded || '#888', fontSize: fontSizes.small }]}>
                         {count} {count === 1 ? 'příspěvek' : count >= 2 && count <= 4 ? 'příspěvky' : 'příspěvků'}
                       </Text>
                       <Icon name="plus" size={16} color={colors.secondary || '#4dabf7'} />
@@ -181,32 +148,17 @@ export const ReminderTargetDialog: FC<Props> = ({
             </ScrollView>
           ) : (
             <View
-              style={{
-                padding: 14,
-                backgroundColor: colors.card || '#2a2b2e',
-                borderRadius: 0,
-                borderWidth: 0.5,
-                borderColor: colors.border || '#333',
-                marginBottom: 2,
-                alignItems: 'center',
-              }}>
-              <Icon name="info" size={24} color={colors.secondary || '#4dabf7'} style={{ marginBottom: 6 }} />
+              style={[
+                styles.empty,
+                { backgroundColor: colors.card || '#2a2b2e', borderColor: colors.border || '#333' },
+              ]}>
+              <Icon name="info" size={24} color={colors.secondary || '#4dabf7'} style={styles.emptyIcon} />
               <Text
-                style={{
-                  color: colors.text,
-                  fontSize: fontSizes.p,
-                  fontWeight: '700',
-                  textAlign: 'center',
-                  marginBottom: 4,
-                }}>
+                style={[styles.emptyTitle, { color: colors.text, fontSize: fontSizes.p }]}>
                 {t('reminders.noCustomLists') || 'Nemáte žádné vlastní seznamy'}
               </Text>
               <Text
-                style={{
-                  color: colors.faded || '#888',
-                  fontSize: fontSizes.small,
-                  textAlign: 'center',
-                }}>
+                style={[styles.emptyHint, { color: colors.faded || '#888', fontSize: fontSizes.small }]}>
                 {t('reminders.noCustomListsHint') ||
                   'Můžete je vytvořit v záložce Připomínky > Vlastní.'}
               </Text>
@@ -214,7 +166,7 @@ export const ReminderTargetDialog: FC<Props> = ({
           )}
         </Dialog.Content>
 
-        <Dialog.Actions style={{ paddingHorizontal: 8, paddingVertical: 4 }}>
+        <Dialog.Actions style={targetDialogStyles.actions}>
           <Button onPress={onDismiss} color={colors.disabled || '#888'}>
             {t('cancel') || 'Zrušit'}
           </Button>
@@ -223,3 +175,19 @@ export const ReminderTargetDialog: FC<Props> = ({
     </Portal>
   )
 }
+
+const styles = StyleSheet.create({
+  dialog: { maxHeight: '85%' },
+  nyxButton: { paddingVertical: 10, paddingHorizontal: 12, justifyContent: 'center', marginBottom: 4 },
+  nyxIcon: { marginRight: 8 },
+  nyxLabel: { color: '#FFFFFF', fontWeight: '700' },
+  list: { maxHeight: 240 },
+  listIcon: { marginRight: 10 },
+  listLabel: { flex: 1 },
+  listTitle: { fontWeight: 'bold' },
+  listCount: { marginRight: 8 },
+  empty: { padding: 14, borderRadius: 0, borderWidth: 0.5, marginBottom: 2, alignItems: 'center' },
+  emptyIcon: { marginBottom: 6 },
+  emptyTitle: { fontWeight: '700', textAlign: 'center', marginBottom: 4 },
+  emptyHint: { textAlign: 'center' },
+})
