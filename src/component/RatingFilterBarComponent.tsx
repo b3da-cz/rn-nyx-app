@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { LayoutAnimation, View } from 'react-native'
+import { LayoutAnimation, StyleSheet, View } from 'react-native'
 import { TouchableRipple } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/Feather'
 import { ButtonComponent, ButtonSquareComponent } from '../component'
@@ -39,38 +39,14 @@ export const RatingFilterBarComponent = ({ filter, onFilter }: Props) => {
     <TouchableRipple
       disabled={isOpen}
       rippleColor={colors.ripple}
-      style={
-        isOpen
-          ? [
-              Styling.groups.shadow,
-              {
-                backgroundColor: colors.background,
-                position: 'absolute',
-                top: 0,
-                right: 0,
-                zIndex: 1,
-                height: 50,
-                width: '100%',
-              },
-            ]
-          : [
-              Styling.groups.squareBtn,
-              Styling.groups.shadow,
-              {
-                position: 'absolute',
-                top: 0,
-                right: 0,
-                zIndex: 1,
-                margin: 16,
-                backgroundColor: colors.background,
-                marginBottom: blocks.small,
-                width: 42,
-                height: 42,
-                borderRadius: 25,
-                opacity: 0.75,
-              },
-            ]
-      }
+      style={[
+        !isOpen && Styling.groups.squareBtn,
+        Styling.groups.shadow,
+        styles.anchor,
+        isOpen ? styles.expanded : styles.collapsed,
+        { backgroundColor: colors.background },
+        !isOpen && { marginBottom: blocks.small },
+      ]}
       onPress={() => openFilter()}>
       <View>
         {!isOpen && (
@@ -81,7 +57,7 @@ export const RatingFilterBarComponent = ({ filter, onFilter }: Props) => {
           />
         )}
         {isOpen && (
-          <View style={{ flexDirection: 'row' }}>
+          <View style={styles.controls}>
             <ButtonSquareComponent
               icon={'users'}
               size={fontSizes.p}
@@ -148,3 +124,10 @@ export const RatingFilterBarComponent = ({ filter, onFilter }: Props) => {
     </TouchableRipple>
   )
 }
+
+const styles = StyleSheet.create({
+  anchor: { position: 'absolute', top: 0, right: 0, zIndex: 1 },
+  expanded: { height: 50, width: '100%' },
+  collapsed: { margin: 16, width: 42, height: 42, borderRadius: 25, opacity: 0.75 },
+  controls: { flexDirection: 'row' },
+})

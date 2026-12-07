@@ -1,9 +1,10 @@
 import React, { useState } from 'react'
-import { LayoutAnimation, Platform, ScrollView, View } from 'react-native'
+import { LayoutAnimation, Platform, ScrollView, StyleSheet, View } from 'react-native'
 import { IconButton, Text, TextInput, TouchableRipple } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/Feather'
 import { ButtonComponent, LoaderComponent, UserRowComponent } from '../component'
 import { LayoutAnimConf, Nyx, Styling, t, useTheme, wait } from '../lib'
+import { filterFormStyles } from './filterFormStyles'
 
 type Props = {
   discussionTitle: string
@@ -71,14 +72,10 @@ export const DiscussionFilterBarComponent = ({ discussionTitle, nyx, onFilter, o
         rippleColor={colors.ripple}
         style={[
           Styling.groups.shadow,
+          styles.panel,
           {
             backgroundColor: colors.background,
             position: Platform.OS === 'android' || !isOpen ? 'absolute' : 'static',
-            top: 0,
-
-            right: 0,
-            zIndex: 1,
-            width: '100%',
             marginBottom: Platform.OS === 'android' ? blocks.small : -50,
             height: isOpen ? 'auto' : 50,
           },
@@ -89,27 +86,27 @@ export const DiscussionFilterBarComponent = ({ discussionTitle, nyx, onFilter, o
             <IconButton
               icon={'arrow-left'}
               size={25}
-              style={{ marginLeft: 10 }}
+              style={styles.backButton}
               color={colors.primary}
               onPress={() => onBack()}
               rippleColor={colors.ripple}
             />
             <Text
-              style={{ fontSize: fontSizes.p + 2, maxWidth: '70%', marginRight: 'auto', marginLeft: blocks.large }}
+              style={[styles.title, { fontSize: fontSizes.p + 2, marginLeft: blocks.large }]}
               numberOfLines={1}>
               {discussionTitle}
             </Text>
             <Icon
               name={'search'}
               size={20}
-              style={{ marginRight: 10 }}
+              style={styles.searchIcon}
               color={rating !== 0 || user?.length || text?.length ? colors.accent : colors.text}
             />
           </View>
           {isOpen && (
             <View>
-              <View style={{ flexDirection: 'row' }}>
-                <View style={{ width: '50%' }}>
+              <View style={styles.row}>
+                <View style={styles.inputColumn}>
                   <TextInput
                     numberOfLines={1}
                     textAlignVertical={'center'}
@@ -117,14 +114,10 @@ export const DiscussionFilterBarComponent = ({ discussionTitle, nyx, onFilter, o
                     onChangeText={val => searchUsername(val)}
                     value={`${usernameToFind}`}
                     placeholder={'ID'}
-                    style={{
-                      marginBottom: 3,
-                      height: 42,
-                      backgroundColor: 'inherit',
-                    }}
+                    style={discussionInputStyle}
                   />
                 </View>
-                <View style={{ width: '50%' }}>
+                <View style={styles.inputColumn}>
                   <TextInput
                     numberOfLines={1}
                     textAlignVertical={'center'}
@@ -132,23 +125,19 @@ export const DiscussionFilterBarComponent = ({ discussionTitle, nyx, onFilter, o
                     onChangeText={val => setText(val)}
                     value={`${text}`}
                     placeholder={'Text'}
-                    style={{
-                      marginBottom: 3,
-                      height: 42,
-                      backgroundColor: 'inherit',
-                    }}
+                    style={discussionInputStyle}
                   />
                 </View>
               </View>
               <ScrollView
                 keyboardDismissMode={'on-drag'}
                 keyboardShouldPersistTaps={'always'}
-                style={{ maxHeight: '55%' }}>
+                style={styles.userResults}>
                 {isFetching && <LoaderComponent />}
                 {users?.length > 0 &&
                   users.map(u => <UserRowComponent key={u.username} user={u} onPress={() => pickUser(u.username)} />)}
               </ScrollView>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+              <View style={styles.ratingRow}>
                 <ButtonComponent
                   label={'-50'}
                   color={colors.faded}
@@ -180,12 +169,7 @@ export const DiscussionFilterBarComponent = ({ discussionTitle, nyx, onFilter, o
                   onChangeText={val => setRating(isNaN(Number(val)) ? 0 : Number(val))}
                   value={`${rating}`}
                   placeholder={'Rating'}
-                  style={{
-                    marginBottom: 3,
-                    height: 42,
-                    textAlign: 'center',
-                    backgroundColor: 'inherit',
-                  }}
+                  style={[discussionInputStyle, styles.ratingInput]}
                 />
                 <ButtonComponent
                   label={'+1'}
@@ -212,7 +196,7 @@ export const DiscussionFilterBarComponent = ({ discussionTitle, nyx, onFilter, o
                   onPress={() => setRating(rating + 50)}
                 />
               </View>
-              <View style={{ flexDirection: 'row' }}>
+              <View style={styles.row}>
                 <ButtonComponent
                   label={t('search.clear')}
                   color={colors.faded}
@@ -237,3 +221,18 @@ export const DiscussionFilterBarComponent = ({ discussionTitle, nyx, onFilter, o
     </View>
   )
 }
+
+const styles = StyleSheet.create({
+  panel: { top: 0, right: 0, zIndex: 1, width: '100%' },
+  backButton: { marginLeft: 10 },
+  title: { maxWidth: '70%', marginRight: 'auto' },
+  searchIcon: { marginRight: 10 },
+  row: { flexDirection: 'row' },
+  inputColumn: { width: '50%' },
+  inputBackground: { backgroundColor: 'inherit' },
+  userResults: { maxHeight: '55%' },
+  ratingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  ratingInput: { textAlign: 'center' },
+})
+
+const discussionInputStyle = [filterFormStyles.input, styles.inputBackground]

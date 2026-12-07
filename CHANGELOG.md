@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.3
+- přesun pevných stylů v dialogu filtrů a na lištách filtrů diskuzí a hodnocení
+
 ## 0.41.2
 - přesun stylů přehledu a detailu cache a sjednocení layoutu řádků s přepínačem a výběrem
 

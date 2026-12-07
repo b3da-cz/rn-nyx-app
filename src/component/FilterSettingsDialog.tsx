@@ -1,5 +1,5 @@
 import React, { Component } from 'react'
-import { LayoutAnimation, ScrollView, View } from 'react-native'
+import { LayoutAnimation, ScrollView, StyleSheet, View } from 'react-native'
 import { Dialog, FAB, Text, TextInput, IconButton } from 'react-native-paper'
 import { androidStackBottomInset, SafeBottom, UserRowComponent } from '../component'
 import { LayoutAnimConf, Styling, t, useTheme, type Nyx, type Theme } from '../lib'
@@ -8,6 +8,7 @@ import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { selectBlockedUsers, selectFilters } from '../store/settings'
 import { saveFilters } from '../store/settingsActions'
 import type { AppDispatch } from '../store/store'
+import { filterFormStyles } from './filterFormStyles'
 
 type Props = {
   dispatch: AppDispatch
@@ -108,13 +109,14 @@ class FilterDialog extends Component<Props> {
       <SafeBottom min={androidStackBottomInset}>
         {insetBottom => (
       <View
-        style={{
-          position: 'absolute',
-          bottom: insetBottom,
-          height: isDialogVisible ? '100%' : 100,
-          left: isDialogVisible ? 0 : undefined,
-          right: 0,
-        }}>
+        style={[
+          styles.container,
+          {
+            bottom: insetBottom,
+            height: isDialogVisible ? '100%' : 100,
+            left: isDialogVisible ? 0 : undefined,
+          },
+        ]}>
         <Dialog visible={isDialogVisible} onDismiss={() => this.onUpdate()} style={Styling.groups.dialogMargin}>
           <Dialog.ScrollArea style={Styling.groups.dialogPadding}>
             <ScrollView keyboardDismissMode={'on-drag'} keyboardShouldPersistTaps={'always'}>
@@ -127,15 +129,11 @@ class FilterDialog extends Component<Props> {
                     onChangeText={val => this.setState({ phrase: val })}
                     value={`${phrase}`}
                     placeholder={`${t('filter.title')} ..`}
-                    style={{
-                      marginBottom: 3,
-                      height: 42,
-                      width: '85%',
-                    }}
+                    style={[filterFormStyles.input, styles.phraseInput]}
                   />
                   <IconButton icon={'play'} onPress={() => this.addFilter(phrase)} rippleColor={colors.ripple} />
                 </View>
-                <Text style={{ marginBottom: 5 }}>
+                <Text style={styles.sectionLabel}>
                   {t('filter.phrases')} {filters?.length === 0 && `[${t('empty')}]`}
                 </Text>
                 {filters?.length > 0 &&
@@ -156,12 +154,9 @@ class FilterDialog extends Component<Props> {
                   onChangeText={val => this.searchUsername(val)}
                   value={`${usernameToFind}`}
                   placeholder={`${t('username')} ..`}
-                  style={{
-                    marginBottom: 3,
-                    height: 42,
-                  }}
+                  style={filterFormStyles.input}
                 />
-                <Text style={{ marginBottom: 5 }}>
+                <Text style={styles.sectionLabel}>
                   {t('filter.users')} {blockedUsers?.length === 0 && `[${t('empty')}]`}
                 </Text>
                 {users?.length > 0 &&
@@ -197,3 +192,9 @@ export function FilterSettingsDialog() {
   const blockedUsers = useAppSelector(selectBlockedUsers)
   return <FilterDialog {...{ dispatch, nyx, theme, filters, blockedUsers }} />
 }
+
+const styles = StyleSheet.create({
+  container: { position: 'absolute', right: 0 },
+  phraseInput: { width: '85%' },
+  sectionLabel: { marginBottom: 5 },
+})
