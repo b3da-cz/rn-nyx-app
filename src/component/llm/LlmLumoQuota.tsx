@@ -1,5 +1,5 @@
 import React from 'react'
-import { View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import { Text } from 'react-native-paper'
 import { lumoQuotaBarRatio, lumoQuotaPercentLabel, t, useTheme } from '../../lib'
 import { useLumoQuota } from './useLumoQuota'
@@ -38,26 +38,25 @@ export const LlmLumoQuota: React.FC<Props> = ({ modelId }) => {
         return (
           <View
             key={row.key}
-            style={{
-              backgroundColor: colors.surface,
-              marginBottom: blocks.small,
-              paddingHorizontal: blocks.medium,
-              paddingTop: 8,
-              paddingBottom: 8,
-            }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Text numberOfLines={1} style={{ flex: 1, color: colors.faded, fontSize: fontSizes.small }}>
+            style={[
+              styles.row,
+              { backgroundColor: colors.surface, marginBottom: blocks.small, paddingHorizontal: blocks.medium },
+            ]}>
+            <View style={styles.summary}>
+              <Text numberOfLines={1} style={[styles.label, { color: colors.faded, fontSize: fontSizes.small }]}>
                 {row.label}
               </Text>
-              <Text style={{ color: colors.text, fontSize: fontSizes.small, fontWeight: '700' }}>
+              <Text style={[styles.count, { color: colors.text, fontSize: fontSizes.small }]}>
                 {`${row.used} / ${row.max}`}
               </Text>
-              <Text style={{ width: 44, textAlign: 'right', color: fill, fontSize: fontSizes.small }}>
+              <Text style={[styles.percent, { color: fill, fontSize: fontSizes.small }]}>
                 {lumoQuotaPercentLabel(row.used, row.max)}
               </Text>
             </View>
-            <View style={{ height: 3, marginTop: 6, backgroundColor: colors.background }}>
-              <View style={{ height: 3, width: `${lumoQuotaBarRatio(row.used, row.max) * 100}%`, backgroundColor: fill }} />
+            <View style={[styles.track, { backgroundColor: colors.background }]}>
+              <View
+                style={[styles.fill, { width: `${lumoQuotaBarRatio(row.used, row.max) * 100}%`, backgroundColor: fill }]}
+              />
             </View>
           </View>
         )
@@ -65,3 +64,15 @@ export const LlmLumoQuota: React.FC<Props> = ({ modelId }) => {
     </>
   )
 }
+
+const QUOTA_BAR_HEIGHT = 3
+
+const styles = StyleSheet.create({
+  row: { paddingTop: 8, paddingBottom: 8 },
+  summary: { flexDirection: 'row', alignItems: 'center' },
+  label: { flex: 1 },
+  count: { fontWeight: '700' },
+  percent: { width: 44, textAlign: 'right' },
+  track: { height: QUOTA_BAR_HEIGHT, marginTop: 6 },
+  fill: { height: QUOTA_BAR_HEIGHT },
+})

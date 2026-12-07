@@ -1217,11 +1217,10 @@ class SettingsScreen extends Component<Props> {
                     <ActivityIndicator size="small" color={theme.colors.primary} />
                   ) : (
                     <Text
-                      style={{
-                        color: theme.colors.primary,
-                        fontSize: theme.metrics.fontSizes.small,
-                        fontWeight: 'bold',
-                      }}>
+                      style={[
+                        settingsStyles.refreshModelsLabel,
+                        { color: theme.colors.primary, fontSize: theme.metrics.fontSizes.small },
+                      ]}>
                       {(this.state.models?.length || 0) > 0
                         ? t('profile.llm.refreshModels') || 'Aktualizovat'
                         : t('profile.llm.fetchModels') || 'Načíst modely'}
@@ -1238,15 +1237,14 @@ class SettingsScreen extends Component<Props> {
                     name="alert-triangle"
                     size={16}
                     color={theme.colors.accent}
-                    style={{ marginRight: 8 }}
+                    style={settingsStyles.llmErrorIcon}
                   />
                   <Text
                     selectable
-                    style={{
-                      color: theme.colors.accent,
-                      fontSize: theme.metrics.fontSizes.small,
-                      flex: 1,
-                    }}>
+                    style={[
+                      settingsStyles.llmErrorText,
+                      { color: theme.colors.accent, fontSize: theme.metrics.fontSizes.small },
+                    ]}>
                     {this.state.llmError}
                   </Text>
                 </View>
@@ -1330,11 +1328,10 @@ class SettingsScreen extends Component<Props> {
                   </Text>
                   <Text
                     numberOfLines={1}
-                    style={{
-                      color: theme.colors.faded,
-                      fontSize: theme.metrics.fontSizes.small,
-                      marginTop: 2,
-                    }}>
+                    style={[
+                      settingsStyles.systemPromptHint,
+                      { color: theme.colors.faded, fontSize: theme.metrics.fontSizes.small },
+                    ]}>
                     {this.props.config.llmSystemPrompt?.trim()
                       ? t('profile.llm.systemPromptCustom') || 'Vlastní instrukce'
                       : t('profile.llm.systemPromptDefault') || 'Výchozí instrukce pro model'}

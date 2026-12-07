@@ -14,6 +14,10 @@ export const settingsStyles = StyleSheet.create({
   modelDetails: { flex: 1, paddingRight: 8 },
   modelName: { fontWeight: '600', marginTop: 2 },
   refreshModelsButton: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 0, marginLeft: 8 },
+  refreshModelsLabel: { fontWeight: 'bold' },
+  llmErrorIcon: { marginRight: 8 },
+  llmErrorText: { flex: 1 },
+  systemPromptHint: { marginTop: 2 },
 })
 
 export function getSettingsRowStyles(theme: Theme, rowHeight: number) {

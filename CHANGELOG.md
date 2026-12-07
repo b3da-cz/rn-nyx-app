@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.16
+- přesun pevných stylů přehledu kvót Lumo a souvisejících prvků v nastavení asistenta
+
 ## 0.41.15
 - přesun pevných stylů hlavní obrazovky asistenta, lišty akcí a překryvu pro výběr příspěvků
 
