@@ -3,6 +3,7 @@ import { ActivityIndicator, View } from 'react-native'
 import { Text } from 'react-native-paper'
 import { isContextLengthError, LlmQueueItem, Styling, t, useTheme } from '../../lib'
 import { ButtonComponent } from '../ButtonComponent'
+import { llmCardStyles } from './llmLibraryStyles'
 
 type Props = {
   task: LlmQueueItem
@@ -57,15 +58,17 @@ export const LlmPendingItemCard: React.FC<Props> = ({ task, onRetry, onRetryPart
   return (
     <View style={{ marginBottom: blocks.small }}>
       <View
-        style={{
-          backgroundColor: colors.row,
-          borderLeftWidth: 3,
-          borderColor: isError ? colors.error : colors.primary,
-          paddingHorizontal: blocks.medium,
-          paddingVertical: blocks.medium,
-        }}>
+        style={[
+          llmCardStyles.header,
+          {
+            backgroundColor: colors.row,
+            borderColor: isError ? colors.error : colors.primary,
+            paddingHorizontal: blocks.medium,
+            paddingVertical: blocks.medium,
+          },
+        ]}>
         <View style={Styling.groups.flexRowSpbCentered}>
-          <Text numberOfLines={1} style={{ flex: 1, fontSize: fontSizes.p - 1, color: colors.text }}>
+          <Text numberOfLines={1} style={[llmCardStyles.title, { fontSize: fontSizes.p - 1, color: colors.text }]}>
             {task.discussionTitle || `#${task.discussionId}`}
           </Text>
           {isError ? (
@@ -79,7 +82,7 @@ export const LlmPendingItemCard: React.FC<Props> = ({ task, onRetry, onRetryPart
             </View>
           )}
         </View>
-        <Text numberOfLines={2} style={{ color: colors.faded, fontSize: fontSizes.small, marginTop: 2 }}>
+        <Text numberOfLines={2} style={[llmCardStyles.details, { color: colors.faded, fontSize: fontSizes.small }]}>
           {task.prompt}
         </Text>
         {isError && !!task.error && (
@@ -89,7 +92,7 @@ export const LlmPendingItemCard: React.FC<Props> = ({ task, onRetry, onRetryPart
         )}
       </View>
       {actions.length > 0 && (
-        <View style={{ flexDirection: 'row' }}>
+        <View style={llmCardStyles.taskActions}>
           {actions.map(action => (
             <ButtonComponent
               key={action.key}

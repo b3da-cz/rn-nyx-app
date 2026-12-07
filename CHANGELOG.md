@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.12
+- sjednocení pevných stylů seznamu v knihovně asistenta a karet výsledků a běžících úloh
+
 ## 0.41.11
 - přesun pevných stylů výběru a náhledu příspěvků pro asistenta
 

@@ -11,6 +11,7 @@ import { LlmAnswerBody } from './LlmAnswerBody'
 import { LlmReasoningSheet } from './LlmReasoningSheet'
 import { LlmTtlBadge } from './LlmTtlBadge'
 import { formatLlmDate, formatLlmDateRange, formatPostCount, joinMeta } from './llmFormat'
+import { llmCardStyles } from './llmLibraryStyles'
 import { useHoldScreenSecure } from './useHoldScreenSecure'
 
 type Props = {
@@ -71,32 +72,35 @@ export const LlmLibraryItemCard: React.FC<Props> = ({
     formatLlmDateRange(item.dateFrom, item.dateTo) || (item.postCount != null ? t('llm.entirePeriod') || 'celé období' : null),
     formatPostCount(item.postCount),
   ])
+  const metadataStyle = [llmCardStyles.details, { color: colors.faded, fontSize: fontSizes.small }]
 
   return (
     <View style={{ marginBottom: blocks.small }}>
       <TouchableRipple
         rippleColor={colors.ripple}
         onPress={toggle}
-        style={{
-          backgroundColor: colors.row,
-          borderLeftWidth: 3,
-          borderColor: isExpanded ? colors.primary : colors.row || colors.transparent,
-          paddingHorizontal: blocks.medium,
-          paddingVertical: blocks.medium,
-        }}>
+        style={[
+          llmCardStyles.header,
+          {
+            backgroundColor: colors.row,
+            borderColor: isExpanded ? colors.primary : colors.row || colors.transparent,
+            paddingHorizontal: blocks.medium,
+            paddingVertical: blocks.medium,
+          },
+        ]}>
         <View>
           <View style={Styling.groups.flexRowSpbCentered}>
-            <Text numberOfLines={1} style={{ flex: 1, fontSize: fontSizes.p - 1, color: colors.text }}>
+            <Text numberOfLines={1} style={[llmCardStyles.title, { fontSize: fontSizes.p - 1, color: colors.text }]}>
               {item.discussionTitle || `#${item.discussionId}`}
             </Text>
             <LlmTtlBadge expiresAt={item.expiresAt} onExpired={() => onDelete(item.id)} />
             <Icon name={isExpanded ? 'chevron-up' : 'chevron-down'} size={fontSizes.p} color={colors.faded} />
           </View>
-          <Text numberOfLines={1} style={{ color: colors.faded, fontSize: fontSizes.small, marginTop: 2 }}>
+          <Text numberOfLines={1} style={metadataStyle}>
             {metaExecution}
           </Text>
           {metaContext ? (
-            <Text numberOfLines={1} style={{ color: colors.faded, fontSize: fontSizes.small, marginTop: 2 }}>
+            <Text numberOfLines={1} style={metadataStyle}>
               {metaContext}
             </Text>
           ) : null}
@@ -136,7 +140,7 @@ export const LlmLibraryItemCard: React.FC<Props> = ({
             onNavigateToPost={onNavigateToPost}
           />
           <View style={[Styling.groups.flexRowCentered, { paddingRight: blocks.medium }]}>
-            <View style={{ flex: 1, flexDirection: 'row' }}>
+            <View style={llmCardStyles.historyActions}>
               <ButtonComponent
                 label={t('llm.usePrompt')}
                 color={colors.accent}

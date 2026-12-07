@@ -17,6 +17,7 @@ import { DoubleTapDeleteButton } from '../DoubleTapDeleteButton'
 import { LlmLibraryFilterBar, ScopeFilter, SortOrder } from './LlmLibraryFilterBar'
 import { LlmLibraryItemCard } from './LlmLibraryItemCard'
 import { LlmPendingItemCard } from './LlmPendingItemCard'
+import { llmLibraryStyles as styles } from './llmLibraryStyles'
 
 type Props = {
   activeDiscussionId?: number | string
@@ -90,7 +91,7 @@ export const LlmLibraryTab: React.FC<Props> = ({
   }, [history, scope, activeDiscussionId, search, sort])
 
   return (
-    <View style={{ flex: 1 }}>
+    <View style={styles.screen}>
       <LlmLibraryFilterBar
         search={search}
         onSearchChange={setSearch}
@@ -134,26 +135,26 @@ export const LlmLibraryTab: React.FC<Props> = ({
         )}
         ListEmptyComponent={
           filteredPendingTasks.length === 0 ? (
-            <Text style={{ color: colors.faded, fontSize: fontSizes.p, padding: blocks.large, textAlign: 'center' }}>
+            <Text style={[styles.emptyMessage, { color: colors.faded, fontSize: fontSizes.p, padding: blocks.large }]}>
               {search.trim() ? t('llm.noFilteredHistory') : t('llm.noHistory')}
             </Text>
           ) : null
         }
         ListFooterComponent={
           history.length > 0 ? (
-            <View style={{ alignItems: 'center', marginVertical: blocks.large }}>
+            <View style={[styles.footer, { marginVertical: blocks.large }]}>
               <DoubleTapDeleteButton
                 onDelete={() => dispatch(withLlmSession(clearLlmHistory))}
                 label={t('llm.clearAll')}
                 iconSize={fontSizes.p}
-                textStyle={{ fontSize: fontSizes.p, fontWeight: '400' }}
+                textStyle={[styles.clearLabel, { fontSize: fontSizes.p }]}
                 flat
                 style={{ padding: blocks.medium }}
               />
             </View>
           ) : null
         }
-        contentContainerStyle={{ paddingBottom: 30 }}
+        contentContainerStyle={styles.listContent}
       />
     </View>
   )
