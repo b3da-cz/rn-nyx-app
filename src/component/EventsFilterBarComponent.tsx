@@ -5,6 +5,7 @@ import {
   LayoutChangeEvent,
   Platform,
   ScrollView,
+  StyleSheet,
   useWindowDimensions,
   View,
 } from 'react-native'
@@ -39,6 +40,7 @@ const HEADER_HEIGHT = 50
 const DAY_HEIGHT = 36
 const MAX_WEEKS = 6
 const SEARCH_GAP = 20
+const SEARCH_INPUT_HEIGHT = 42
 const DAY_INSET = 3
 const FRAME_GAP = 2
 
@@ -90,7 +92,7 @@ export const EventsFilterBarComponent = ({ filters, categories, areas, calendar,
   const todayIso = isoDate(new Date())
   const calendarHeight = calendarBodyHeight(calendarWeekCount(filters.year, filters.month), fontSizes)
   const maxCalendarHeight = calendarBodyHeight(MAX_WEEKS, fontSizes)
-  const estimatedTail = SEARCH_GAP + 42 + blocks.small + 5 * (40 + blocks.small)
+  const estimatedTail = SEARCH_GAP + SEARCH_INPUT_HEIGHT + blocks.small + 5 * (40 + blocks.small)
   const estimatedActions = blocks.medium + 50
   const tail = tailHeight > 0 ? tailHeight : estimatedTail
   const actions = actionsHeight > 0 ? actionsHeight : estimatedActions
@@ -173,34 +175,31 @@ export const EventsFilterBarComponent = ({ filters, categories, areas, calendar,
 
   const selectedIso = /^\d{4}-\d{2}-\d{2}$/.test(filters.epoch) ? filters.epoch : ''
   const pages = Array.from({ length: MONTH_RANGE * 2 + 1 }, (_, index) => index)
+  const openCardHeight = isOpen ? cardHeight : undefined
+  const calendarStyle = [styles.clipped, { height: calendarHeight }]
 
   return (
     <View
       pointerEvents={'box-none'}
       onLayout={onPaneLayout}
-      style={{
-        position: Platform.OS === 'android' || !isOpen ? 'absolute' : 'relative',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: Platform.OS === 'android' && isOpen ? 0 : undefined,
-        height: isOpen ? undefined : HEADER_HEIGHT,
-        zIndex: 2,
-        overflow: 'hidden',
-      }}>
+      style={[
+        styles.pane,
+        {
+          position: Platform.OS === 'android' || !isOpen ? 'absolute' : 'relative',
+          bottom: Platform.OS === 'android' && isOpen ? 0 : undefined,
+          height: isOpen ? undefined : HEADER_HEIGHT,
+        },
+      ]}>
     <TouchableRipple
       rippleColor={colors.ripple}
       onPress={toggle}
       style={[
         Styling.groups.shadow,
-        {
-          backgroundColor: colors.background,
-          width: '100%',
-          height: isOpen ? cardHeight : undefined,
-        },
+        styles.card,
+        { backgroundColor: colors.background, height: openCardHeight },
       ]}>
-      <View style={{ height: isOpen ? cardHeight : undefined, overflow: 'hidden' }}>
-      <View style={[Styling.groups.flexRowSpbCentered, { height: HEADER_HEIGHT, paddingRight: blocks.large }]}>
+      <View style={[styles.clipped, { height: openCardHeight }]}>
+      <View style={[Styling.groups.flexRowSpbCentered, styles.header, { paddingRight: blocks.large }]}>
         <Text style={{ fontSize: fontSizes.p + 2, marginLeft: blocks.large }}>{t('events.title')}</Text>
         <Icon name={'search'} size={20} color={isEventFilterActive(filters) ? colors.accent : colors.text} />
       </View>
@@ -209,10 +208,10 @@ export const EventsFilterBarComponent = ({ filters, categories, areas, calendar,
           keyboardShouldPersistTaps={'handled'}
           keyboardDismissMode={'on-drag'}
           scrollEnabled={!hug && contentHeight > maxCardHeight}
-          style={{ flex: 1 }}>
+          style={styles.scroll}>
             <PagerView
               ref={pagerRef}
-              style={{ height: calendarHeight, overflow: 'hidden' }}
+              style={calendarStyle}
               initialPage={indexForMonth(filters.year, filters.month)}
               offscreenPageLimit={1}
               overdrag
@@ -233,7 +232,7 @@ export const EventsFilterBarComponent = ({ filters, categories, areas, calendar,
               {pages.map(index => {
                 const page = monthAt(index - MONTH_RANGE)
                 return (
-                  <View key={index} collapsable={false} style={{ height: calendarHeight, overflow: 'hidden' }}>
+                  <View key={index} collapsable={false} style={calendarStyle}>
                     {Math.abs(index - pageIndex) <= 1 ? (
                       <MonthPage
                         width={width}
@@ -251,7 +250,7 @@ export const EventsFilterBarComponent = ({ filters, categories, areas, calendar,
             </PagerView>
             <View
               onLayout={event => rememberHeight(tailHeight, event.nativeEvent.layout.height, setTailHeight)}
-              style={{ paddingTop: SEARCH_GAP }}>
+              style={styles.filterFields}>
             <TextInput
               numberOfLines={1}
               textAlignVertical={'center'}
@@ -259,7 +258,7 @@ export const EventsFilterBarComponent = ({ filters, categories, areas, calendar,
               onChangeText={setSearch}
               value={search}
               placeholder={t('events.search')}
-              style={{ marginHorizontal: blocks.medium, marginBottom: blocks.small, height: 42, backgroundColor: 'inherit' }}
+              style={[styles.searchInput, { marginHorizontal: blocks.medium, marginBottom: blocks.small }]}
             />
             <FilterRow label={t('events.sortBy')}>
               <FormRowSelectComponent
@@ -335,7 +334,7 @@ export const EventsFilterBarComponent = ({ filters, categories, areas, calendar,
       {isOpen && (
         <View
           onLayout={event => rememberHeight(actionsHeight, event.nativeEvent.layout.height, setActionsHeight)}
-          style={{ paddingTop: blocks.medium, flexDirection: 'row', flexShrink: 0 }}>
+          style={[styles.actions, { paddingTop: blocks.medium }]}>
           <ButtonComponent
             label={t('search.clear')}
             color={colors.faded}
@@ -370,14 +369,10 @@ const FilterRow = ({ label, children }: { label: string; children: React.ReactNo
   } = useTheme()
   return (
     <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        backgroundColor: colors.surface,
-        marginBottom: blocks.small,
-        paddingLeft: blocks.medium,
-      }}>
+      style={[
+        Styling.groups.flexRowSpbCentered,
+        { backgroundColor: colors.surface, marginBottom: blocks.small, paddingLeft: blocks.medium },
+      ]}>
       <Text style={{ color: colors.faded, fontSize: fontSizes.p }}>{label}</Text>
       {children}
     </View>
@@ -410,35 +405,26 @@ const MonthPage = ({
   const chrome = calendarChrome(fontSizes)
   return (
     <View style={{ width }}>
-      <View style={{ height: chrome.titleBlock, justifyContent: 'center', paddingHorizontal: 12 }}>
+      <View style={[styles.monthTitleRow, { height: chrome.titleBlock }]}>
         <Text
-          style={{
-            color: colors.faded,
-            fontSize: fontSizes.p,
-            lineHeight: chrome.titleLine,
-            includeFontPadding: false,
-          }}>
+          style={[styles.monthTitle, { color: colors.faded, fontSize: fontSizes.p, lineHeight: chrome.titleLine }]}>
           {EVENT_MONTHS[month - 1]}
           {year === new Date().getFullYear() ? '' : ` ${year}`}
         </Text>
       </View>
-      <View style={{ height: chrome.weekdayLine, flexDirection: 'row', alignItems: 'center' }}>
+      <View style={[styles.weekdays, { height: chrome.weekdayLine }]}>
         {EVENT_WEEKDAY_LABELS.map(label => (
           <Text
             key={label}
-            style={{
-              width: cellWidth,
-              textAlign: 'center',
-              color: colors.faded,
-              fontSize: fontSizes.small,
-              lineHeight: chrome.weekdayLine,
-              includeFontPadding: false,
-            }}>
+            style={[
+              styles.weekdayLabel,
+              { width: cellWidth, color: colors.faded, fontSize: fontSizes.small, lineHeight: chrome.weekdayLine },
+            ]}>
             {label}
           </Text>
         ))}
       </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+      <View style={styles.dayGrid}>
         {cells.map(cell => (
           <DayCell
             key={cell.iso}
@@ -510,3 +496,19 @@ const DayCell = ({
     </TouchableRipple>
   )
 }
+
+const styles = StyleSheet.create({
+  pane: { top: 0, left: 0, right: 0, zIndex: 2, overflow: 'hidden' },
+  card: { width: '100%' },
+  clipped: { overflow: 'hidden' },
+  header: { height: HEADER_HEIGHT },
+  scroll: { flex: 1 },
+  filterFields: { paddingTop: SEARCH_GAP },
+  searchInput: { height: SEARCH_INPUT_HEIGHT, backgroundColor: 'inherit' },
+  actions: { flexDirection: 'row', flexShrink: 0 },
+  monthTitleRow: { justifyContent: 'center', paddingHorizontal: 12 },
+  monthTitle: { includeFontPadding: false },
+  weekdays: { flexDirection: 'row', alignItems: 'center' },
+  weekdayLabel: { textAlign: 'center', includeFontPadding: false },
+  dayGrid: { flexDirection: 'row', flexWrap: 'wrap' },
+})

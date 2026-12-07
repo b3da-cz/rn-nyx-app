@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.4
+- přesun pevných stylů filtru událostí a ovládacích prvků knihovny asistenta
+
 ## 0.41.3
 - přesun pevných stylů v dialogu filtrů a na lištách filtrů diskuzí a hodnocení
 

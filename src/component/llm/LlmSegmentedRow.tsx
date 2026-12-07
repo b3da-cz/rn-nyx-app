@@ -1,5 +1,5 @@
 import React from 'react'
-import { View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import { Text, TouchableRipple } from 'react-native-paper'
 import { useTheme } from '../../lib'
 
@@ -19,13 +19,10 @@ export const LlmSegmentedRow = <T extends string>({ options, value, onChange }: 
   } = useTheme()
   return (
     <View
-      style={{
-        flexDirection: 'row',
-        backgroundColor: colors.row,
-        borderLeftWidth: 3,
-        borderColor: colors.primary,
-        marginBottom: blocks.small,
-      }}>
+      style={[
+        styles.row,
+        { backgroundColor: colors.row, borderColor: colors.primary, marginBottom: blocks.small },
+      ]}>
       {options.map((option, index) => {
         const selected = option.key === value
         return (
@@ -35,25 +32,25 @@ export const LlmSegmentedRow = <T extends string>({ options, value, onChange }: 
             accessibilityRole="button"
             accessibilityState={{ selected }}
             onPress={() => !selected && onChange(option.key)}
-            style={{
-              flex: 1,
-              minHeight: 44,
-              alignItems: 'center',
-              justifyContent: 'center',
-              paddingVertical: blocks.medium,
-              paddingHorizontal: 4,
-              backgroundColor: selected ? colors.card : colors.transparent,
-              borderRightWidth: index < options.length - 1 ? 1 : 0,
-              borderColor: colors.border,
-            }}>
+            style={[
+              styles.segment,
+              {
+                paddingVertical: blocks.medium,
+                backgroundColor: selected ? colors.card : colors.transparent,
+                borderRightWidth: index < options.length - 1 ? 1 : 0,
+                borderColor: colors.border,
+              },
+            ]}>
             <Text
               numberOfLines={1}
-              style={{
-                color: selected ? colors.text : colors.faded,
-                fontSize: fontSizes.small,
-                fontWeight: selected ? '700' : '400',
-                textAlign: 'center',
-              }}>
+              style={[
+                styles.label,
+                {
+                  color: selected ? colors.text : colors.faded,
+                  fontSize: fontSizes.small,
+                  fontWeight: selected ? '700' : '400',
+                },
+              ]}>
               {option.label}
             </Text>
           </TouchableRipple>
@@ -62,3 +59,9 @@ export const LlmSegmentedRow = <T extends string>({ options, value, onChange }: 
     </View>
   )
 }
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', borderLeftWidth: 3 },
+  segment: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  label: { textAlign: 'center' },
+})

@@ -1,5 +1,5 @@
 import React from 'react'
-import { Switch, View } from 'react-native'
+import { StyleSheet, Switch, View } from 'react-native'
 import { Button, Text } from 'react-native-paper'
 import { useTheme } from '../../lib'
 
@@ -36,21 +36,18 @@ export const LlmFormRow = ({
   const clampedRatio = hasProgress ? Math.min(1, Math.max(0, progressRatio!)) : 0
   return (
     <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        minHeight: 40,
-        backgroundColor: colors.surface,
-        marginBottom: blocks.small,
-        paddingLeft: blocks.medium,
-        paddingRight: isToggle ? blocks.medium : 0,
-        position: 'relative',
-        overflow: 'hidden',
-      }}>
+      style={[
+        styles.row,
+        {
+          backgroundColor: colors.surface,
+          marginBottom: blocks.small,
+          paddingLeft: blocks.medium,
+          paddingRight: isToggle ? blocks.medium : 0,
+        },
+      ]}>
       <Text
         numberOfLines={1}
-        style={{ color: colors.faded, fontSize: fontSizes.p, marginRight: blocks.medium, flexShrink: 0 }}
+        style={[styles.label, { color: colors.faded, fontSize: fontSizes.p, marginRight: blocks.medium }]}
         onPress={isToggle ? () => onToggle!(!toggle) : onPress}>
         {label}
       </Text>
@@ -61,36 +58,43 @@ export const LlmFormRow = ({
           value={!!toggle}
         />
       ) : children ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}>{children}</View>
+        <View style={[styles.controls, styles.shrink]}>{children}</View>
       ) : (
         <Button
           onPress={onPress}
           disabled={!onPress}
           uppercase={false}
           color={valueColor || colors.text}
-          style={{ flexShrink: 1 }}>
+          style={styles.shrink}>
           {`${value ?? ''}`}
         </Button>
       )}
       {hasProgress && (
-        <View
-          style={{
-            position: 'absolute',
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: 2,
-            backgroundColor: colors.border,
-          }}>
+        <View style={[styles.progressTrack, styles.progressHeight, { backgroundColor: colors.border }]}>
           <View
-            style={{
-              height: 2,
-              width: `${clampedRatio * 100}%`,
-              backgroundColor: progressColor || colors.primary,
-            }}
+            style={[
+              styles.progressHeight,
+              { width: `${clampedRatio * 100}%`, backgroundColor: progressColor || colors.primary },
+            ]}
           />
         </View>
       )}
     </View>
   )
 }
+
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 40,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  label: { flexShrink: 0 },
+  controls: { flexDirection: 'row', alignItems: 'center' },
+  shrink: { flexShrink: 1 },
+  progressTrack: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  progressHeight: { height: 2 },
+})
