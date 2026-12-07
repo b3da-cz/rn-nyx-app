@@ -71,7 +71,7 @@ import {
   timelineVisibleDayOptions,
   useTheme,
 } from '../lib'
-import { getSettingsRowStyles, settingsStyles } from './settingsViewStyles'
+import { getSettingsCacheStyles, getSettingsRowStyles, settingsStyles } from './settingsViewStyles'
 
 const SettingsSection = ({
   title,
@@ -360,26 +360,20 @@ class SettingsScreen extends Component<Props> {
     }
   }
 
-  renderFeedCacheRow(label: string, count: number | undefined, kind: FeedCacheKind) {
+  renderFeedCacheRow(
+    label: string,
+    count: number | undefined,
+    kind: FeedCacheKind,
+    cacheStyles: ReturnType<typeof getSettingsCacheStyles>,
+  ) {
     if (!count) {
       return null
     }
     const { theme } = this.props
-    const rowHeight = Math.max(48, Math.round(theme.metrics.blocks.rowDiscussion + theme.metrics.blocks.large))
     return (
-      <View
-        key={kind}
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          backgroundColor: theme.colors.surface,
-          borderRadius: 0,
-          marginBottom: theme.metrics.blocks.small,
-          minHeight: rowHeight,
-          paddingHorizontal: theme.metrics.blocks.medium,
-        }}>
-        <Text style={{ flex: 1, color: theme.colors.text, fontSize: theme.metrics.fontSizes.p }}>{label}</Text>
-        <Text style={{ color: theme.colors.faded, fontSize: theme.metrics.fontSizes.small, marginRight: 8 }}>{count}</Text>
+      <View key={kind} style={cacheStyles.feedRow}>
+        <Text style={cacheStyles.feedLabel}>{label}</Text>
+        <Text style={cacheStyles.count}>{count}</Text>
         <DoubleTapDeleteButton
           iconSize={theme.metrics.fontSizes.p}
           onDelete={() => this.deleteFeedCache(kind)}
@@ -725,6 +719,7 @@ class SettingsScreen extends Component<Props> {
     const { theme } = this.props
     const rowHeight = Math.max(48, Math.round(theme.metrics.blocks.rowDiscussion + theme.metrics.blocks.large))
     const rowStyles = getSettingsRowStyles(theme, rowHeight)
+    const cacheStyles = getSettingsCacheStyles(theme, rowHeight)
     const backgroundStyle = { backgroundColor: theme.colors.background }
     return (
       <View style={[settingsStyles.screen, backgroundStyle]}>
@@ -996,21 +991,12 @@ class SettingsScreen extends Component<Props> {
             )}
             {this.props.config.isDiscussionCacheEnabled !== false && this.state.discussionCacheReport && (
               <View>
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    backgroundColor: theme.colors.surface,
-                    borderRadius: 0,
-                    marginBottom: theme.metrics.blocks.small,
-                    paddingHorizontal: theme.metrics.blocks.medium,
-                    paddingVertical: theme.metrics.blocks.small,
-                  }}>
-                  <View style={{ flex: 1, paddingRight: theme.metrics.blocks.medium }}>
-                    <Text style={{ color: theme.colors.text, fontSize: theme.metrics.fontSizes.p }}>
+                <View style={cacheStyles.summary}>
+                  <View style={cacheStyles.summaryText}>
+                    <Text style={cacheStyles.title}>
                       {`${t('profile.discussionCacheSize')} ${uploadSizeLabel(this.state.discussionCacheReport.bytes)}`}
                     </Text>
-                    <Text style={{ color: theme.colors.faded, fontSize: theme.metrics.fontSizes.small, marginTop: 4 }}>
+                    <Text style={cacheStyles.summaryCaption}>
                       {this.discussionCacheContentLabel(this.state.discussionCacheReport)}
                     </Text>
                   </View>
@@ -1020,26 +1006,30 @@ class SettingsScreen extends Component<Props> {
                     style={settingsStyles.cacheDeleteButton}
                   />
                 </View>
-                {this.renderFeedCacheRow(t('events.title'), this.state.discussionCacheReport.eventsCount, 'events')}
-                {this.renderFeedCacheRow(t('reminders.title'), this.state.discussionCacheReport.remindersCount, 'reminders')}
-                {this.renderFeedCacheRow(t('mail'), this.state.discussionCacheReport.mailCount, 'mail')}
+                {this.renderFeedCacheRow(
+                  t('events.title'),
+                  this.state.discussionCacheReport.eventsCount,
+                  'events',
+                  cacheStyles,
+                )}
+                {this.renderFeedCacheRow(
+                  t('reminders.title'),
+                  this.state.discussionCacheReport.remindersCount,
+                  'reminders',
+                  cacheStyles,
+                )}
+                {this.renderFeedCacheRow(t('mail'), this.state.discussionCacheReport.mailCount, 'mail', cacheStyles)}
                 {this.renderFeedCacheRow(
                   t('notifications'),
                   this.state.discussionCacheReport.notificationsCount,
                   'notifications',
+                  cacheStyles,
                 )}
                 <TouchableRipple
                   rippleColor={theme.colors.ripple}
                   onPress={() => this.setState({ isDiscussionCacheClubsVisible: true })}
-                  style={{
-                    backgroundColor: theme.colors.surface,
-                    borderRadius: 0,
-                    marginBottom: theme.metrics.blocks.small,
-                    minHeight: rowHeight,
-                    paddingHorizontal: theme.metrics.blocks.medium,
-                    justifyContent: 'center',
-                  }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: rowHeight }}>
+                  style={cacheStyles.clubsButton}>
+                  <View style={cacheStyles.clubsButtonContent}>
                     <Text style={rowStyles.label}>
                       {t('profile.discussionCacheClubs')}
                     </Text>
@@ -1384,32 +1374,27 @@ class SettingsScreen extends Component<Props> {
           animationType="slide"
           transparent={false}
           onRequestClose={() => this.setState({ isDiscussionCacheClubsVisible: false })}>
-          <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.background }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', height: 50 }}>
+          <SafeAreaView style={[settingsStyles.cacheModal, backgroundStyle]}>
+            <View style={settingsStyles.cacheModalHeader}>
               <TouchableRipple
                 rippleColor={theme.colors.ripple}
                 onPress={() => this.setState({ isDiscussionCacheClubsVisible: false })}
-                style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}>
+                style={settingsStyles.cacheModalBackButton}>
                 <Icon name="arrow-left" size={24} color={theme.colors.primary} />
               </TouchableRipple>
-              <Text numberOfLines={1} style={{ flex: 1, color: theme.colors.text, fontSize: theme.metrics.fontSizes.p }}>
+              <Text numberOfLines={1} style={rowStyles.label}>
                 {t('profile.discussionCacheClubs')}
               </Text>
             </View>
             <FlatList
-              style={{ flex: 1 }}
+              style={settingsStyles.cacheClubList}
               data={this.state.discussionCacheReport?.clubs || []}
               keyExtractor={item => item.id}
               nestedScrollEnabled={true}
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={{ paddingBottom: 60 + androidStackBottomInset }}
               ListEmptyComponent={
-                <Text
-                  style={{
-                    color: theme.colors.faded,
-                    fontSize: theme.metrics.fontSizes.p,
-                    paddingHorizontal: theme.metrics.blocks.medium,
-                  }}>
+                <Text style={cacheStyles.emptyList}>
                   {t('profile.discussionCacheEmpty')}
                 </Text>
               }
@@ -1421,18 +1406,11 @@ class SettingsScreen extends Component<Props> {
                       rippleColor={theme.colors.ripple}
                       onPress={() => this.onCachedClubPress(club.id)}>
                       <View
-                        style={{
-                          backgroundColor: theme.colors.surface,
-                          marginBottom: theme.metrics.blocks.small,
-                          paddingHorizontal: theme.metrics.blocks.medium,
-                          paddingVertical: theme.metrics.blocks.small,
-                          borderLeftWidth: 3,
-                          borderLeftColor: confirming ? '#DC2626' : theme.colors.surface,
-                        }}>
-                        <Text numberOfLines={2} style={{ color: theme.colors.text, fontSize: theme.metrics.fontSizes.p }}>
+                        style={[cacheStyles.clubRow, { borderLeftColor: confirming ? '#DC2626' : theme.colors.surface }]}>
+                        <Text numberOfLines={2} style={cacheStyles.title}>
                           {club.name}
                         </Text>
-                        <Text style={{ color: confirming ? '#DC2626' : theme.colors.faded, fontSize: theme.metrics.fontSizes.small, marginTop: 2 }}>
+                        <Text style={[cacheStyles.clubCaption, confirming && { color: '#DC2626' }]}>
                           {confirming
                             ? t('profile.discussionCacheDeleteAgain')
                             : `${this.czechCount(

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.2
+- přesun stylů přehledu a detailu cache a sjednocení layoutu řádků s přepínačem a výběrem
+
 ## 0.41.1
 - přesun pevných stylů v nastavení vzhledu a sjednocení opakovaných stylů řádků v hlavním nastavení
 

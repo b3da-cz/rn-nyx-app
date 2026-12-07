@@ -1,8 +1,9 @@
 import React from 'react'
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
+import { View, type StyleProp, type ViewStyle } from 'react-native'
 import { Text } from 'react-native-paper'
 import { useTheme } from '../lib/Theme'
 import { FormRowSelectComponent } from './FormRowSelectComponent'
+import { settingsFormStyles } from './settingsFormStyles'
 
 type Props = {
   label: string
@@ -21,7 +22,7 @@ export function SettingsSelectRow({ label, value, options, onSelect, rowHeight, 
   return (
     <View
       style={[
-        styles.row,
+        settingsFormStyles.row,
         {
           backgroundColor: colors.surface,
           marginBottom: blocks.small,
@@ -32,20 +33,10 @@ export function SettingsSelectRow({ label, value, options, onSelect, rowHeight, 
       ]}>
       <Text
         numberOfLines={2}
-        style={[styles.label, { color: colors.text, fontSize: fontSizes.p, paddingRight: blocks.medium }]}>
+        style={[settingsFormStyles.label, { color: colors.text, fontSize: fontSizes.p, paddingRight: blocks.medium }]}>
         {label}
       </Text>
       <FormRowSelectComponent value={value} options={options} onSelect={onSelect} />
     </View>
   )
 }
-
-const styles = StyleSheet.create({
-  row: {
-    borderRadius: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  label: { flex: 1 },
-})
