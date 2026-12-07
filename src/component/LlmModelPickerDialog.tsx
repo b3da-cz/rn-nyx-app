@@ -16,6 +16,8 @@ import {
   useTheme,
 } from '../lib'
 import { FormRowToggleComponent } from './FormRowToggleComponent'
+import { llmDialogStyles } from './llm/llmDialogStyles'
+import { llmModelPickerStyles as styles } from './llm/llmModelPickerStyles'
 
 type Props = {
   isVisible: boolean
@@ -195,17 +197,19 @@ export const LlmModelPickerDialog: React.FC<Props> = ({
 
   return (
     <Modal visible={isVisible} animationType="slide" transparent={false} onRequestClose={onCancel}>
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
-        <View style={[Styling.groups.flexRowCentered, { height: 50, paddingRight: onReload ? 0 : blocks.medium }]}>
+      <SafeAreaView style={[llmDialogStyles.fill, { backgroundColor: colors.background }]}>
+        <View style={[llmDialogStyles.header, { paddingRight: onReload ? 0 : blocks.medium }]}>
           <IconButton
             icon={'arrow-left'}
             size={25}
-            style={{ marginLeft: 10 }}
+            style={llmDialogStyles.backButton}
             color={colors.primary}
             rippleColor={colors.ripple}
             onPress={onCancel}
           />
-          <Text numberOfLines={1} style={{ flex: 1, fontSize: fontSizes.p + 2, marginHorizontal: blocks.large }}>
+          <Text
+            numberOfLines={1}
+            style={[llmDialogStyles.title, { fontSize: fontSizes.p + 2, marginHorizontal: blocks.large }]}>
             {t('llm.modelPickerTitle') || 'Výběr LLM modelu'}
           </Text>
           <Text style={{ color: colors.faded, fontSize: fontSizes.small }}>
@@ -213,7 +217,7 @@ export const LlmModelPickerDialog: React.FC<Props> = ({
           </Text>
           {onReload ? (
             isLoading ? (
-              <ActivityIndicator size="small" color={colors.primary} style={{ width: 48 }} />
+              <ActivityIndicator size="small" color={colors.primary} style={styles.reloadIndicator} />
             ) : (
               <IconButton
                 icon={'refresh'}
@@ -239,14 +243,7 @@ export const LlmModelPickerDialog: React.FC<Props> = ({
           </Text>
         )}
 
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            marginHorizontal: blocks.medium,
-            marginBottom: blocks.small,
-            height: 42,
-          }}>
+        <View style={[styles.searchRow, { marginHorizontal: blocks.medium, marginBottom: blocks.small }]}>
           <TextInput
             numberOfLines={1}
             textAlignVertical={'center'}
@@ -255,12 +252,7 @@ export const LlmModelPickerDialog: React.FC<Props> = ({
             onChangeText={setSearch}
             placeholder={t('llm.searchModelPlaceholder') || 'Hledat model (např. gemini, claude)...'}
             placeholderTextColor={colors.faded}
-            style={{
-              flex: 1,
-              height: 42,
-              color: colors.text,
-              fontSize: fontSizes.p,
-            }}
+            style={[styles.searchInput, { color: colors.text, fontSize: fontSizes.p }]}
           />
           {!!search && (
             <IconButton icon={'close'} size={18} color={colors.faded} onPress={() => setSearch('')} />
@@ -281,21 +273,22 @@ export const LlmModelPickerDialog: React.FC<Props> = ({
                   key={option.value}
                   rippleColor={colors.ripple}
                   onPress={() => setCategory(option.value)}
-                  style={{
-                    backgroundColor: isSelected ? colors.primary : colors.row,
-                    paddingHorizontal: blocks.medium,
-                    paddingVertical: blocks.small,
-                    marginRight: blocks.small,
-                    minHeight: 34,
-                    justifyContent: 'center',
-                  }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  style={[
+                    styles.category,
+                    {
+                      backgroundColor: isSelected ? colors.primary : colors.row,
+                      paddingHorizontal: blocks.medium,
+                      paddingVertical: blocks.small,
+                      marginRight: blocks.small,
+                    },
+                  ]}>
+                  <View style={Styling.groups.flexRowCentered}>
                     {option.value === 'favorites' && (
                       <Icon
                         name="star"
                         size={12}
                         color={isSelected ? '#FFFFFF' : '#F59E0B'}
-                        style={{ marginRight: 4 }}
+                        style={styles.categoryIcon}
                       />
                     )}
                     <Text
@@ -328,18 +321,13 @@ export const LlmModelPickerDialog: React.FC<Props> = ({
           data={filteredModels}
           keyExtractor={item => item.id}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingBottom: 40 }}
+          contentContainerStyle={styles.modelList}
           ListEmptyComponent={
             isLoading ? (
-              <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 40 }} />
+              <ActivityIndicator size="large" color={colors.primary} style={styles.loadingIndicator} />
             ) : (
               <Text
-                style={{
-                  color: colors.faded,
-                  fontSize: fontSizes.p,
-                  padding: blocks.large,
-                  textAlign: 'center',
-                }}>
+                style={[styles.emptyMessage, { color: colors.faded, fontSize: fontSizes.p, padding: blocks.large }]}>
                 {t('llm.noModelsFound') || 'Žádné modely nenalezeny.'}
               </Text>
             )
@@ -359,27 +347,31 @@ export const LlmModelPickerDialog: React.FC<Props> = ({
               <TouchableRipple
                 rippleColor={colors.ripple}
                 onPress={() => onSelect(item, saveAsGlobal)}
-                style={{
-                  backgroundColor: colors.row,
-                  borderLeftWidth: 3,
-                  borderColor: isSelected ? colors.primary : colors.row || colors.transparent,
-                  marginBottom: blocks.small,
-                  paddingHorizontal: blocks.medium,
-                  paddingVertical: blocks.medium,
-                }}>
+                style={[
+                  styles.modelRow,
+                  {
+                    backgroundColor: colors.row,
+                    borderColor: isSelected ? colors.primary : colors.row || colors.transparent,
+                    marginBottom: blocks.small,
+                    paddingHorizontal: blocks.medium,
+                    paddingVertical: blocks.medium,
+                  },
+                ]}>
                 <View>
                   <View style={Styling.groups.flexRowSpbCentered}>
                     <Text
                       numberOfLines={1}
-                      style={{
-                        flex: 1,
-                        fontSize: fontSizes.p - 1,
-                        color: isSelected ? colors.primary : colors.text,
-                        fontWeight: isSelected ? '700' : '400',
-                      }}>
+                      style={[
+                        styles.modelName,
+                        {
+                          fontSize: fontSizes.p - 1,
+                          color: isSelected ? colors.primary : colors.text,
+                          fontWeight: isSelected ? '700' : '400',
+                        },
+                      ]}>
                       {item.name}
                       {!!quotaLabel && (
-                        <Text style={{ color: colors.faded, fontSize: fontSizes.small, fontWeight: '400' }}>
+                        <Text style={[styles.modelQuota, { color: colors.faded, fontSize: fontSizes.small }]}>
                           {`  ${quotaLabel}`}
                         </Text>
                       )}
@@ -391,16 +383,20 @@ export const LlmModelPickerDialog: React.FC<Props> = ({
                       <Icon name="star" size={16} color={isFavorite ? '#F59E0B' : colors.disabled} />
                     </TouchableOpacity>
                   </View>
-                  <Text numberOfLines={1} style={{ color: colors.faded, fontSize: fontSizes.small, marginTop: 2 }}>
+                  <Text numberOfLines={1} style={[styles.modelDetail, { color: colors.faded, fontSize: fontSizes.small }]}>
                     {item.id}
                   </Text>
                   {!!item.description && (
-                    <Text numberOfLines={2} style={{ color: colors.faded, fontSize: fontSizes.small - 1, marginTop: 2 }}>
+                    <Text
+                      numberOfLines={2}
+                      style={[styles.modelDetail, { color: colors.faded, fontSize: fontSizes.small - 1 }]}>
                       {item.description}
                     </Text>
                   )}
                   {!!metaParts && (
-                    <Text numberOfLines={1} style={{ color: colors.faded, fontSize: fontSizes.small - 1, marginTop: 2 }}>
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.modelDetail, { color: colors.faded, fontSize: fontSizes.small - 1 }]}>
                       {metaParts}
                     </Text>
                   )}

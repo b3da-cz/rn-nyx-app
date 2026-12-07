@@ -5,6 +5,7 @@ import Icon from 'react-native-vector-icons/Feather'
 import { LlmPromptTemplate, Styling, t, useTheme } from '../../lib'
 import { confirm } from '../ConfirmationDialog'
 import { DoubleTapDeleteButton } from '../DoubleTapDeleteButton'
+import { llmPromptTemplateStyles as styles, TEMPLATE_ACTION_SIZE } from './llmPromptTemplateStyles'
 
 type Mode = 'save' | 'pick'
 
@@ -21,7 +22,6 @@ type Props = {
   onReorder: (ids: string[]) => void
 }
 
-const SQUARE = 36
 const EDGE = 48
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value))
@@ -77,7 +77,7 @@ export const LlmPromptTemplatesDialog: React.FC<Props> = ({
   const dragTo = useRef(-1)
   const fingerY = useRef(0)
   const rowsTop = useRef(0)
-  const strideRef = useRef(SQUARE + blocks.small)
+  const strideRef = useRef(TEMPLATE_ACTION_SIZE + blocks.small)
   const scrollRef = useRef<ScrollView>(null)
   const rowsHost = useRef<View>(null)
   const scrollY = useRef(0)
@@ -206,14 +206,6 @@ export const LlmPromptTemplatesDialog: React.FC<Props> = ({
     onReorderRef.current(moved.map(item => item.id))
   }
 
-  const square = {
-    width: SQUARE,
-    height: SQUARE,
-    paddingHorizontal: 0,
-    paddingVertical: 0,
-    borderRadius: 0,
-    borderWidth: 0,
-  }
   const buttonFill = colors.row || colors.surface
 
   const overwrite = async (template: LlmPromptTemplate) => {
@@ -229,10 +221,10 @@ export const LlmPromptTemplatesDialog: React.FC<Props> = ({
   return (
     <Portal>
       <Dialog visible={visible} onDismiss={onDismiss}>
-        <Dialog.ScrollArea style={{ paddingLeft: 5, paddingRight: 5 }}>
+        <Dialog.ScrollArea style={styles.scrollArea}>
           <ScrollView
             ref={scrollRef}
-            style={{ marginVertical: 5, maxHeight: Math.max(240, screenHeight - 160) }}
+            style={[styles.templateList, { maxHeight: Math.max(240, screenHeight - 160) }]}
             keyboardShouldPersistTaps="handled"
             scrollEventThrottle={16}
             nestedScrollEnabled
@@ -256,28 +248,23 @@ export const LlmPromptTemplatesDialog: React.FC<Props> = ({
               <Text style={{ fontSize: fontSizes.p }}>{rows.length}</Text>
             </View>
             {mode === 'save' && (
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  marginTop: blocks.small,
-                  paddingLeft: blocks.small,
-                }}>
+              <View style={[Styling.groups.flexRowCentered, { marginTop: blocks.small, paddingLeft: blocks.small }]}>
                 <TextInput
                   value={name}
                   onChangeText={setName}
                   placeholder={t('llm.templateName')}
                   placeholderTextColor={colors.faded}
                   selectionColor={colors.primary}
-                  style={{
-                    flex: 1,
-                    height: SQUARE,
-                    marginRight: blocks.small,
-                    paddingHorizontal: blocks.medium,
-                    fontSize: fontSizes.p,
-                    color: colors.text,
-                    backgroundColor: buttonFill,
-                  }}
+                  style={[
+                    styles.nameInput,
+                    {
+                      marginRight: blocks.small,
+                      paddingHorizontal: blocks.medium,
+                      fontSize: fontSizes.p,
+                      color: colors.text,
+                      backgroundColor: buttonFill,
+                    },
+                  ]}
                 />
                 <TouchableOpacity
                   onPress={() => {
@@ -288,12 +275,7 @@ export const LlmPromptTemplatesDialog: React.FC<Props> = ({
                     onCreate(trimmed)
                     setName('')
                   }}
-                  style={{
-                    ...square,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backgroundColor: buttonFill,
-                  }}>
+                  style={[styles.actionButton, Styling.groups.flexCentered, { backgroundColor: buttonFill }]}>
                   <Icon name="plus" size={fontSizes.p} color={colors.text} />
                 </TouchableOpacity>
               </View>
@@ -323,7 +305,6 @@ export const LlmPromptTemplatesDialog: React.FC<Props> = ({
                   textColor={colors.text}
                   faded={colors.faded}
                   ripple={colors.ripple}
-                  square={square}
                   onLayoutHeight={height => {
                     if (height > 0) {
                       strideRef.current = height
@@ -352,7 +333,6 @@ type RowProps = {
   textColor: string
   faded: string
   ripple: string
-  square: { width: number; height: number; paddingHorizontal: number; paddingVertical: number; borderRadius: number; borderWidth: number }
   onLayoutHeight: (height: number) => void
   onPress: () => void
   onDelete: () => void
@@ -369,7 +349,6 @@ const TemplateRow: React.FC<RowProps> = ({
   textColor,
   faded,
   ripple,
-  square,
   onLayoutHeight,
   onPress,
   onDelete,
@@ -397,21 +376,14 @@ const TemplateRow: React.FC<RowProps> = ({
         elevation: dragging ? 4 : 0,
         transform: offset ? [{ translateY: offset }] : undefined,
       }}>
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          minHeight: SQUARE,
-          backgroundColor: fill,
-          borderLeftWidth: 3,
-          borderColor: 'transparent',
-        }}>
-        <View
-          {...pan.panHandlers}
-          style={{ width: SQUARE, height: SQUARE, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={[styles.templateRow, { backgroundColor: fill }]}>
+        <View {...pan.panHandlers} style={[styles.dragHandle, Styling.groups.flexCentered]}>
           <Icon name="menu" size={fontSize} color={faded} />
         </View>
-        <TouchableRipple style={{ flex: 1, paddingVertical: gap, paddingRight: gap }} rippleColor={ripple} onPress={onPress}>
+        <TouchableRipple
+          style={[styles.templateButton, { paddingVertical: gap, paddingRight: gap }]}
+          rippleColor={ripple}
+          onPress={onPress}>
           <Text numberOfLines={1} style={{ fontSize, color: textColor }}>
             {template.name}
           </Text>
@@ -421,7 +393,7 @@ const TemplateRow: React.FC<RowProps> = ({
           iconSize={fontSize}
           idleBackgroundColor={fill}
           iconColor={textColor}
-          style={square}
+          style={styles.actionButton}
         />
       </View>
     </View>

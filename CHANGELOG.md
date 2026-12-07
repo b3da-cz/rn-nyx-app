@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.10
+- přesun pevných stylů dialogů pro výběr modelu, systémový prompt a šablony asistenta
+
 ## 0.41.9
 - sjednocení pevných stylů dialogů pro výběr cíle sdílení a upomínky včetně výběru klubu
 

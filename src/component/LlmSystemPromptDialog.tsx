@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react'
-import { KeyboardAvoidingView, Modal, Platform, SafeAreaView, ScrollView, TextInput, View } from 'react-native'
+import { KeyboardAvoidingView, Modal, Platform, SafeAreaView, ScrollView, StyleSheet, TextInput, View } from 'react-native'
 import { IconButton, Text } from 'react-native-paper'
 import { ButtonComponent } from './ButtonComponent'
 import { FormRowToggleComponent } from './FormRowToggleComponent'
-import { DEFAULT_LLM_SYSTEM_PROMPT, Styling, t, useTheme } from '../lib'
+import { DEFAULT_LLM_SYSTEM_PROMPT, t, useTheme } from '../lib'
+import { llmDialogStyles } from './llm/llmDialogStyles'
 
 type Props = {
   isVisible: boolean
@@ -54,23 +55,25 @@ export const LlmSystemPromptDialog: React.FC<Props> = ({
 
   return (
     <Modal visible={isVisible} animationType="slide" transparent={false} onRequestClose={onCancel}>
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
-        <View style={[Styling.groups.flexRowCentered, { height: 50 }]}>
+      <SafeAreaView style={[llmDialogStyles.fill, { backgroundColor: colors.background }]}>
+        <View style={llmDialogStyles.header}>
           <IconButton
             icon={'arrow-left'}
             size={25}
-            style={{ marginLeft: 10 }}
+            style={llmDialogStyles.backButton}
             color={colors.primary}
             rippleColor={colors.ripple}
             onPress={onCancel}
           />
-          <Text numberOfLines={1} style={{ flex: 1, fontSize: fontSizes.p + 2, marginHorizontal: blocks.large }}>
+          <Text
+            numberOfLines={1}
+            style={[llmDialogStyles.title, { fontSize: fontSizes.p + 2, marginHorizontal: blocks.large }]}>
             {t('llm.systemPrompt') || 'Systémový prompt'}
           </Text>
         </View>
 
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-          <ScrollView keyboardShouldPersistTaps="handled" style={{ flex: 1 }}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={llmDialogStyles.fill}>
+          <ScrollView keyboardShouldPersistTaps="handled" style={llmDialogStyles.fill}>
             {(showGlobalToggle || onToggleGlobal !== undefined) && (
               <FormRowToggleComponent
                 label={t('llm.globalPromptToggle') || 'Uložit jako výchozí'}
@@ -80,10 +83,10 @@ export const LlmSystemPromptDialog: React.FC<Props> = ({
             )}
 
             <View style={{ paddingHorizontal: blocks.medium, paddingVertical: blocks.small }}>
-              <Text style={{ color: colors.faded, fontSize: fontSizes.small, lineHeight: 18 }}>
+              <Text style={[styles.helpText, { color: colors.faded, fontSize: fontSizes.small }]}>
                 {t('llm.systemPromptHelp') || 'Určuje chování modelu. Pro funkční odkazy na příspěvky zachovej formát:'}
               </Text>
-              <Text style={{ color: colors.primary, fontSize: fontSizes.small, marginTop: 2 }}>
+              <Text style={[styles.linkExample, { color: colors.primary, fontSize: fontSizes.small }]}>
                 {'[@autor](https://nyx.cz/discussion/{discussion_id}/id/{post_id})'}
               </Text>
             </View>
@@ -96,16 +99,10 @@ export const LlmSystemPromptDialog: React.FC<Props> = ({
               placeholder={t('llm.systemPromptPlaceholder') || 'Zadej systémový prompt...'}
               placeholderTextColor={colors.faded}
               selectionColor={colors.primary}
-              style={{
-                marginHorizontal: blocks.medium,
-                minHeight: 180,
-                fontSize: fontSizes.p,
-                color: colors.text,
-                textAlignVertical: 'top',
-              }}
+              style={[styles.promptInput, { marginHorizontal: blocks.medium, fontSize: fontSizes.p, color: colors.text }]}
             />
 
-            <View style={{ flexDirection: 'row', marginTop: blocks.large }}>
+            <View style={[styles.actions, { marginTop: blocks.large }]}>
               <ButtonComponent
                 label={t('llm.systemPromptDefault') || 'Výchozí'}
                 color={colors.faded}
@@ -134,3 +131,10 @@ export const LlmSystemPromptDialog: React.FC<Props> = ({
     </Modal>
   )
 }
+
+const styles = StyleSheet.create({
+  helpText: { lineHeight: 18 },
+  linkExample: { marginTop: 2 },
+  promptInput: { minHeight: 180, textAlignVertical: 'top' },
+  actions: { flexDirection: 'row' },
+})
