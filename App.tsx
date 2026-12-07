@@ -19,6 +19,7 @@ import {
   ThemeContext,
 } from './src/lib'
 import { IncomingShareDialog } from './src/feeds/IncomingShareDialog'
+import { usePaperRippleTheme } from './src/component/ripple/usePaperRippleTheme'
 import { SessionClientContext } from './src/lib/SessionClientContext'
 import { Router } from './src/Router'
 import { LoginView } from './src/view'
@@ -107,6 +108,7 @@ const AppContent: () => ReactNode = () => {
     () => createTheme({ ...config.themeOptions, isDarkTheme: themeType === 'dark' }),
     [config.themeOptions, themeType],
   )
+  const paperTheme = usePaperRippleTheme(theme, config.rippleSpeed, config.rippleOpacity)
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
@@ -115,7 +117,7 @@ const AppContent: () => ReactNode = () => {
             backgroundColor={theme.colors.background}
             barStyle={theme.dark ? 'light-content' : 'dark-content'}
           />
-          <PaperProvider theme={theme}>
+          <PaperProvider theme={paperTheme}>
             <ThemeContext.Provider value={theme}>
               <SessionClientContext.Provider value={nyx}>
                 {isLoading && <LoaderComponent theme={theme} />}

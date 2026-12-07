@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.0
+- v nastavení vzhledu lze vypnout ripple na obrázcích, nastavit rychlost efektu a jeho krytí od 5 do 50 %
+
 ## 0.40.13
 - start aplikace bez záznamu přihlášení vyčistí data předchozího účtu včetně konceptů
 - oznámení o nové zprávě otevře souhrnnou poštu a obnoví její obsah

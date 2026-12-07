@@ -1,14 +1,13 @@
 import React, { useState } from 'react'
 import { Linking, Image, View } from 'react-native'
-import { TouchableRipple } from 'react-native-paper'
 import YoutubePlayer from 'react-native-youtube-iframe'
+import { ImageRipple } from './ripple/ImageRipple'
 import { LinkComponent } from '../component'
 import { useTheme } from '../lib'
 
 export const VideoYoutubeComponent = ({ videoId, videoLink, previewSrc }) => {
   const [isVisible, setIsVisible] = useState(false)
   const {
-    colors,
     metrics: { blocks, screen },
   } = useTheme()
   const width = screen.width - 2 * blocks.large
@@ -19,7 +18,7 @@ export const VideoYoutubeComponent = ({ videoId, videoLink, previewSrc }) => {
       {isVisible ? (
         <YoutubePlayer height={height} videoId={videoId} />
       ) : (
-        <TouchableRipple rippleColor={colors.ripple} onPress={() => setIsVisible(true)}>
+        <ImageRipple onPress={() => setIsVisible(true)}>
           <Image
             style={{
               width,
@@ -32,7 +31,7 @@ export const VideoYoutubeComponent = ({ videoId, videoLink, previewSrc }) => {
             resizeMode={'cover'}
             source={{ uri: previewSrc }}
           />
-        </TouchableRipple>
+        </ImageRipple>
       )}
     </View>
   )

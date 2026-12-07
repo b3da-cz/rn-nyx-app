@@ -1,4 +1,6 @@
 import { navigateToFeed } from './feeds/navigateToFeed'
+import { usePaperRipple } from './component/ripple/usePaperRippleTheme'
+import { withAlpha } from './lib/Palette'
 import { useAppDispatch, useAppSelector } from './store/hooks'
 import { selectSettings } from './store/settings'
 import { useSessionClient } from './lib/SessionClientContext'
@@ -70,6 +72,10 @@ const Tab = createMaterialTopTabNavigator()
 const TabContainer = () => {
   const config = useAppSelector(selectSettings)
   const theme = useTheme()
+  const ripple = usePaperRipple()
+  const tabRipple = ripple?.animation
+    ? { borderless: true, appAnimation: ripple.animation }
+    : undefined
   const { setBlocked, swipeBlocked, tabScreenListeners } = useTabSwipe()
 
   const getTabIconColor = isFocused => (isFocused ? theme.colors.text : theme.colors.disabled)
@@ -89,6 +95,8 @@ const TabContainer = () => {
           lazy: true,
           swipeEnabled: config.isNavGesturesEnabled && !swipeBlocked,
           ...NavOptions.tabBarOptions(theme),
+          tabBarPressColor: ripple?.opacity == null ? theme.colors.ripple : withAlpha(theme.colors.ripple, ripple.opacity),
+          tabBarAndroidRipple: tabRipple,
         }}>
         {config.isHistoryEnabled && (
           <Tab.Screen

@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useState } from 'react'
 import { Image, StyleSheet, View } from 'react-native'
-import { Text, TouchableRipple } from 'react-native-paper'
+import { Text } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/Feather'
 import {
   fetchImageByteLength,
@@ -16,6 +16,7 @@ import {
   useTheme,
 } from '../lib'
 import { ImageLoaderComponent } from './ImageLoaderComponent'
+import { ImageRipple } from './ripple/ImageRipple'
 import { selectSettings } from '../store/settings'
 import { useAppSelector } from '../store/hooks'
 
@@ -185,8 +186,7 @@ export const ImageComponent = ({
   const placeholderHeight = imgHeight || (imgWidth ? imgWidth * (2 / 3) : 200)
   const boxHeight = blocked ? placeholderHeight : imgHeight || placeholderHeight
   return (
-    <TouchableRipple
-      rippleColor={colors.ripple}
+    <ImageRipple
       style={{
         width: imgWidth + 2 * blocks.medium,
         height: boxHeight + 2 * blocks.medium,
@@ -247,6 +247,6 @@ export const ImageComponent = ({
           </>
         )}
       </View>
-    </TouchableRipple>
+    </ImageRipple>
   )
 }

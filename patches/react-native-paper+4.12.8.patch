@@ -191,14 +191,15 @@ index 89734d0..11f22e1 100644
  
    if (!rendered) return null;
 diff --git a/node_modules/react-native-paper/src/components/TouchableRipple/TouchableRipple.native.tsx b/node_modules/react-native-paper/src/components/TouchableRipple/TouchableRipple.native.tsx
-index 2342881..62f2de1 100644
+index 2342881..a35a97c 100644
 --- a/node_modules/react-native-paper/src/components/TouchableRipple/TouchableRipple.native.tsx
 +++ b/node_modules/react-native-paper/src/components/TouchableRipple/TouchableRipple.native.tsx
-@@ -3,10 +3,9 @@ import {
+@@ -3,10 +3,10 @@ import {
    BackgroundPropType,
    StyleProp,
    Platform,
 +  Pressable,
++  PressableProps,
    TouchableHighlight,
 -  TouchableNativeFeedback,
    TouchableWithoutFeedback,
@@ -206,18 +207,53 @@ index 2342881..62f2de1 100644
    ViewStyle,
    StyleSheet,
  } from 'react-native';
-@@ -14,7 +13,7 @@ import color from 'color';
+@@ -14,7 +14,15 @@ import color from 'color';
  import { withTheme } from '../../core/theming';
  
  const ANDROID_VERSION_LOLLIPOP = 21;
 -const ANDROID_VERSION_PIE = 28;
 +const ANDROID_VERSION_MARSHMALLOW = 23;
++
++type AppRipple = {
++  opacity?: number;
++  animation?: {
++    component: React.ComponentType<PressableProps & { color: string; duration: number }>;
++    duration: number;
++  };
++};
  
  type Props = React.ComponentProps<typeof TouchableWithoutFeedback> & {
    borderless?: boolean;
-@@ -48,29 +47,32 @@ const TouchableRipple = ({
+@@ -47,30 +55,59 @@ const TouchableRipple = ({
+       .alpha(dark ? 0.32 : 0.2)
        .rgb()
        .string();
++  const { opacity, animation } =
++    (theme as ReactNativePaper.Theme & { appRipple?: AppRipple }).appRipple || {};
++  const withOpacity = (value: string) =>
++    opacity == null ? value : color(value).alpha(opacity).rgb().string();
++  const pressableStyle = [styles.overflowHidden, style];
++  if (rippleColor === 'transparent') {
++    return (
++      <Pressable {...rest} disabled={disabled} style={TouchableRipple.supported ? pressableStyle : style}>
++        {React.Children.only(children)}
++      </Pressable>
++    );
++  }
++  if (animation) {
++    const Ripple = animation.component;
++    return (
++      <Ripple
++        {...rest}
++        disabled={disabled}
++        style={pressableStyle}
++        color={withOpacity(calculatedRippleColor)}
++        duration={animation.duration}
++      >
++        {React.Children.only(children)}
++      </Ripple>
++    );
++  }
  
 -  // A workaround for ripple on Android P is to use useForeground + overflow: 'hidden'
 +  // RN 0.81 no longer paints TouchableNativeFeedback's *background* ripple.
@@ -235,7 +271,7 @@ index 2342881..62f2de1 100644
 +      background != null
 +        ? background
 +        : {
-+            color: calculatedRippleColor,
++            color: withOpacity(calculatedRippleColor),
 +            borderless,
 +            foreground: useForeground,
 +          };
@@ -252,7 +288,7 @@ index 2342881..62f2de1 100644
 -            : TouchableNativeFeedback.Ripple(calculatedRippleColor, borderless)
 -        }
 +        android_ripple={androidRipple}
-+        style={[styles.overflowHidden, style]}
++        style={pressableStyle}
        >
 -        <View style={[borderless && styles.overflowHidden, style]}>
 -          {React.Children.only(children)}
@@ -263,6 +299,20 @@ index 2342881..62f2de1 100644
      );
    }
  
+@@ -79,11 +116,11 @@ const TouchableRipple = ({
+       {...rest}
+       disabled={disabled}
+       style={[borderless && styles.overflowHidden, style]}
+-      underlayColor={
++      underlayColor={withOpacity(
+         underlayColor != null
+           ? underlayColor
+           : color(calculatedRippleColor).fade(0.5).rgb().string()
+-      }
++      )}
+     >
+       {React.Children.only(children)}
+     </TouchableHighlight>
 diff --git a/node_modules/react-native-paper/src/utils/useIsKeyboardShown.tsx b/node_modules/react-native-paper/src/utils/useIsKeyboardShown.tsx
 index 28d2771..7e1a492 100644
 --- a/node_modules/react-native-paper/src/utils/useIsKeyboardShown.tsx

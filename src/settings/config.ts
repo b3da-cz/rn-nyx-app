@@ -8,6 +8,7 @@ import { DISCUSSION_CACHE_LIMIT_DEFAULT } from '../lib/discussionCache'
 import { IMAGE_BYTE_FETCH_TIMEOUT_MS, IMAGE_DOWNLOAD_UNLIMITED, IMAGE_SIZE_TIMEOUT_MS } from '../lib/imageDownload'
 import type { BookmarkSectionReadFilter } from '../lib/bookmarkSections'
 import { LUMO_DEFAULT_MODEL_ID, LUMO_DEFAULT_MODEL_NAME } from '../lib/lumo'
+import type { RippleOpacity, RippleSpeed } from './rippleSettings'
 
 export type AppSettings = {
   isLoaded: boolean
@@ -33,6 +34,9 @@ export type AppSettings = {
   fingerprintLockMinutes: number
   isAppCoverEnabled: boolean
   isUnreadToggleEnabled: boolean
+  isImageRippleEnabled: boolean
+  rippleSpeed: RippleSpeed
+  rippleOpacity: RippleOpacity | null
   isBookmarkSectionReadFilterEnabled: boolean
   imageDownloadMaxKb: number | null
   imageFileTimeoutMs: number
@@ -88,6 +92,9 @@ export const initialSettings: AppSettings = {
   fingerprintLockMinutes: 0,
   isAppCoverEnabled: false,
   isUnreadToggleEnabled: true,
+  isImageRippleEnabled: true,
+  rippleSpeed: 'default',
+  rippleOpacity: null,
   isBookmarkSectionReadFilterEnabled: true,
   imageDownloadMaxKb: IMAGE_DOWNLOAD_UNLIMITED,
   imageFileTimeoutMs: IMAGE_BYTE_FETCH_TIMEOUT_MS,

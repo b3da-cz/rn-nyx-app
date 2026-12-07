@@ -7,6 +7,7 @@ import { saveSettings, type SettingsUpdate } from '../store/settingsActions'
 import { subscribeAccountFcm, unsubscribeAccountFcm } from '../store/fcmSettings'
 import type { AppDispatch } from '../store/store'
 import type { AppSettings } from '../settings/config'
+import { SettingsSelectRow } from '../component/SettingsSelectRow'
 import { getLlmCredentials } from '../settings/persistence'
 import { Text, TouchableRipple } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/Feather'
@@ -16,7 +17,6 @@ import {
   confirm,
   DoubleTapDeleteButton,
   FilterSettingsDialog,
-  FormRowSelectComponent,
   FormRowToggleComponent,
   LlmModelPickerDialog,
   LlmSystemPromptDialog,
@@ -108,45 +108,6 @@ const SettingsSection = ({
         </View>
       </TouchableRipple>
       {open ? children : null}
-    </View>
-  )
-}
-
-const SettingsSelectRow = ({
-  label,
-  value,
-  options,
-  onSelect,
-  rowHeight,
-}: {
-  label: string
-  value?: string
-  options: Array<{ value: string; label?: string; disabled?: boolean }>
-  onSelect: Function
-  rowHeight: number
-}) => {
-  const {
-    colors,
-    metrics: { blocks, fontSizes },
-  } = useTheme()
-  return (
-    <View
-      style={{
-        backgroundColor: colors.surface,
-        borderRadius: 0,
-        marginBottom: blocks.small,
-        height: rowHeight,
-        paddingHorizontal: blocks.medium,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-      }}>
-      <Text
-        numberOfLines={2}
-        style={{ flex: 1, color: colors.text, fontSize: fontSizes.p, paddingRight: blocks.medium }}>
-        {label}
-      </Text>
-      <FormRowSelectComponent value={value} options={options} onSelect={onSelect} />
     </View>
   )
 }

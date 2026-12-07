@@ -93,7 +93,7 @@ export const IBMColorPalette = {
 }
 
 export const withAlpha = (rgb: string, alpha: number): string =>
-  rgb.replace('rgb(', 'rgba(').replace(')', `, ${alpha})`)
+  rgb.replace(/^rgba?\(([^,]+,[^,]+,[^,)]+)(?:,[^)]*)?\)$/, `rgba($1, ${alpha})`)
 
 export const rgbToHex = (rgbStr?: string) => {
   if (!rgbStr || rgbStr.startsWith('#')) return rgbStr || ''

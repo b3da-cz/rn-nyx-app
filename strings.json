@@ -435,6 +435,14 @@
       "en": "Share - reader"
     }
   },
+  "ripple": {
+    "images": { "cs": "Ripple na obrázcích", "en": "Image ripple" },
+    "speed": { "cs": "Rychlost ripple efektu", "en": "Ripple speed" },
+    "opacity": { "cs": "Krytí ripple efektu", "en": "Ripple opacity" },
+    "default": { "cs": "Výchozí", "en": "Default" },
+    "fast": { "cs": "Rychlá", "en": "Fast" },
+    "slow": { "cs": "Pomalá", "en": "Slow" }
+  },
   "profile": {
     "about": {
       "cs": "O aplikaci",

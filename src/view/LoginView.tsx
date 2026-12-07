@@ -9,6 +9,7 @@ import { useSessionClient } from '../lib/SessionClientContext'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { selectSessionPhase } from '../store/session'
 import { confirmSession, requestLogin } from '../store/sessionActions'
+import { ImageRipple } from '../component/ripple/ImageRipple'
 
 type Props = {
   theme: Theme
@@ -108,8 +109,7 @@ class LoginForm extends Component<Props> {
               <Text style={{ fontSize: theme.metrics.fontSizes.small }}>{`v${DeviceInfo.getVersion()}`}</Text>
             </View>
           </TouchableRipple>
-          <TouchableRipple
-            rippleColor={theme.colors.ripple}
+          <ImageRipple
             onPress={() =>
               Linking.openURL(
                 confirmationCode && confirmationCode.length > 0
@@ -127,7 +127,7 @@ class LoginForm extends Component<Props> {
               resizeMode={'contain'}
               source={require('../../assets/nyx.png')}
             />
-          </TouchableRipple>
+          </ImageRipple>
         </View>
         {confirmationCode && confirmationCode.length > 0 ? (
           <View>

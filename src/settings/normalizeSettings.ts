@@ -11,11 +11,16 @@ import {
 import { resolveStoredLlmProvider } from '../lib/OpenRouter'
 import { canonicalLumoModelId, canonicalLumoModelName } from '../lib/lumo'
 import { initialSettings, type AppSettings } from './config'
+import { normalizeRippleOpacity, normalizeRippleSpeed } from './rippleSettings'
 
 export type LlmCredentials = { openRouterApiKey?: string; openaiApiKey?: string }
-export type StoredSettings = Partial<AppSettings> & LlmCredentials & { fcmToken?: string }
+export type StoredSettings = Partial<Omit<AppSettings, 'rippleOpacity'>> & LlmCredentials & {
+  fcmToken?: string
+  rippleOpacity?: AppSettings['rippleOpacity'] | 0
+}
 
 export function migrateStoredSettings(stored: StoredSettings): StoredSettings {
+  if (stored.rippleOpacity === 0) stored = { ...stored, rippleOpacity: normalizeRippleOpacity(0) }
   const provider = resolveStoredLlmProvider(stored)
   const modelId = canonicalLumoModelId(stored.llmModels?.lumo?.id || stored.selectedLlmModel)
   if (stored.llmProvider === provider && stored.llmProviderChosen &&
@@ -50,6 +55,9 @@ export function normalizeSettings(conf: StoredSettings = initialSettings): AppSe
   }
   return {
     isLoaded: true,
+    isImageRippleEnabled: conf.isImageRippleEnabled !== false,
+    rippleSpeed: normalizeRippleSpeed(conf.rippleSpeed),
+    rippleOpacity: normalizeRippleOpacity(conf.rippleOpacity),
     isBookmarksEnabled: conf.isBookmarksEnabled === undefined ? true : !!conf.isBookmarksEnabled,
     isBottomTabs: conf.isBottomTabs === undefined ? true : !!conf.isBottomTabs,
     isNavbarExpandEnabled:

@@ -1,0 +1,70 @@
+diff --git a/node_modules/react-native-tab-view/lib/module/PlatformPressable.js b/node_modules/react-native-tab-view/lib/module/PlatformPressable.js
+index 5c87422..dea2a15 100644
+--- a/node_modules/react-native-tab-view/lib/module/PlatformPressable.js
++++ b/node_modules/react-native-tab-view/lib/module/PlatformPressable.js
+@@ -38,6 +38,18 @@ export function PlatformPressable({
+       onPress?.(e);
+     }
+   };
++  const animation = android_ripple?.appAnimation;
++  if (animation) {
++    const Ripple = animation.component;
++    return /*#__PURE__*/_jsx(Ripple, {
++      ...rest,
++      disabled,
++      onPress: disabled ? undefined : handlePress,
++      color: pressColor,
++      duration: animation.duration,
++      style
++    });
++  }
+   return /*#__PURE__*/_jsx(Pressable, {
+     android_ripple: ANDROID_SUPPORTS_RIPPLE && !disabled ? {
+       color: pressColor,
+@@ -58,4 +70,4 @@ export function PlatformPressable({
+     ...rest
+   });
+ }
+-//# sourceMappingURL=PlatformPressable.js.map
+\ No newline at end of file
++//# sourceMappingURL=PlatformPressable.js.map
+diff --git a/node_modules/react-native-tab-view/src/PlatformPressable.tsx b/node_modules/react-native-tab-view/src/PlatformPressable.tsx
+index 94a36cb..e3453f0 100644
+--- a/node_modules/react-native-tab-view/src/PlatformPressable.tsx
++++ b/node_modules/react-native-tab-view/src/PlatformPressable.tsx
+@@ -16,6 +16,13 @@ export type Props = Omit<PressableProps, 'onPress'> & {
+   children: React.ReactNode;
+ };
+
++type RippleConfig = NonNullable<PressableProps['android_ripple']> & {
++  appAnimation?: {
++    component: React.ComponentType<PressableProps & { color: string; duration: number }>;
++    duration: number;
++  };
++};
++
+ const ANDROID_VERSION_LOLLIPOP = 21;
+ const ANDROID_SUPPORTS_RIPPLE =
+   Platform.OS === 'android' && Platform.Version >= ANDROID_VERSION_LOLLIPOP;
+@@ -64,6 +71,21 @@ export function PlatformPressable({
+     }
+   };
+
++  const animation = (android_ripple as RippleConfig | undefined)?.appAnimation;
++  if (animation) {
++    const Ripple = animation.component;
++    return (
++      <Ripple
++        {...rest}
++        disabled={disabled}
++        onPress={disabled ? undefined : handlePress}
++        color={pressColor}
++        duration={animation.duration}
++        style={style}
++      />
++    );
++  }
++
+   return (
+     <Pressable
+       android_ripple={

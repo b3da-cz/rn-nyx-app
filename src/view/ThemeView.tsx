@@ -1,4 +1,4 @@
-import React, { useLayoutEffect } from 'react'
+import React, { useLayoutEffect, useMemo } from 'react'
 import { ScrollView, StatusBar, ToastAndroid, View } from 'react-native'
 import Clipboard from '@react-native-clipboard/clipboard'
 import { FAB, Provider as PaperProvider } from 'react-native-paper'
@@ -21,10 +21,14 @@ import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { selectSettings } from '../store/settings'
 import { saveSettings } from '../store/settingsActions'
 import { useSessionClient } from '../lib/SessionClientContext'
+import { RippleSettingsRows } from '../component/ripple/RippleSettingsRows'
+import { usePaperRipple } from '../component/ripple/usePaperRippleTheme'
 
 export function ThemeView({ navigation }: { navigation?: any }) {
   const nyx = useSessionClient()
   const theme = useTheme()
+  const appRipple = usePaperRipple()
+  const paperTheme = useMemo(() => ({ ...theme, appRipple }), [theme, appRipple])
   const { theme: selectedTheme, themeOptions } = useAppSelector(selectSettings)
   const dispatch = useAppDispatch()
 
@@ -45,15 +49,16 @@ export function ThemeView({ navigation }: { navigation?: any }) {
 
   const palette = ['blue', 'cyan', 'coolGray', 'green', 'magenta', 'purple', 'red', 'teal']
   const fontSizes = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+  const pickerGroupStyle = { minHeight: theme.metrics.blocks.rowDiscussion + 33 }
   return (
-    <PaperProvider theme={theme}>
+    <PaperProvider theme={paperTheme}>
       <View style={{ backgroundColor: theme.colors.background, height: '100%' }}>
         <StatusBar
           backgroundColor={theme.colors.background}
           barStyle={theme.dark ? 'light-content' : 'dark-content'}
         />
         <ScrollView style={{ backgroundColor: theme.colors.background }}>
-          <View style={{ height: theme.metrics.blocks.rowDiscussion + 33 }}>
+          <View style={pickerGroupStyle}>
             <View style={{ flexDirection: 'row' }}>
               <View style={{ width: '33.333%' }}>
                 <SectionHeaderComponent title={t('profile.theme')} backgroundColor={theme.colors.surface} />
@@ -88,7 +93,7 @@ export function ThemeView({ navigation }: { navigation?: any }) {
               </View>
             </View>
           </View>
-          <View style={{ marginTop: 10, height: theme.metrics.blocks.rowDiscussion + 33 }}>
+          <View style={[pickerGroupStyle, { marginTop: 10 }]}>
             <View style={{ flexDirection: 'row' }}>
               <View style={{ width: '20%' }}>
                 <SectionHeaderComponent title={`${t('profile.color')} A`} backgroundColor={theme.colors.primary} />
@@ -152,6 +157,7 @@ export function ThemeView({ navigation }: { navigation?: any }) {
               </View>
             </View>
           </View>
+          <RippleSettingsRows />
           <ComponentExamplesComponent nyx={nyx} />
         </ScrollView>
         <SafeBottom min={androidStackBottomInset}>
