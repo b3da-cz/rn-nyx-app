@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.17
+- přesun pevných stylů náhledu sdíleného obsahu a ovládání příloh v editoru zpráv
+
 ## 0.41.16
 - přesun pevných stylů přehledu kvót Lumo a souvisejících prvků v nastavení asistenta
 

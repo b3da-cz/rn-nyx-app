@@ -50,6 +50,7 @@ import {
 
 import { useAppSelector } from '../store/hooks'
 import { selectSettings } from '../store/settings'
+import { messageAttachmentStyles as attachmentStyles } from './messageAttachmentStyles'
 
 type Props = {
   dispatch: AppDispatch
@@ -965,22 +966,18 @@ class Composer extends Component<ComposerProps, State> {
                     ))}
                   </Menu>
                 </View>
-                <View style={{ flex: 1, minWidth: 0, marginLeft: blocks.medium }}>
+                <View style={[attachmentStyles.fileColumn, { marginLeft: blocks.medium }]}>
                   {uploadedFiles.map(f => {
                     const embedded = isFileEmbedded(f)
                     const embedBusy = embeddingFileId === f.id
                     return (
-                      <View key={f.id} style={{ flexDirection: 'row', alignItems: 'center' }}>
+                      <View key={f.id} style={attachmentStyles.fileRow}>
                         <Image
-                          style={{
-                            width: 25,
-                            height: 25,
-                            marginRight: blocks.medium,
-                          }}
+                          style={[attachmentStyles.thumbnail, { marginRight: blocks.medium }]}
                           resizeMode={'cover'}
                           source={{ uri: `https://nyx.cz${f.thumb_url}` }}
                         />
-                        <View style={{ flex: 1, minWidth: 0 }}>
+                        <View style={attachmentStyles.fileColumn}>
                           <ButtonComponent
                             icon={'trash-2'}
                             label={`${f.filename}  [${(f.size / 1024).toFixed(2)}kb]`}
@@ -994,12 +991,16 @@ class Composer extends Component<ComposerProps, State> {
                           />
                         </View>
                         {embedBusy ? (
-                          <ActivityIndicator size="small" color={colors.primary} style={{ width: 28 }} />
+                          <ActivityIndicator
+                            size="small"
+                            color={colors.primary}
+                            style={attachmentStyles.embedIndicator}
+                          />
                         ) : (
                           <IconButton
                             icon={embedded ? 'image' : 'link'}
                             size={18}
-                            style={{ margin: 0, width: 28, height: 28 }}
+                            style={attachmentStyles.embedButton}
                             color={isUploading ? colors.disabled : embedded ? colors.primary : colors.text}
                             disabled={isUploading}
                             accessibilityLabel={embedded ? t('fileEmbed.image') : t('fileEmbed.link')}
@@ -1032,12 +1033,12 @@ class Composer extends Component<ComposerProps, State> {
                     rippleColor={colors.ripple}
                   />
                   {isUploading ? (
-                    <ActivityIndicator size="large" color={colors.primary} style={{ marginRight: 12 }} />
+                    <ActivityIndicator size="large" color={colors.primary} style={attachmentStyles.uploadIndicator} />
                   ) : (
-                    <View style={{ position: 'relative' }}>
+                    <View style={attachmentStyles.addButtonContainer}>
                       <IconButton
                         icon={'file'}
-                        style={{ margin: 0 }}
+                        style={attachmentStyles.addButton}
                         onPress={() => this.appendFile()}
                         rippleColor={colors.ripple}
                       />
@@ -1045,15 +1046,7 @@ class Composer extends Component<ComposerProps, State> {
                         <Badge
                           visible={true}
                           allowFontScaling={false}
-                          style={{
-                            position: 'absolute',
-                            top: 0,
-                            right: 0,
-                            zIndex: 2,
-                            elevation: 3,
-                            fontSize: 11,
-                            lineHeight: 20,
-                          }}
+                          style={attachmentStyles.count}
                         >
                           {uploadedFiles.length}
                         </Badge>
