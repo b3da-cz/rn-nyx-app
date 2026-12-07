@@ -71,6 +71,7 @@ import {
   timelineVisibleDayOptions,
   useTheme,
 } from '../lib'
+import { getSettingsRowStyles, settingsStyles } from './settingsViewStyles'
 
 const SettingsSection = ({
   title,
@@ -92,16 +93,17 @@ const SettingsSection = ({
       <TouchableRipple
         rippleColor={colors.ripple}
         onPress={onToggle}
-        style={{
-          backgroundColor: colors.tertiary,
-          borderRadius: 0,
-          marginBottom: open ? blocks.small : 0,
-          minHeight: blocks.rowDiscussion,
-          justifyContent: 'center',
-          paddingHorizontal: blocks.medium,
-        }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: blocks.rowDiscussion }}>
-          <Text numberOfLines={1} style={{ flex: 1, color: colors.text, fontSize: fontSizes.p, fontWeight: '700' }}>
+        style={[
+          settingsStyles.sectionHeader,
+          {
+            backgroundColor: colors.tertiary,
+            marginBottom: open ? blocks.small : 0,
+            minHeight: blocks.rowDiscussion,
+            paddingHorizontal: blocks.medium,
+          },
+        ]}>
+        <View style={[settingsStyles.sectionHeaderContent, { minHeight: blocks.rowDiscussion }]}>
+          <Text numberOfLines={1} style={[settingsStyles.sectionTitle, { color: colors.text, fontSize: fontSizes.p }]}>
             {title}
           </Text>
           {!open && <Icon name="plus" size={fontSizes.p} color={colors.text} />}
@@ -381,7 +383,7 @@ class SettingsScreen extends Component<Props> {
         <DoubleTapDeleteButton
           iconSize={theme.metrics.fontSizes.p}
           onDelete={() => this.deleteFeedCache(kind)}
-          style={{ borderRadius: 0, alignSelf: 'center' }}
+          style={settingsStyles.cacheDeleteButton}
         />
       </View>
     )
@@ -722,13 +724,15 @@ class SettingsScreen extends Component<Props> {
   render() {
     const { theme } = this.props
     const rowHeight = Math.max(48, Math.round(theme.metrics.blocks.rowDiscussion + theme.metrics.blocks.large))
+    const rowStyles = getSettingsRowStyles(theme, rowHeight)
+    const backgroundStyle = { backgroundColor: theme.colors.background }
     return (
-      <View style={{ backgroundColor: theme.colors.background, height: '100%' }}>
+      <View style={[settingsStyles.screen, backgroundStyle]}>
         <ScrollView
           ref={ref => {
             this.settingsScroll = ref
           }}
-          style={{ backgroundColor: theme.colors.background }}
+          style={backgroundStyle}
           keyboardShouldPersistTaps="handled"
           scrollEventThrottle={16}
           onScroll={e => {
@@ -888,18 +892,8 @@ class SettingsScreen extends Component<Props> {
               onSelect={val => this.setOption('imageDownloadMaxKb', normalizeImageDownloadMaxKb(val))}
               options={this.imageDownloadOptions()}
             />
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                height: rowHeight,
-                overflow: 'hidden',
-                backgroundColor: theme.colors.surface,
-                borderRadius: 0,
-                marginBottom: theme.metrics.blocks.small,
-                paddingHorizontal: theme.metrics.blocks.medium,
-              }}>
-              <Text style={{ flex: 1, color: theme.colors.text, fontSize: theme.metrics.fontSizes.p }}>
+            <View style={rowStyles.row}>
+              <Text style={rowStyles.label}>
                 {t('profile.imageFileTimeout')}
               </Text>
               <TextInput
@@ -912,27 +906,11 @@ class SettingsScreen extends Component<Props> {
                     normalizeImageFileTimeoutMs((this.state.imageFileTimeoutMs ?? this.props.config.imageFileTimeoutMs)),
                   )
                 }
-                style={{
-                  width: 90,
-                  color: theme.colors.text,
-                  fontSize: theme.metrics.fontSizes.p,
-                  textAlign: 'right',
-                  paddingVertical: 8,
-                }}
+                style={rowStyles.numberInput}
               />
             </View>
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                height: rowHeight,
-                overflow: 'hidden',
-                backgroundColor: theme.colors.surface,
-                borderRadius: 0,
-                marginBottom: theme.metrics.blocks.small,
-                paddingHorizontal: theme.metrics.blocks.medium,
-              }}>
-              <Text style={{ flex: 1, color: theme.colors.text, fontSize: theme.metrics.fontSizes.p }}>
+            <View style={rowStyles.row}>
+              <Text style={rowStyles.label}>
                 {t('profile.imageDimensionsTimeout')}
               </Text>
               <TextInput
@@ -945,13 +923,7 @@ class SettingsScreen extends Component<Props> {
                     normalizeImageSizeTimeoutMs((this.state.imageSizeTimeoutMs ?? this.props.config.imageSizeTimeoutMs)),
                   )
                 }
-                style={{
-                  width: 90,
-                  color: theme.colors.text,
-                  fontSize: theme.metrics.fontSizes.p,
-                  textAlign: 'right',
-                  paddingVertical: 8,
-                }}
+                style={rowStyles.numberInput}
               />
             </View>
             <SettingsSelectRow
@@ -1004,18 +976,8 @@ class SettingsScreen extends Component<Props> {
               onChange={val => this.setOption('isDiscussionCacheEnabled', val)}
             />
             {this.props.config.isDiscussionCacheEnabled !== false && (
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  height: rowHeight,
-                  overflow: 'hidden',
-                  backgroundColor: theme.colors.surface,
-                  borderRadius: 0,
-                  marginBottom: theme.metrics.blocks.small,
-                  paddingHorizontal: theme.metrics.blocks.medium,
-                }}>
-                <Text style={{ flex: 1, color: theme.colors.text, fontSize: theme.metrics.fontSizes.p }}>
+              <View style={rowStyles.row}>
+                <Text style={rowStyles.label}>
                   {t('profile.discussionCacheLimit')}
                 </Text>
                 <TextInput
@@ -1028,13 +990,7 @@ class SettingsScreen extends Component<Props> {
                       normalizeDiscussionCacheLimit((this.state.discussionCacheLimit ?? this.props.config.discussionCacheLimit)),
                     )
                   }
-                  style={{
-                    width: 72,
-                    color: theme.colors.text,
-                    fontSize: theme.metrics.fontSizes.p,
-                    textAlign: 'right',
-                    paddingVertical: 8,
-                  }}
+                  style={[rowStyles.numberInput, { width: 72 }]}
                 />
               </View>
             )}
@@ -1061,7 +1017,7 @@ class SettingsScreen extends Component<Props> {
                   <DoubleTapDeleteButton
                     iconSize={theme.metrics.fontSizes.p}
                     onDelete={() => this.deleteDiscussionCache()}
-                    style={{ borderRadius: 0, alignSelf: 'center' }}
+                    style={settingsStyles.cacheDeleteButton}
                   />
                 </View>
                 {this.renderFeedCacheRow(t('events.title'), this.state.discussionCacheReport.eventsCount, 'events')}
@@ -1084,7 +1040,7 @@ class SettingsScreen extends Component<Props> {
                     justifyContent: 'center',
                   }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: rowHeight }}>
-                    <Text style={{ flex: 1, color: theme.colors.text, fontSize: theme.metrics.fontSizes.p }}>
+                    <Text style={rowStyles.label}>
                       {t('profile.discussionCacheClubs')}
                     </Text>
                     <Icon name="chevron-right" size={theme.metrics.fontSizes.p} color={theme.colors.faded} />
@@ -1213,16 +1169,7 @@ class SettingsScreen extends Component<Props> {
                   ref={ref => {
                     this.endpointField = ref
                   }}
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    height: rowHeight,
-                    overflow: 'hidden',
-                    backgroundColor: theme.colors.surface,
-                    borderRadius: 0,
-                    marginBottom: theme.metrics.blocks.small,
-                    paddingHorizontal: theme.metrics.blocks.medium,
-                  }}>
+                  style={rowStyles.row}>
                   <TextInput
                     value={this.state.openaiBaseUrl ?? this.props.config.openaiBaseUrl}
                     onChangeText={val => this.setState({ openaiBaseUrl: val })}
@@ -1230,12 +1177,7 @@ class SettingsScreen extends Component<Props> {
                     onBlur={() => this.persistOpenAiCredentials()}
                     placeholder={t('profile.llm.endpointPlaceholder') || 'https://api.openai.com/v1'}
                     placeholderTextColor={theme.colors.faded}
-                    style={{
-                      flex: 1,
-                      color: theme.colors.text,
-                      fontSize: theme.metrics.fontSizes.p,
-                      paddingVertical: 8,
-                    }}
+                    style={rowStyles.credentialInput}
                     autoCapitalize="none"
                     autoCorrect={false}
                     keyboardType="url"
@@ -1247,16 +1189,7 @@ class SettingsScreen extends Component<Props> {
                 ref={ref => {
                   this.apiKeyField = ref
                 }}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  height: rowHeight,
-                  overflow: 'hidden',
-                  backgroundColor: theme.colors.surface,
-                  borderRadius: 0,
-                  marginBottom: theme.metrics.blocks.small,
-                  paddingHorizontal: theme.metrics.blocks.medium,
-                }}>
+                style={rowStyles.row}>
                 <TextInput
                   value={this.llmProvider() === 'openai' ? this.state.openaiApiKey : this.state.openRouterApiKey}
                   onChangeText={val =>
@@ -1275,12 +1208,7 @@ class SettingsScreen extends Component<Props> {
                   }
                   placeholderTextColor={theme.colors.faded}
                   secureTextEntry={true}
-                  style={{
-                    flex: 1,
-                    color: theme.colors.text,
-                    fontSize: theme.metrics.fontSizes.p,
-                    paddingVertical: 8,
-                  }}
+                  style={rowStyles.credentialInput}
                   autoCapitalize="none"
                   autoCorrect={false}
                 />
@@ -1294,12 +1222,7 @@ class SettingsScreen extends Component<Props> {
                     await this.fetchModels()
                   }}
                   disabled={this.state.isFetchingModels}
-                  style={{
-                    paddingHorizontal: 12,
-                    paddingVertical: 8,
-                    borderRadius: 0,
-                    marginLeft: 8,
-                  }}>
+                  style={settingsStyles.refreshModelsButton}>
                   {this.state.isFetchingModels ? (
                     <ActivityIndicator size="small" color={theme.colors.primary} />
                   ) : (
@@ -1320,17 +1243,7 @@ class SettingsScreen extends Component<Props> {
 
               {/* Error banner */}
               {this.state.llmError ? (
-                <View
-                  style={{
-                    height: rowHeight,
-                    overflow: 'hidden',
-                    backgroundColor: theme.colors.surface,
-                    borderRadius: 0,
-                    marginBottom: theme.metrics.blocks.small,
-                    paddingHorizontal: theme.metrics.blocks.medium,
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                  }}>
+                <View style={rowStyles.row}>
                   <Icon
                     name="alert-triangle"
                     size={16}
@@ -1362,33 +1275,14 @@ class SettingsScreen extends Component<Props> {
                         this.setState({ models, isModelPickerVisible: true })
                       }
                     }}
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      height: rowHeight,
-                      overflow: 'hidden',
-                      backgroundColor: theme.colors.surface,
-                      borderRadius: 0,
-                      marginBottom: theme.metrics.blocks.small,
-                      paddingHorizontal: theme.metrics.blocks.medium,
-                    }}>
-                    <View style={{ flex: 1, paddingRight: 8 }}>
-                      <Text
-                        style={{
-                          color: theme.colors.faded,
-                          fontSize: theme.metrics.fontSizes.small - 1,
-                        }}>
+                    style={rowStyles.actionRow}>
+                    <View style={settingsStyles.modelDetails}>
+                      <Text style={rowStyles.modelCaption}>
                         {t('profile.llm.selectedModel') || 'Model'}:
                       </Text>
                       <Text
                         numberOfLines={1}
-                        style={{
-                          color: theme.colors.text,
-                          fontSize: theme.metrics.fontSizes.p,
-                          fontWeight: '600',
-                          marginTop: 2,
-                        }}>
+                        style={[settingsStyles.modelName, { color: theme.colors.text, fontSize: theme.metrics.fontSizes.p }]}>
                         {this.props.config.selectedLlmModelName || canonicalLumoModelName(this.props.config.selectedLlmModel)}
                       </Text>
                     </View>
@@ -1408,33 +1302,20 @@ class SettingsScreen extends Component<Props> {
                     this.setState({ models, isModelPickerVisible: true })
                   }
                 }}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  height: rowHeight,
-                  overflow: 'hidden',
-                  backgroundColor: theme.colors.surface,
-                  borderRadius: 0,
-                  marginBottom: theme.metrics.blocks.small,
-                  paddingHorizontal: theme.metrics.blocks.medium,
-                }}>
-                <View style={{ flex: 1, paddingRight: 8 }}>
-                  <Text
-                    style={{
-                      color: theme.colors.faded,
-                      fontSize: theme.metrics.fontSizes.small - 1,
-                    }}>
+                style={rowStyles.actionRow}>
+                <View style={settingsStyles.modelDetails}>
+                  <Text style={rowStyles.modelCaption}>
                     {t('profile.llm.selectedModel') || 'Model'}:
                   </Text>
                   <Text
                     numberOfLines={1}
-                    style={{
-                      color: this.props.config.selectedLlmModel ? theme.colors.text : theme.colors.faded,
-                      fontSize: theme.metrics.fontSizes.p,
-                      fontWeight: '600',
-                      marginTop: 2,
-                    }}>
+                    style={[
+                      settingsStyles.modelName,
+                      {
+                        color: this.props.config.selectedLlmModel ? theme.colors.text : theme.colors.faded,
+                        fontSize: theme.metrics.fontSizes.p,
+                      },
+                    ]}>
                     {this.props.config.selectedLlmModelName ||
                       this.props.config.selectedLlmModel ||
                       t('profile.llm.selectModel') ||
@@ -1448,18 +1329,8 @@ class SettingsScreen extends Component<Props> {
               {/* System Prompt Row */}
               <TouchableOpacity
                 onPress={() => this.setState({ isSystemPromptDialogVisible: true })}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  height: rowHeight,
-                  overflow: 'hidden',
-                  backgroundColor: theme.colors.surface,
-                  borderRadius: 0,
-                  marginBottom: theme.metrics.blocks.small,
-                  paddingHorizontal: theme.metrics.blocks.medium,
-                }}>
-                <View style={{ flex: 1, paddingRight: 8 }}>
+                style={rowStyles.actionRow}>
+                <View style={settingsStyles.modelDetails}>
                   <Text
                     style={{
                       color: theme.colors.text,

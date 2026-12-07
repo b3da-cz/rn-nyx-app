@@ -1,5 +1,5 @@
 import React, { useLayoutEffect, useMemo } from 'react'
-import { ScrollView, StatusBar, ToastAndroid, View } from 'react-native'
+import { ScrollView, StatusBar, StyleSheet, ToastAndroid, View } from 'react-native'
 import Clipboard from '@react-native-clipboard/clipboard'
 import { FAB, Provider as PaperProvider } from 'react-native-paper'
 import {
@@ -49,18 +49,19 @@ export function ThemeView({ navigation }: { navigation?: any }) {
 
   const palette = ['blue', 'cyan', 'coolGray', 'green', 'magenta', 'purple', 'red', 'teal']
   const fontSizes = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+  const backgroundStyle = { backgroundColor: theme.colors.background }
   const pickerGroupStyle = { minHeight: theme.metrics.blocks.rowDiscussion + 33 }
   return (
     <PaperProvider theme={paperTheme}>
-      <View style={{ backgroundColor: theme.colors.background, height: '100%' }}>
+      <View style={[styles.screen, backgroundStyle]}>
         <StatusBar
           backgroundColor={theme.colors.background}
           barStyle={theme.dark ? 'light-content' : 'dark-content'}
         />
-        <ScrollView style={{ backgroundColor: theme.colors.background }}>
+        <ScrollView style={backgroundStyle}>
           <View style={pickerGroupStyle}>
-            <View style={{ flexDirection: 'row' }}>
-              <View style={{ width: '33.333%' }}>
+            <View style={styles.pickerRow}>
+              <View style={styles.themeColumn}>
                 <SectionHeaderComponent title={t('profile.theme')} backgroundColor={theme.colors.surface} />
                 <FormRowSelectComponent
                   value={t(`profile.${selectedTheme}`)}
@@ -73,7 +74,7 @@ export function ThemeView({ navigation }: { navigation?: any }) {
                   width={theme.metrics.screen.width / 3}
                 />
               </View>
-              <View style={{ width: '33.333%' }}>
+              <View style={styles.themeColumn}>
                 <SectionHeaderComponent title={t('profile.fontSize')} backgroundColor={theme.colors.surface} />
                 <FormRowSelectComponent
                   value={`${themeOptions.baseFontSize}`}
@@ -82,7 +83,7 @@ export function ThemeView({ navigation }: { navigation?: any }) {
                   width={theme.metrics.screen.width / 3}
                 />
               </View>
-              <View style={{ width: '33.333%' }}>
+              <View style={styles.themeColumn}>
                 <SectionHeaderComponent title={t('profile.padding')} backgroundColor={theme.colors.surface} />
                 <FormRowSelectComponent
                   value={`${themeOptions.baseBlockSize}`}
@@ -93,9 +94,9 @@ export function ThemeView({ navigation }: { navigation?: any }) {
               </View>
             </View>
           </View>
-          <View style={[pickerGroupStyle, { marginTop: 10 }]}>
-            <View style={{ flexDirection: 'row' }}>
-              <View style={{ width: '20%' }}>
+          <View style={[pickerGroupStyle, styles.colorGroup]}>
+            <View style={styles.pickerRow}>
+              <View style={styles.colorColumn}>
                 <SectionHeaderComponent title={`${t('profile.color')} A`} backgroundColor={theme.colors.primary} />
                 <FormRowSelectComponent
                   value={`${themeOptions.primaryColor}`}
@@ -104,7 +105,7 @@ export function ThemeView({ navigation }: { navigation?: any }) {
                   width={theme.metrics.screen.width / 5}
                 />
               </View>
-              <View style={{ width: '20%' }}>
+              <View style={styles.colorColumn}>
                 <SectionHeaderComponent title={`${t('profile.color')} B`} backgroundColor={theme.colors.secondary} />
                 <FormRowSelectComponent
                   value={`${themeOptions.secondaryColor}`}
@@ -113,7 +114,7 @@ export function ThemeView({ navigation }: { navigation?: any }) {
                   width={theme.metrics.screen.width / 5}
                 />
               </View>
-              <View style={{ width: '20%' }}>
+              <View style={styles.colorColumn}>
                 <SectionHeaderComponent title={`${t('profile.color')} C`} backgroundColor={theme.colors.tertiary} />
                 <FormRowSelectComponent
                   value={`${themeOptions.tertiaryColor}`}
@@ -122,7 +123,7 @@ export function ThemeView({ navigation }: { navigation?: any }) {
                   width={theme.metrics.screen.width / 5}
                 />
               </View>
-              <View style={{ width: '20%' }}>
+              <View style={styles.colorColumn}>
                 <SectionHeaderComponent title={`${t('profile.color')} D`} backgroundColor={theme.colors.surface} />
                 <FormRowSelectComponent
                   value={`${
@@ -138,7 +139,7 @@ export function ThemeView({ navigation }: { navigation?: any }) {
                   width={theme.metrics.screen.width / 5}
                 />
               </View>
-              <View style={{ width: '20%' }}>
+              <View style={styles.colorColumn}>
                 <SectionHeaderComponent title={`${t('profile.color')} E`} backgroundColor={theme.colors.surface} />
                 <FormRowSelectComponent
                   value={`${
@@ -163,13 +164,7 @@ export function ThemeView({ navigation }: { navigation?: any }) {
         <SafeBottom min={androidStackBottomInset}>
           {insetBottom => (
             <FAB
-              style={{
-                position: 'absolute',
-                margin: 16,
-                right: 0,
-                bottom: insetBottom,
-                backgroundColor: theme.colors.primary,
-              }}
+              style={[styles.exportButton, { bottom: insetBottom, backgroundColor: theme.colors.primary }]}
               icon={'export'}
               visible={true}
               onPress={copyTheme}
@@ -181,14 +176,7 @@ export function ThemeView({ navigation }: { navigation?: any }) {
             bottom > 0 ? (
               <View
                 pointerEvents="none"
-                style={{
-                  position: 'absolute',
-                  bottom: -bottom,
-                  left: 0,
-                  right: 0,
-                  height: bottom,
-                  backgroundColor: theme.colors.background,
-                }}
+                style={[styles.bottomInset, backgroundStyle, { bottom: -bottom, height: bottom }]}
               />
             ) : null
           }
@@ -197,3 +185,13 @@ export function ThemeView({ navigation }: { navigation?: any }) {
     </PaperProvider>
   )
 }
+
+const styles = StyleSheet.create({
+  screen: { height: '100%' },
+  pickerRow: { flexDirection: 'row' },
+  themeColumn: { width: '33.333%' },
+  colorGroup: { marginTop: 10 },
+  colorColumn: { width: '20%' },
+  exportButton: { position: 'absolute', margin: 16, right: 0 },
+  bottomInset: { position: 'absolute', left: 0, right: 0 },
+})

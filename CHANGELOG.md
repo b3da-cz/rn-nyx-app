@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.1
+- přesun pevných stylů v nastavení vzhledu a sjednocení opakovaných stylů řádků v hlavním nastavení
+
 ## 0.41.0
 - v nastavení vzhledu lze vypnout ripple na obrázcích, nastavit rychlost efektu a jeho krytí od 5 do 50 %
 
