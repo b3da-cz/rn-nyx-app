@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { splitStreamMarkdown, t, useTheme } from '../../lib'
 import { androidStackBottomInset } from '../FabComponent'
 import { LlmAnswerBody } from './LlmAnswerBody'
+import { reasoningSheetStyles as styles } from './llmResultStyles'
 import { reasoningSheetHeightFromFinger, reasoningSheetOpenRatio, reasoningSheetRelease } from './reasoningSheet'
 
 type Props = {
@@ -137,24 +138,14 @@ export const LlmReasoningSheet = ({
 
   return (
     <Modal visible={visible} transparent animationType="none" statusBarTranslucent onRequestClose={requestClose}>
-      <GestureHandlerRootView style={{ flex: 1 }}>
-        <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-          <Pressable onPress={requestClose} style={[StyleSheet.absoluteFill, { backgroundColor: '#00000066' }]} />
-          <Animated.View
-            style={{
-              height,
-              width: '100%',
-              backgroundColor: colors.background,
-              borderTopLeftRadius: 16,
-              borderTopRightRadius: 16,
-              overflow: 'hidden',
-              zIndex: 2,
-              elevation: 8,
-            }}>
+      <GestureHandlerRootView style={styles.root}>
+        <View style={styles.container}>
+          <Pressable onPress={requestClose} style={[StyleSheet.absoluteFill, styles.backdrop]} />
+          <Animated.View style={[styles.panel, { height, backgroundColor: colors.background }]}>
             <GestureDetector gesture={pan}>
               <View>
-                <View style={{ alignItems: 'center', paddingTop: 10, paddingBottom: 8 }}>
-                  <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: colors.disabled }} />
+                <View style={styles.handleArea}>
+                  <View style={[styles.handle, { backgroundColor: colors.disabled }]} />
                 </View>
                 <Text
                   style={{
@@ -168,7 +159,7 @@ export const LlmReasoningSheet = ({
               </View>
             </GestureDetector>
             <ScrollView
-              style={{ flex: 1, minHeight: 0 }}
+              style={styles.scroll}
               nestedScrollEnabled
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={{ paddingBottom: bottomPad }}>

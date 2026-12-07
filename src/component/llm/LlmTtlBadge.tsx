@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Text, View } from 'react-native'
 import { formatTtlCountdown, useTheme } from '../../lib'
+import { llmResultStyles } from './llmResultStyles'
 
 type Props = {
   expiresAt?: string | null
@@ -47,15 +48,7 @@ export const LlmTtlBadge: React.FC<Props> = ({ expiresAt, onExpired }) => {
   }
 
   return (
-    <View
-      style={{
-        borderWidth: 1,
-        borderColor: colors.primary,
-        borderRadius: 0,
-        paddingHorizontal: 6,
-        paddingVertical: 1,
-        marginRight: 6,
-      }}>
+    <View style={[llmResultStyles.expiryBadge, { borderColor: colors.primary }]}>
       <Text style={{ color: colors.primary, fontSize: fontSizes.small }}>{formatTtlCountdown(remaining)}</Text>
     </View>
   )

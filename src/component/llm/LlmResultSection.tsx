@@ -7,6 +7,7 @@ import { SectionHeaderComponent } from '../SectionHeaderComponent'
 import { LlmAnswerBody } from './LlmAnswerBody'
 import { LlmTtlBadge } from './LlmTtlBadge'
 import { joinMeta } from './llmFormat'
+import { llmResultStyles } from './llmResultStyles'
 import { LlmReasoningSheet } from './LlmReasoningSheet'
 import { nextReasoningDot, reasoningActivityLabel } from './reasoningSheet'
 import { useHoldScreenSecure } from './useHoldScreenSecure'
@@ -71,7 +72,7 @@ const LlmAnswerActionBar = ({
           onPress={onReasoning}
         />
       )}
-      <View style={{ flexDirection: 'row' }}>
+      <View style={llmResultStyles.actionRow}>
         <ButtonComponent
           label={isRaw ? t('llm.viewFormatted') : t('llm.viewRaw')}
           color={colors.faded}

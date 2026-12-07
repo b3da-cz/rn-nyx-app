@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.13
+- přesun pevných stylů lišty akcí u výsledku asistenta, odpočtu do smazání a panelu úvahy
+
 ## 0.41.12
 - sjednocení pevných stylů seznamu v knihovně asistenta a karet výsledků a běžících úloh
 
