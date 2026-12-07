@@ -32,8 +32,7 @@ import { selectLlmHistory } from '../store/llm'
 import { useLlmAnswerScroll } from '../component/llm/useLlmAnswerScroll'
 import { selectSettings } from '../store/settings'
 import { useSessionClient } from '../lib/SessionClientContext'
-
-const ANSWER_DOCK_MARGIN = 8
+import { ANSWER_DOCK_MARGIN, llmAssistantViewStyles as styles } from './llmAssistantViewStyles'
 
 type Props = {
   navigation: any
@@ -276,23 +275,23 @@ export const LlmAssistantView: React.FC<Props> = ({
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <View style={[Styling.groups.flexRowCentered, { minHeight: 50 }]}>
+    <View style={[styles.fill, { backgroundColor: colors.background }]}>
+      <View style={[Styling.groups.flexRowCentered, styles.header]}>
         <IconButton
           icon={'arrow-left'}
           size={25}
-          style={{ marginLeft: 10 }}
+          style={styles.backButton}
           color={colors.primary}
           rippleColor={colors.ripple}
           onPress={() => navigation.goBack()}
         />
         <Text
           numberOfLines={1}
-          style={{ flex: 1, fontSize: fontSizes.p + 2, marginLeft: blocks.large, marginRight: blocks.small }}>
+          style={[styles.fill, { fontSize: fontSizes.p + 2, marginLeft: blocks.large, marginRight: blocks.small }]}>
           {discussionTitle || t('llm.title')}
         </Text>
         {!!discussionId && rule.found && (
-          <View style={{ alignItems: 'flex-end', marginRight: blocks.medium }}>
+          <View style={[styles.rights, { marginRight: blocks.medium }]}>
             <Text style={{ color: rightsDenied ? colors.error : colors.text, fontSize: fontSizes.small }}>{rule.role}</Text>
             {!!ttlLabel && (
               <Text style={{ color: colors.error, fontSize: fontSizes.small }}>{ttlLabel}</Text>
@@ -311,10 +310,10 @@ export const LlmAssistantView: React.FC<Props> = ({
         />
       )}
       {!!discussionId && (
-        <View style={{ flex: 1, display: activeTab === 'assistant' ? 'flex' : 'none' }}>
+        <View style={[styles.fill, { display: activeTab === 'assistant' ? 'flex' : 'none' }]}>
           <ScrollView
             ref={scrollRef}
-            style={{ flex: 1 }}
+            style={styles.fill}
             contentContainerStyle={{
               paddingBottom: answerDock
                 ? keyboardHeight + answerDock.height + ANSWER_DOCK_MARGIN * 2
@@ -367,32 +366,14 @@ export const LlmAssistantView: React.FC<Props> = ({
             />
           </ScrollView>
           {!!answerDock && activeTab === 'assistant' && (
-            <View
-              style={{
-                position: 'absolute',
-                left: 0,
-                right: 0,
-                bottom: keyboardHeight,
-                paddingBottom: ANSWER_DOCK_MARGIN,
-                backgroundColor: colors.background,
-                zIndex: 2,
-              }}>
+            <View style={[styles.answerDock, { bottom: keyboardHeight, backgroundColor: colors.background }]}>
               {answerDock.node}
             </View>
           )}
         </View>
       )}
       {!!postPicker && (
-        <View
-          style={{
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            zIndex: 5,
-            backgroundColor: colors.background,
-          }}>
+        <View style={[styles.postPicker, { backgroundColor: colors.background }]}>
           {postPicker}
         </View>
       )}

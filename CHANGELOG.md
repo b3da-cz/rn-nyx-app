@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.15
+- přesun pevných stylů hlavní obrazovky asistenta, lišty akcí a překryvu pro výběr příspěvků
+
 ## 0.41.14
 - přesun pevných stylů pole dotazu, výběru příspěvků a akčních tlačítek ve formuláři asistenta
 
