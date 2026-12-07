@@ -1,5 +1,5 @@
 import React from 'react'
-import { Image, View } from 'react-native'
+import { Image, StyleSheet, View } from 'react-native'
 import Icon from 'react-native-vector-icons/Feather'
 import { IBMColorPalette } from '../lib/Palette'
 import { useTheme } from '../lib/Theme'
@@ -55,21 +55,22 @@ export const UserIconComponent = ({
       />
       {badgeStyle && (
         <View
-          style={{
-            position: 'absolute',
-            top: -3,
-            right: -3,
-            zIndex: 1,
-            width: badge,
-            height: badge,
-            borderRadius: 3,
-            backgroundColor: badgeStyle.backgroundColor,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}>
+          style={[styles.attendanceBadge, { width: badge, height: badge, backgroundColor: badgeStyle.backgroundColor }]}>
           <Icon name={badgeStyle.icon} size={Math.max(8, badge - 4)} color={badgeStyle.color} />
         </View>
       )}
     </View>
   )
 }
+
+const styles = StyleSheet.create({
+  attendanceBadge: {
+    position: 'absolute',
+    top: -3,
+    right: -3,
+    zIndex: 1,
+    borderRadius: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+})

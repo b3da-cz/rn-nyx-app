@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { ScrollView, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
 import { Dialog, Portal, Text, TouchableRipple } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/Feather'
 import { Styling, useTheme } from '../lib'
@@ -24,13 +24,18 @@ export const RatingDetailDialogComponent = ({
     setIsVisible(true)
     onPress(true)
   }
+  const ratingColor = myRating === 'positive'
+    ? 'green'
+    : myRating === 'negative' || myRating === 'negative_visible'
+      ? 'red'
+      : colors.text
   return (
     <View>
       {isVisible && (
         <Portal>
           <Dialog visible={isVisible} onDismiss={() => setIsVisible(false)}>
-            <Dialog.ScrollArea style={{ paddingLeft: 5, paddingRight: 5 }}>
-              <ScrollView style={{ marginVertical: 5 }}>
+            <Dialog.ScrollArea style={styles.dialogContent}>
+              <ScrollView style={styles.ratingsList}>
                 {ratingsPositive?.length > 0 && (
                   <View>
                     <View style={[Styling.groups.flexRowSpbCentered, { paddingHorizontal: blocks.small }]}>
@@ -73,22 +78,16 @@ export const RatingDetailDialogComponent = ({
         </Portal>
       )}
       <TouchableRipple disabled={isDisabled} rippleColor={colors.ripple} onPress={() => showRatings()}>
-        <Text
-          style={{
-            paddingHorizontal: 5,
-            paddingVertical: 10,
-            width: 45,
-            textAlign: 'right',
-            color:
-              myRating === 'positive'
-                ? 'green'
-                : myRating === 'negative' || myRating === 'negative_visible'
-                ? 'red'
-                : colors.text,
-          }}>
+        <Text style={[styles.rating, { color: ratingColor }]}>
           {rating}
         </Text>
       </TouchableRipple>
     </View>
   )
 }
+
+const styles = StyleSheet.create({
+  dialogContent: { paddingLeft: 5, paddingRight: 5 },
+  ratingsList: { marginVertical: 5 },
+  rating: { paddingHorizontal: 5, paddingVertical: 10, width: 45, textAlign: 'right' },
+})

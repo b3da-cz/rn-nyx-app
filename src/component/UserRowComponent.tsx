@@ -59,7 +59,7 @@ export const UserRowComponent = ({
           Styling.groups.flexRowSpbCentered,
           { minHeight: blocks.rowDiscussion - 2 * blocks.medium },
         ]}>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <View style={Styling.groups.flexRowCentered}>
           {withIcon && (
             <UserIconComponent
               username={user.username}

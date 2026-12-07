@@ -1,5 +1,5 @@
 import React from 'react'
-import { FlatList, View } from 'react-native'
+import { FlatList, StyleSheet, View } from 'react-native'
 import { TouchableRipple } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/Feather'
 import { FetchProgressComponent, PostComponent, RatingDetailComponent } from '../component'
@@ -27,6 +27,7 @@ export function NotificationsView({ navigation }: { navigation: any }) {
   if (!nyx || !theme?.colors) return null
 
   const listEmpty = !feed.items.length
+  const listStyle = [styles.list, { backgroundColor: theme.colors.background }]
   const showProgress = progressMode !== 'off' && feed.fetching
   const loadActive = showProgress && feed.progress.steps.length > 0
   const showPost = (discussionId: number, postId: number) => navigation.push('discussion', { discussionId, postId })
@@ -79,23 +80,17 @@ export function NotificationsView({ navigation }: { navigation: any }) {
       metrics: { fontSizes },
     } = theme
     return (
-      <View style={{ flexDirection: 'row' }} key={`${post.id}${post.discussionId}`}>
+      <View style={styles.replyRow} key={`${post.id}${post.discussionId}`}>
         <TouchableRipple
           key={post.id}
           disabled={false}
           onPress={() => showPost(post.discussion_id, post.id)}
           rippleColor={colors.ripple}
-          style={{
-            flex: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: colors.background,
-            zIndex: 1,
-          }}
+          style={[styles.replyLink, { backgroundColor: colors.background }]}
         >
           <Icon name={'corner-down-right'} size={fontSizes.h2} color={colors.disabled} />
         </TouchableRipple>
-        <View style={{ flex: 5 }}>
+        <View style={styles.replyPost}>
           <PostComponent
             key={post.id}
             post={post}
@@ -112,7 +107,7 @@ export function NotificationsView({ navigation }: { navigation: any }) {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+    <View style={listStyle}>
       {loadActive && !listEmpty && (
         <FetchProgressComponent
           progress={feed.progress}
@@ -121,13 +116,13 @@ export function NotificationsView({ navigation }: { navigation: any }) {
         />
       )}
       <FlatList
-        style={{ flex: 1, backgroundColor: theme.colors.background }}
+        style={listStyle}
         data={feed.items}
         extraData={`${theme?.dark}|${feed.items.length}|${feed.fetching}`}
         keyExtractor={item => `${item.data.id}`}
         refreshing={feed.fetching && !showProgress}
         onRefresh={() => refresh(true)}
-        contentContainerStyle={listEmpty ? { flexGrow: 1 } : undefined}
+        contentContainerStyle={listEmpty ? styles.emptyList : undefined}
         ListEmptyComponent={
           showProgress ? (
             <FetchProgressComponent progress={feed.progress} fill detailed={progressMode === 'detailed'} />
@@ -138,3 +133,11 @@ export function NotificationsView({ navigation }: { navigation: any }) {
     </View>
   )
 }
+
+const styles = StyleSheet.create({
+  list: { flex: 1 },
+  replyRow: { flexDirection: 'row' },
+  replyLink: { flex: 1, alignItems: 'center', justifyContent: 'center', zIndex: 1 },
+  replyPost: { flex: 5 },
+  emptyList: { flexGrow: 1 },
+})

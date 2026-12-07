@@ -1,5 +1,5 @@
 import React from 'react'
-import { View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import Icon from 'react-native-vector-icons/Feather'
 import { TouchableRipple } from 'react-native-paper'
 import { UserIconComponent } from './UserIconComponent'
@@ -41,13 +41,7 @@ export const RatingDetailComponent = ({
       rippleColor={colors.ripple}
       style={{ marginBottom, marginTop, borderColor, borderWidth }}
       onPress={() => (typeof onPress === 'function' ? onPress() : null)}>
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'flex-start',
-          justifyContent: 'flex-start',
-          flexWrap: 'wrap',
-        }}>
+      <View style={styles.ratings}>
         <Icon
           name={isPositive ? 'thumbs-up' : 'thumbs-down'}
           size={ratingWidth / 1.25}
@@ -69,3 +63,12 @@ export const RatingDetailComponent = ({
     </TouchableRipple>
   )
 }
+
+const styles = StyleSheet.create({
+  ratings: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'flex-start',
+    flexWrap: 'wrap',
+  },
+})
