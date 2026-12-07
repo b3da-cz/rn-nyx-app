@@ -15,6 +15,7 @@ const session = createSlice({
 })
 
 export type SessionRuntime = {
+  authReadFailed?: boolean
   eventAttendance?: Map<string, Promise<void>>
   eventDetailReadOrder?: number
   draftFlushTimer?: ReturnType<typeof setTimeout>

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.40.13
+- start aplikace bez záznamu přihlášení vyčistí data předchozího účtu včetně konceptů
+- oznámení o nové zprávě otevře souhrnnou poštu a obnoví její obsah
+- prázdná historie při výpadku sítě načte diskovou cache i po předchozím úspěšném dotazu
+- časová osa zobrazí dostupné události i při výpadku jednoho z dotazů
+- detail události se uvolní z paměti po zavření poslední obrazovky dané diskuse
+
 ## 0.40.12
 - oprava kompletního ukládání a obnovy cache diskuzí (výšky příspěvků, rozměry obrázků, velikosti souborů a záhlaví):
   - `LayoutHelper.ts` / `imageDownload.ts`: přeskočení síťového zjišťování velikosti souboru (`fetchImageByteLength`) a emitování loaderu `bytes` i v druhém průchodu `applyImageDownloadPolicy`, pokud je `img.byteLength > 0` již obnoveno z cache; odstranění falešného započítávání ~512 B režie na obrázek při offline selhání nebo paměťovém zásahu

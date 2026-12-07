@@ -36,14 +36,18 @@ export const bootstrapSession = () =>
     runtime.bootstrap = Promise.resolve().then(async () => {
       let client: Nyx | undefined
       try {
-        client = attachClient(runtime, dispatch)
+        client = runtime.client ?? attachClient(runtime, dispatch)
         await dispatch(hydrateLocalLastRead())
         await dispatch(hydrateSettings())
         if (runtime.client !== client) return
-        const auth: StoredAuth | null = await Storage.getAuth()
+        const auth: StoredAuth | null = await Storage.getAuth(true).catch(error => {
+          runtime.authReadFailed = true
+          throw error
+        })
         if (runtime.client !== client) return
+        runtime.authReadFailed = false
         const phase = auth ? restoreAuth(client, auth) : 'signedOut'
-        if (auth && phase === 'signedOut') {
+        if (phase === 'signedOut') {
           await dispatch(endSession())
         } else if (phase === 'signedIn') {
           openSession(runtime, dispatch, client)
@@ -61,6 +65,12 @@ export const requestLogin = (input: string, testToken?: string) =>
   async (dispatch: AppDispatch, getState: () => RootState, runtime: SessionRuntime) => {
     const username = input.trim()
     if (!username || selectSessionPhase(getState()) !== 'signedOut') return
+    if (runtime.authReadFailed) {
+      runtime.bootstrap = undefined
+      dispatch(sessionPhaseChanged('requesting'))
+      await dispatch(bootstrapSession())
+      if (runtime.authReadFailed || selectSessionPhase(getState()) !== 'signedOut') return
+    }
     const client = runtime.client ?? attachClient(runtime, dispatch)
     const isCurrent = () => runtime.client === client
     dispatch(sessionPhaseChanged('requesting'))

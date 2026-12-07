@@ -49,25 +49,30 @@ export const loadDiscussionList = (nyx: Nyx, kind: DiscussionListKind, forceRefr
     dispatch(listRequested({ ...request, includeSeen, force }))
 
     const loadCache = async () => {
-      if (!config.isDiscussionCacheEnabled || previous.fetchedAt) return
+      if (!config.isDiscussionCacheEnabled || !selectSettings(getState()).isDiscussionCacheEnabled) return
       const cached = await readDiscussionListCache().catch(() => undefined)
-      if (!isCurrent()) return
+      if (!isCurrent() || !selectSettings(getState()).isDiscussionCacheEnabled) return
       const rows = kind === 'history' ? cached?.history?.discussions || [] : []
       const groups = kind === 'bookmarks' ? cached?.bookmarks?.bookmarks || [] : []
-      if (rows.length || groups.length) dispatch(listCacheLoaded({ ...request, data: { rows, groups } }))
+      if (rows.length || groups.length) return { rows, groups }
     }
-    const cache = loadCache()
+    const initialCache = previous.fetchedAt ? undefined : loadCache().then(data => {
+      if (data) dispatch(listCacheLoaded({ ...request, data }))
+    })
     nyx.holdErrors()
     let servedFromCache = false
     try {
       const result = await fetchList(nyx, kind, includeSeen).catch(() => undefined)
       if (!isCurrent()) return
       if (!result) {
-        await cache
+        await initialCache
         if (!isCurrent()) return
         const { data } = selectDiscussionList(getState(), kind)
-        servedFromCache = !!(data.rows.length || data.groups.length)
-        dispatch(listFinished(request))
+        const hasRows = data.rows.length || data.groups.some(group => group.bookmarks?.length)
+        const fallback = !hasRows && !initialCache ? await loadCache() : undefined
+        if (!isCurrent()) return
+        servedFromCache = !!(fallback || data.rows.length || data.groups.length)
+        dispatch(listFinished({ ...request, data: fallback }))
         return
       }
       let data = result.data

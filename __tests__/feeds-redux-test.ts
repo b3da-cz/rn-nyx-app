@@ -3,7 +3,7 @@ import type { Nyx } from '../src/lib/Nyx'
 import { invalidateFeedCache, updateFeedCache } from '../src/lib/discussionCacheIo'
 import { rememberMailPage, rememberNotifications, rememberReminders } from '../src/lib/feedCache'
 import { mailFeedKey, selectCustomLists, selectFeed, selectMailConversations, selectMailRecipient } from '../src/store/feeds'
-import { loadMail, refreshLatestMail, selectMailConversation } from '../src/store/mailActions'
+import { loadMail, openMailInbox, refreshLatestMail, selectMailConversation } from '../src/store/mailActions'
 import { bindCustomLists } from '../src/store/customReminderBinding'
 import { createCustomReminderList, invalidateCustomReminderMemory } from '../src/lib/customReminders'
 import { loadReminders, removeReminder } from '../src/store/reminderActions'
@@ -65,6 +65,20 @@ it('restores an offline conversation and merges older mail without duplicates', 
   expect(selectFeed(store.getState(), mailFeedKey('Alice')).items[0]).toBe(previous)
 })
 
+it('opens and refreshes the inbox from a push while a different conversation is selected', async () => {
+  const { store, client, getMail, ids } = openFeeds()
+  getMail.mockResolvedValueOnce({ posts: [post(1)] })
+    .mockResolvedValueOnce({ posts: [post(1)] })
+    .mockResolvedValueOnce({ posts: [post(2), post(1)] })
+  await store.dispatch(loadMail(client, 15))
+  await store.dispatch(selectMailConversation(client, 15, 'Alice'))
+  const refresh = store.dispatch(openMailInbox(client, 15))
+  expect(selectMailRecipient(store.getState())).toBe('all')
+  await refresh
+  expect(getMail.mock.calls).toEqual([[''], ['?user=Alice'], ['']])
+  expect(ids(mailFeedKey('all'))).toEqual([2, 1])
+})
+
 it('supersedes an older refresh on push and ignores results after logout', async () => {
   const { store, client, runtime, getMail, ids } = openFeeds()
   let respond = (_value: unknown) => {}
@@ -74,7 +88,7 @@ it('supersedes an older refresh on push and ignores results after logout', async
   getMail.mockImplementationOnce(defer).mockResolvedValueOnce({ posts: [post(2)] })
   const first = store.dispatch(loadMail(client, 15))
   await pending
-  await store.dispatch(refreshLatestMail(client, 15))
+  await store.dispatch(openMailInbox(client, 15))
   respond({ posts: [post(1)] })
   await first
   expect(ids(mailFeedKey('all'))).toEqual([2])

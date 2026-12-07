@@ -21,10 +21,13 @@ async function fetchEventDetail(nyx: Nyx, key: string) {
 export const reloadEventAttendees = (key: string) =>
   async (dispatch: AppDispatch, getState: () => RootState, runtime: SessionRuntime) => {
     const nyx = runtime.client
-    if (!nyx) return
-    if (selectEventDetail(getState(), key)?.operation === 'attendance') {
-      await runtime.eventAttendance?.get(key)
-      return
+    const entry = selectEventDetail(getState(), key)
+    if (!nyx || !entry) return
+    const pending = runtime.eventAttendance?.get(key)
+    if (pending) {
+      await pending
+      if (entry.operation === 'attendance' || runtime.client !== nyx ||
+        selectEventDetail(getState(), key)?.revision !== entry.revision) return
     }
     const id = nanoid()
     dispatch(eventDetailStarted({ key, id, operation: 'reload' }))
@@ -37,7 +40,7 @@ export const setEventAttendance = (key: string, next: MyAttendance) =>
     const nyx = runtime.client
     const entry = selectEventDetail(getState(), key)
     const previous = entry?.detail
-    if (!nyx || !previous || entry.operation === 'attendance' || previous.myAttendance === next) return
+    if (!nyx || !previous || runtime.eventAttendance?.has(key) || previous.myAttendance === next) return
     const id = nanoid()
     const optimistic = applyMyAttendance(previous, '', next)
     dispatch(eventDetailStarted({ key, id, operation: 'attendance', detail: optimistic }))

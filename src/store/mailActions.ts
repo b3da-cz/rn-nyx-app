@@ -79,6 +79,13 @@ export const selectMailConversation = (nyx: Nyx, fontSize: number, recipient: st
     return dispatch(loadMail(nyx, fontSize, { recipient }))
   }
 
+export const openMailInbox = (nyx: Nyx, fontSize: number) =>
+  (dispatch: AppDispatch, _getState: () => RootState, runtime: SessionRuntime) => {
+    if (runtime.client !== nyx) return
+    dispatch(mailRecipientSelected('all'))
+    return dispatch(loadMail(nyx, fontSize, { recipient: 'all', force: true, replace: true }))
+  }
+
 export const refreshLatestMail = (nyx: Nyx, fontSize: number) =>
   async (dispatch: AppDispatch, getState: () => RootState) => {
     const recipient = selectMailRecipient(getState())

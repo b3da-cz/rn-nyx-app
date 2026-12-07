@@ -5,7 +5,7 @@ import { eventsCacheKey, rememberEventsQuery } from '../src/lib/feedCache'
 import type { Nyx } from '../src/lib/Nyx'
 import { Storage } from '../src/lib/Storage'
 import { beginEventDetailRead, reloadEventAttendees, setEventAttendance } from '../src/store/eventDetailActions'
-import { eventDetailReceived, selectEventDetail } from '../src/store/eventDetails'
+import { eventDetailClosed, eventDetailOpened, eventDetailReceived, selectEventDetail } from '../src/store/eventDetails'
 import { loadEventTimeline, loadEventTimelineDay } from '../src/store/eventTimelineActions'
 import { selectEventTimeline } from '../src/store/eventTimeline'
 import { selectActiveEventsQuery, selectEventFilters } from '../src/store/eventsList'
@@ -105,11 +105,27 @@ it('deduplicates timeline day requests and ignores a day response after a timeli
   expect(selectEventTimeline(store.getState()).events).toEqual([event(52)])
 })
 
+it.each([false, true])('keeps successful timeline data when one epoch fails (rejection: %s)', async rejects => {
+  const { store, client, getEvents } = openEvents()
+  getEvents.mockResolvedValueOnce({ events: [event(1)] })
+  if (rejects) getEvents.mockRejectedValueOnce(new Error('offline'))
+  else getEvents.mockResolvedValueOnce({ error: 'offline' })
+  getEvents.mockResolvedValueOnce({ events: [event(2)] })
+
+  await store.dispatch(loadEventTimeline(client, new Date(2026, 10, 25)))
+  expect(selectEventTimeline(store.getState()).events).toEqual([event(1)])
+  await store.dispatch(loadEventTimelineDay(client, '2026-11-24'))
+  expect(getEvents).toHaveBeenLastCalledWith({ epoch: '2026-11-24', order: 'proximity' })
+  expect(selectEventTimeline(store.getState()).events).toEqual([event(1), event(2)])
+})
+
 it('keeps attendance optimistic, rolls back errors and rejects stale page details', async () => {
   const { store, getDiscussion, setEventAttendance: save } = openEvents()
   const detail: EventDetailData = { name: 'First', parsed: null, images: [], going: 0, interested: 0, myAttendance: 'none', attendees: [] }
   const publish = (key: string, data: EventDetailData) =>
     store.dispatch(eventDetailReceived({ ...store.dispatch(beginEventDetailRead(key)), detail: data, fromCache: false }))
+  store.dispatch(eventDetailOpened({ key: '1', scope: 'first', revision: 'opened-1' }))
+  store.dispatch(eventDetailOpened({ key: '2', scope: 'second', revision: 'opened-2' }))
   publish('1', detail)
   publish('2', { ...detail, name: 'Second' })
   const olderRead = store.dispatch(beginEventDetailRead('1'))
@@ -141,6 +157,7 @@ it('keeps attendance optimistic, rolls back errors and rejects stale page detail
 it.each([false, true])('orders live event detail above older responses and cache (fromCache: %s)', fromCache => {
   const { store } = openEvents()
   const key = '1'
+  store.dispatch(eventDetailOpened({ key, scope: 'first', revision: 'opened' }))
   const older = store.dispatch(beginEventDetailRead(key))
   const newer = store.dispatch(beginEventDetailRead(key))
   const detail: EventDetailData = { name: 'Event', parsed: null, images: [], going: 0, interested: 0, myAttendance: 'none', attendees: [] }
@@ -151,4 +168,24 @@ it.each([false, true])('orders live event detail above older responses and cache
   }))
 
   expect(selectEventDetail(store.getState(), key)?.detail?.myAttendance).toBe(fromCache ? 'going' : 'none')
+})
+
+it('evicts the detail after its last viewer closes and ignores responses from the previous visit', () => {
+  const { store } = openEvents()
+  const key = '1'
+  const detail: EventDetailData = { name: 'Event', parsed: null, images: [], going: 0, interested: 0, myAttendance: 'none', attendees: [] }
+  store.dispatch(eventDetailOpened({ key, scope: 'first', revision: 'opened' }))
+  store.dispatch(eventDetailOpened({ key, scope: 'second', revision: 'same-visit' }))
+  const read = store.dispatch(beginEventDetailRead(key))
+  store.dispatch(eventDetailReceived({ ...read, detail, fromCache: false }))
+
+  store.dispatch(eventDetailClosed({ key, scope: 'first' }))
+  expect(selectEventDetail(store.getState(), key)?.detail).toEqual(detail)
+  store.dispatch(eventDetailClosed({ key, scope: 'second' }))
+  store.dispatch(eventDetailReceived({ ...read, detail, fromCache: false }))
+  expect(selectEventDetail(store.getState(), key)).toBeUndefined()
+
+  store.dispatch(eventDetailOpened({ key, scope: 'first', revision: 'reopened' }))
+  store.dispatch(eventDetailReceived({ ...read, detail, fromCache: false }))
+  expect(selectEventDetail(store.getState(), key)?.detail).toBeUndefined()
 })

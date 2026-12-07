@@ -62,6 +62,26 @@ it('shows disk data while loading, replaces it from Nyx and deduplicates repeate
   expect(selectVisibleHistory(store.getState())[0].discussion_id).toBe(2)
 })
 
+it('keeps an empty history fresh and restores disk data if a broader read fails', async () => {
+  jest.mocked(readDiscussionListCache).mockResolvedValue({
+    history: { discussions: [row(4)], showingRead: true, savedAt: 100 },
+    bookmarks: null,
+  })
+  const { store, client, getHistory } = openLists()
+  await store.dispatch(saveSettings({ isShowingReadOnLists: false }))
+  getHistory.mockResolvedValueOnce({ discussions: [] }).mockRejectedValueOnce(new Error('offline'))
+  await store.dispatch(loadDiscussionList(client, 'history'))
+  await store.dispatch(loadDiscussionList(client, 'history'))
+  expect(getHistory.mock.calls).toEqual([[false]])
+  expect(selectVisibleHistory(store.getState())).toEqual([])
+
+  await store.dispatch(saveSettings({ isShowingReadOnLists: true }))
+  await store.dispatch(loadDiscussionList(client, 'history'))
+  expect(getHistory.mock.calls).toEqual([[false], [true]])
+  expect(selectVisibleHistory(store.getState()).map(discussion => discussion.discussion_id)).toEqual([4])
+  expect(client.releaseErrors).toHaveBeenLastCalledWith(true)
+})
+
 it('ignores a response superseded by a coverage change and drops results on logout', async () => {
   const { store, client, runtime, getHistory } = openLists()
   await store.dispatch(saveSettings({ isDiscussionCacheEnabled: false }))

@@ -1,6 +1,6 @@
 import { DiscussionEventDetail } from '../component/DiscussionEventDetail'
 import { beginEventDetailRead } from '../store/eventDetailActions'
-import { eventDetailReceived } from '../store/eventDetails'
+import { eventDetailClosed, eventDetailOpened, eventDetailReceived } from '../store/eventDetails'
 import { consumeLocalLastRead, hydrateLocalLastRead, toggleLocalLastRead } from '../store/localLastReadActions'
 import { nanoid } from '@reduxjs/toolkit'
 import { loadDiscussionPage, readDiscussionPageCache, writeDiscussionPage } from '../discussions/discussionPageCache'
@@ -172,7 +172,10 @@ export class DiscussionView extends Component<Props> {
   }
 
   componentDidMount() {
-    this.props.dispatch(discussionPageOpened({ scope: this.props.scope, discussionId: String(this.props.id) }))
+    const { dispatch, scope, id } = this.props
+    const discussionId = String(id)
+    dispatch(discussionPageOpened({ scope, discussionId }))
+    dispatch(eventDetailOpened({ key: discussionId, scope, revision: nanoid() }))
     this.markDiscussionVisited()
     this.navFocusListener = this.props.navigation.addListener('focus', () => {
       this.setState({ isScreenFocused: true })
@@ -235,6 +238,7 @@ export class DiscussionView extends Component<Props> {
   componentWillUnmount() {
     this.markDiscussionVisited()
     this.props.dispatch(discussionPageClosed(this.props.scope))
+    this.props.dispatch(eventDetailClosed({ key: String(this.props.id), scope: this.props.scope }))
     if (this._postHeightTimer) {
       clearTimeout(this._postHeightTimer)
     }

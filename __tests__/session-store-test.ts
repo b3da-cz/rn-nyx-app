@@ -56,6 +56,26 @@ it('bootstraps only once and restores a saved session without a status request',
   expect(JSON.stringify(store.getState())).not.toMatch(/device-bearer-token|pairing-code/)
 })
 
+it('clears account drafts when startup finds no saved auth', async () => {
+  await Storage.setMessageDrafts({ club: { 42: 'Old draft' }, mail: {} })
+  const { store, phase } = openStore()
+  await store.dispatch(bootstrapSession())
+  expect(phase()).toBe('signedOut')
+  expect(await Storage.getMessageDrafts()).toBeNull()
+})
+
+it('retries a failed auth read without clearing a valid account', async () => {
+  await Storage.setAuth({ ...pairing, isConfirmed: true })
+  await Storage.setMessageDrafts({ club: { 42: 'Saved draft' }, mail: {} })
+  jest.spyOn(Storage, 'getAuth').mockRejectedValueOnce(new Error('Storage unavailable'))
+  const { store, phase } = openStore()
+  await store.dispatch(bootstrapSession())
+  expect(phase()).toBe('signedOut')
+  await store.dispatch(requestLogin('another'))
+  expect(phase()).toBe('signedIn')
+  expect(await Storage.getMessageDrafts()).toEqual({ club: { 42: 'Saved draft' }, mail: {} })
+})
+
 it('retries a failed login, restores pending pairing and verifies confirmation before persisting it', async () => {
   const { store, phase } = openStore()
   await store.dispatch(bootstrapSession())
@@ -140,7 +160,7 @@ it('ignores a pairing request that finishes after logout', async () => {
   await store.dispatch(bootstrapSession())
   let resolveToken: (auth: typeof pairing) => void = () => undefined
   const token = new Promise<typeof pairing>(resolve => { resolveToken = resolve })
-  jest.spyOn(runtime.client!.api, 'createAuthToken').mockReturnValueOnce(token)
+  jest.spyOn(NyxEventsApi.prototype, 'createAuthToken').mockReturnValueOnce(token)
   const request = store.dispatch(requestLogin('first'))
   runtime.client!.logout()
   expect(phase()).toBe('signingOut')

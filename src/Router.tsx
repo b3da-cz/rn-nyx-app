@@ -4,7 +4,7 @@ import { selectSettings } from './store/settings'
 import { useSessionClient } from './lib/SessionClientContext'
 import { TabSwipeContext } from './lib/TabSwipeContext'
 import { pushRootScreen } from './lib/navigationRef'
-import { refreshLatestMail } from './store/mailActions'
+import { openMailInbox } from './store/mailActions'
 import { loadNotifications } from './store/notificationActions'
 import { useTabSwipe } from './routes/useTabSwipe'
 import { Gallery } from './routes/Gallery'
@@ -197,7 +197,7 @@ export const Router = () => {
         case 'new_mail': {
           const navigateToMail = () => {
             if (!active || !nyxRef.current) return
-            void dispatch(refreshLatestMail(nyxRef.current, themeRef.current.metrics.fontSizes.p))
+            void dispatch(openMailInbox(nyxRef.current, themeRef.current.metrics.fontSizes.p))
             navigateToFeed('mailStack')
           }
           if (!message.isForegroundMsg) {

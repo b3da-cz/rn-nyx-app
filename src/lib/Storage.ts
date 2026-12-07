@@ -114,7 +114,7 @@ const get = async (key: string, propagateError = false) => {
   }
 }
 
-const getAuth = async () => get(StorageKeys.auth)
+const getAuth = async (propagateError = false) => get(StorageKeys.auth, propagateError)
 
 const setAuth = async auth => set(StorageKeys.auth, auth, true)
 
