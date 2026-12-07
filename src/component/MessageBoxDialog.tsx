@@ -51,6 +51,7 @@ import {
 import { useAppSelector } from '../store/hooks'
 import { selectSettings } from '../store/settings'
 import { messageAttachmentStyles as attachmentStyles } from './messageAttachmentStyles'
+import { messageBoxDialogStyles as dialogStyles } from './messageBoxDialogStyles'
 import { MESSAGE_BOX_FOOTER_HEIGHT, messageBoxFooterStyles as footerStyles } from './messageBoxFooterStyles'
 
 type Props = {
@@ -786,39 +787,15 @@ class Composer extends Component<ComposerProps, State> {
           onDismiss={() => this.dismissDialog()}
           style={
             keyboardVisible
-              ? {
-                  position: 'absolute',
-                  left: 5,
-                  right: 5,
-                  bottom: Math.max(0, keyboardHeight) + actionRowShift,
-                  marginTop: 0,
-                  marginBottom: 0,
-                  marginHorizontal: 0,
-                  maxHeight: dialogMaxHeight,
-                  zIndex: 1,
-                }
-              : {
-                  marginLeft: 5,
-                  marginRight: 5,
-                  marginTop: 5,
-                  marginBottom: 0,
-                  marginVertical: 0,
-                  paddingBottom: 0,
-                  maxHeight: dialogMaxHeight,
-                  overflow: 'hidden',
-                  zIndex: 1,
-                }
+              ? [
+                  dialogStyles.aboveKeyboard,
+                  { bottom: Math.max(0, keyboardHeight) + actionRowShift, maxHeight: dialogMaxHeight },
+                ]
+              : [dialogStyles.dialog, { maxHeight: dialogMaxHeight }]
           }
         >
           <Dialog.ScrollArea
-            style={{
-              paddingLeft: 5,
-              paddingRight: 5,
-              paddingTop: 5,
-              paddingBottom: 0,
-              flexGrow: 0,
-              maxHeight: dialogMaxHeight - MESSAGE_BOX_FOOTER_HEIGHT,
-            }}
+            style={[dialogStyles.scrollArea, { maxHeight: dialogMaxHeight - MESSAGE_BOX_FOOTER_HEIGHT }]}
           >
             <ScrollView
               ref={r => (this.refScroll = r)}
@@ -839,11 +816,7 @@ class Composer extends Component<ComposerProps, State> {
                   onChangeText={val => this.setState({ issueTitle: val })}
                   value={`${issueTitle}`}
                   placeholder={selectedRecipient || `${t('title')} ..`}
-                  style={{
-                    marginBottom: -2,
-                    zIndex: 1,
-                    height: 42,
-                  }}
+                  style={dialogStyles.singleLineInput}
                 />
               )}
               {!params?.discussionId && !params.isGitIssue && (
@@ -855,11 +828,7 @@ class Composer extends Component<ComposerProps, State> {
                     onChangeText={val => this.searchUsername(val)}
                     value={`${searchPhrase}`}
                     placeholder={selectedRecipient || `${t('username')} ..`}
-                    style={{
-                      marginBottom: -2,
-                      zIndex: 1,
-                      height: 42,
-                    }}
+                    style={dialogStyles.singleLineInput}
                   />
                   {users?.length > 0 &&
                     users.map(u => (
@@ -877,7 +846,7 @@ class Composer extends Component<ComposerProps, State> {
                   onChangeText={val => this.onMessageChange(val)}
                   value={`${message}`}
                   placeholder={`${t('message')} ..`}
-                  style={{ paddingBottom: 0, marginBottom: 0 }}
+                  style={dialogStyles.messageInput}
                 />
               )}
             </ScrollView>
@@ -1134,14 +1103,14 @@ class Composer extends Component<ComposerProps, State> {
             {insetBottom => (
               <FAB
                 small={this.props.params.isGitIssue}
-                style={{
-                  position: 'absolute',
-                  margin: 16,
-                  right: 0,
-                  bottom: fabBottom === undefined ? undefined : fabBottom + insetBottom,
-                  top: this.props.fabTopPosition,
-                  backgroundColor: this.props.fabBackgroundColor || colors.primary,
-                }}
+                style={[
+                  dialogStyles.openButton,
+                  {
+                    bottom: fabBottom === undefined ? undefined : fabBottom + insetBottom,
+                    top: this.props.fabTopPosition,
+                    backgroundColor: this.props.fabBackgroundColor || colors.primary,
+                  },
+                ]}
                 icon={this.props.fabIcon || 'message'}
                 visible={isVisible && !isDialogVisible}
                 onPress={() => this.showDialog(true)}

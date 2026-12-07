@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.19
+- přesun pevných stylů dialogu editoru zpráv, vstupních polí a plovoucího tlačítka
+
 ## 0.41.18
 - přesun pevných stylů spodní lišty editoru zpráv a rozbalených voleb příloh
 
