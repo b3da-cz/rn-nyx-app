@@ -8,6 +8,7 @@ import { selectVisibleBookmarkSections } from '../discussions/listSelectors'
 import { toggleBookmarkCategory, cycleBookmarkFilter } from '../discussions/listPreferences'
 import { useDiscussionList } from '../discussions/useDiscussionList'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
+import { listScreenStyles } from './listScreenStyles'
 
 export function BookmarksView({ navigation }: { navigation: any }) {
   const dispatch = useAppDispatch()
@@ -15,7 +16,7 @@ export function BookmarksView({ navigation }: { navigation: any }) {
   const sections = useAppSelector(selectVisibleBookmarkSections)
   if (!theme?.colors) return null
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+    <View style={[listScreenStyles.fill, { backgroundColor: theme.colors.background }]}>
       <SectionList
         sections={sections}
         extraData={theme}

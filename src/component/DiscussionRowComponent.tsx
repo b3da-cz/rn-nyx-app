@@ -1,6 +1,6 @@
 import { serverLastSeenPostId } from '../lib/localLastRead'
 import React from 'react'
-import { View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import { Text, TouchableRipple } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/Feather'
 import { Styling, useTheme } from '../lib'
@@ -27,31 +27,30 @@ export const DiscussionRowComponent = React.memo(
       <TouchableRipple
         key={id}
         rippleColor={colors.ripple}
-        style={{
-          backgroundColor: colors.row,
-          // paddingVertical: 6,
-          paddingLeft: blocks.small,
-          paddingRight: blocks.medium,
-          marginBottom: blocks.small,
-          borderColor: hasUnread ? colors.primary : colors.row,
-          borderLeftWidth: 3,
-        }}
+        style={[
+          styles.row,
+          {
+            backgroundColor: colors.row,
+            paddingLeft: blocks.small,
+            paddingRight: blocks.medium,
+            marginBottom: blocks.small,
+            borderColor: hasUnread ? colors.primary : colors.row,
+          },
+        ]}
         onPress={() => (typeof onPress === 'function' ? onPress(id, serverLastSeenPostId(discussion)) : null)}
         onLongPress={() => (typeof onLongPress === 'function' ? onLongPress(id) : null)}>
         <View style={[Styling.groups.flexRowSpbCentered, { minHeight: blocks.rowDiscussion }]}>
           <Text
             numberOfLines={1}
-            style={[
-              {
-                maxWidth: !(isBookmarksResultType && hasUnread)
-                  ? '100%'
-                  : unreadPostCount > 1000
+            style={{
+              maxWidth: !(isBookmarksResultType && hasUnread)
+                ? '100%'
+                : unreadPostCount > 1000
                   ? '65%'
                   : '75%',
-                fontSize: fontSizes.p - 1,
-                color: textColor,
-              },
-            ]}>
+              fontSize: fontSizes.p - 1,
+              color: textColor,
+            }}>
             {isBookmarksResultType ? discussion.full_name : discussion.discussion_name}
           </Text>
           {isBookmarksResultType && hasUnread && (
@@ -102,3 +101,7 @@ export const DiscussionRowComponent = React.memo(
         prev.discussion?.full_name === next.discussion?.full_name &&
         prev.discussion?.discussion_name === next.discussion?.discussion_name)),
 )
+
+const styles = StyleSheet.create({
+  row: { borderLeftWidth: 3 },
+})

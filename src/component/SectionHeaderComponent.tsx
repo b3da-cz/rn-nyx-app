@@ -1,11 +1,9 @@
 import React from 'react'
-import { PixelRatio, Text, View } from 'react-native'
+import { PixelRatio, StyleSheet, Text, View } from 'react-native'
 import { TouchableRipple } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/Feather'
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons'
 import { Styling, useTheme } from '../lib'
-
-const iconPressExtendLeft = 10
 
 type Props = {
   title: string
@@ -53,23 +51,21 @@ export const SectionHeaderComponent = React.memo(({
   const pressHeader = () => (typeof onPress === 'function' ? onPress() : null)
   return (
     <View
-      style={{
-        width: '100%',
-        backgroundColor: backgroundColor || colors.tertiary,
-        marginBottom: blocks.small,
-        minHeight: rowHeight,
-      }}>
-      <View style={[Styling.groups.flexRowSpbCentered, { minHeight: rowHeight, alignItems: 'stretch' }]}>
+      style={[
+        styles.header,
+        { backgroundColor: backgroundColor || colors.tertiary, marginBottom: blocks.small, minHeight: rowHeight },
+      ]}>
+      <View style={[Styling.groups.flexRowSpbCentered, styles.row, { minHeight: rowHeight }]}>
         <TouchableRipple
           disabled={!isPressable}
           rippleColor={colors.ripple}
-          style={{ flex: 1 }}
+          style={styles.fill}
           onPress={pressHeader}>
           <View
             style={[
               Styling.groups.flexRowSpbCentered,
+              styles.fill,
               {
-                flex: 1,
                 minHeight: rowHeight,
                 paddingLeft: blocks.medium,
                 paddingRight: hasIconAction ? 0 : blocks.medium,
@@ -78,11 +74,11 @@ export const SectionHeaderComponent = React.memo(({
             <Text
               numberOfLines={1}
               allowFontScaling={false}
-              style={{ flex: 1, fontSize: titleSize, lineHeight: titleLine, color: colors.text }}>
+              style={[styles.fill, { fontSize: titleSize, lineHeight: titleLine, color: colors.text }]}>
               {title}
             </Text>
             {trailing ? (
-              <View style={{ flexShrink: 0, marginLeft: blocks.small, justifyContent: 'center' }}>{trailing}</View>
+              <View style={[styles.trailing, { marginLeft: blocks.small }]}>{trailing}</View>
             ) : null}
             {!hasIconAction && iconNode}
           </View>
@@ -90,12 +86,7 @@ export const SectionHeaderComponent = React.memo(({
         {hasIconAction && (
           <TouchableRipple
             rippleColor={colors.ripple}
-            style={{
-              minHeight: rowHeight,
-              paddingLeft: iconPressExtendLeft,
-              paddingRight: blocks.medium,
-              justifyContent: 'center',
-            }}
+            style={[styles.iconAction, { minHeight: rowHeight, paddingRight: blocks.medium }]}
             onPress={() => onIconPress()}>
             <View>{iconNode}</View>
           </TouchableRipple>
@@ -103,4 +94,12 @@ export const SectionHeaderComponent = React.memo(({
       </View>
     </View>
   )
+})
+
+const styles = StyleSheet.create({
+  header: { width: '100%' },
+  row: { alignItems: 'stretch' },
+  fill: { flex: 1 },
+  trailing: { flexShrink: 0, justifyContent: 'center' },
+  iconAction: { paddingLeft: 10, justifyContent: 'center' },
 })

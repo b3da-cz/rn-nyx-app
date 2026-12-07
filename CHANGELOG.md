@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.8
+- přesun pevných stylů záložek, historie, řádků diskuzí, záhlaví sekcí a přepínače hledání
+
 ## 0.41.7
 - sjednocení pevných stylů seznamů pošty, vyhledávání, posledních příspěvků, oznámení a upomínek
 

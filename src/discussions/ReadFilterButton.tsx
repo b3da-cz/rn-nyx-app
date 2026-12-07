@@ -1,6 +1,6 @@
 import React from 'react'
+import { StyleSheet } from 'react-native'
 import { FAB } from 'react-native-paper'
-import { Styling } from '../lib/Styling'
 import type { Theme } from '../lib/Theme'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { selectSettings } from '../store/settings'
@@ -15,7 +15,7 @@ export function ReadFilterButton({ theme }: { theme: Theme }) {
     <FAB
       small
       tvParallaxProperties={undefined}
-      style={Styling.groups.fabDiscussionList(theme)}
+      style={[styles.button, { backgroundColor: theme.colors.background }]}
       color={showingRead ? theme.colors.text : theme.colors.accent}
       icon={showingRead ? 'star-outline' : 'star'}
       visible
@@ -23,3 +23,7 @@ export function ReadFilterButton({ theme }: { theme: Theme }) {
     />
   )
 }
+
+const styles = StyleSheet.create({
+  button: { position: 'absolute', margin: 16, right: 0, top: 0, opacity: 0.75 },
+})

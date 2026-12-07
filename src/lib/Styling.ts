@@ -38,14 +38,6 @@ export const Styling: any = {
       right: 0,
       bottom: 0,
     },
-    fabDiscussionList: theme => ({
-      position: 'absolute',
-      margin: 16,
-      right: 0,
-      top: 0,
-      backgroundColor: theme.colors.background,
-      opacity: 0.75,
-    }),
   },
 }
 

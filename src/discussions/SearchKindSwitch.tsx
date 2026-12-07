@@ -1,10 +1,12 @@
 import React, { useState } from 'react'
-import { View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import { Menu, Text, TouchableRipple } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/Feather'
 import { SEARCH_KINDS, type SearchKind } from '../lib/search'
 import type { Theme } from '../lib/Theme'
 import { t } from '../lib/Strings'
+
+const controlSize = 44
 
 export const kindLabel = (kind: SearchKind) => t(kind === 'events' ? 'events.title' : kind)
 
@@ -25,16 +27,14 @@ export const SearchKindSwitch = ({
   const needed =
     SEARCH_KINDS.reduce((sum, key) => sum + (widths[key] || 0) + pad, 0) + Math.max(0, SEARCH_KINDS.length - 1)
   const fits = measured && rowWidth > 0 && needed <= rowWidth
-  const bar = {
-    minHeight: 44,
+  const barColors = {
     backgroundColor: theme.colors.row,
-    borderLeftWidth: 3,
     borderLeftColor: theme.colors.primary,
   }
   return (
-    <View onLayout={event => setRowWidth(event.nativeEvent.layout.width)} style={bar}>
+    <View onLayout={event => setRowWidth(event.nativeEvent.layout.width)} style={[styles.bar, barColors]}>
       {fits ? (
-        <View style={{ flexDirection: 'row', minHeight: 44 }}>
+        <View style={styles.tabRow}>
           {SEARCH_KINDS.map((key, index) => {
             const selected = key === kind
             return (
@@ -44,24 +44,25 @@ export const SearchKindSwitch = ({
                 accessibilityRole="button"
                 accessibilityState={{ selected }}
                 onPress={() => !selected && onChange(key)}
-                style={{
-                  flex: 1,
-                  minHeight: 44,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  paddingHorizontal: theme.metrics.blocks.small,
-                  backgroundColor: selected ? theme.colors.card : theme.colors.transparent,
-                  borderRightWidth: index < SEARCH_KINDS.length - 1 ? 1 : 0,
-                  borderRightColor: theme.colors.border,
-                }}>
+                style={[
+                  styles.tab,
+                  {
+                    paddingHorizontal: theme.metrics.blocks.small,
+                    backgroundColor: selected ? theme.colors.card : theme.colors.transparent,
+                    borderRightWidth: index < SEARCH_KINDS.length - 1 ? 1 : 0,
+                    borderRightColor: theme.colors.border,
+                  },
+                ]}>
                 <Text
                   numberOfLines={1}
-                  style={{
-                    color: selected ? theme.colors.text : theme.colors.faded,
-                    fontSize: theme.metrics.fontSizes.small,
-                    fontWeight: selected ? '700' : '400',
-                    textAlign: 'center',
-                  }}>
+                  style={[
+                    styles.tabLabel,
+                    {
+                      color: selected ? theme.colors.text : theme.colors.faded,
+                      fontSize: theme.metrics.fontSizes.small,
+                      fontWeight: selected ? '700' : '400',
+                    },
+                  ]}>
                   {kindLabel(key)}
                 </Text>
               </TouchableRipple>
@@ -69,16 +70,13 @@ export const SearchKindSwitch = ({
           })}
         </View>
       ) : measured ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44 }}>
+        <View style={styles.menuRow}>
           <Text
             numberOfLines={1}
-            style={{
-              flex: 1,
-              paddingHorizontal: theme.metrics.blocks.medium,
-              color: theme.colors.text,
-              fontSize: theme.metrics.fontSizes.p,
-              fontWeight: '700',
-            }}>
+            style={[
+              styles.menuLabel,
+              { paddingHorizontal: theme.metrics.blocks.medium, color: theme.colors.text, fontSize: theme.metrics.fontSizes.p },
+            ]}>
             {kindLabel(kind)}
           </Text>
           <Menu
@@ -89,12 +87,7 @@ export const SearchKindSwitch = ({
                 rippleColor={theme.colors.ripple}
                 accessibilityRole="button"
                 onPress={() => setMenu(true)}
-                style={{
-                  minHeight: 44,
-                  minWidth: 44,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}>
+                style={styles.menuButton}>
                 <Icon name="chevron-down" size={theme.metrics.fontSizes.p} color={theme.colors.text} />
               </TouchableRipple>
             }>
@@ -113,7 +106,7 @@ export const SearchKindSwitch = ({
           </Menu>
         </View>
       ) : null}
-      <View pointerEvents="none" style={{ position: 'absolute', opacity: 0, left: 0, top: 0 }}>
+      <View pointerEvents="none" style={styles.measurement}>
         {SEARCH_KINDS.map(key => (
           <Text
             key={key}
@@ -121,11 +114,7 @@ export const SearchKindSwitch = ({
               const width = event.nativeEvent.layout.width
               setWidths(prev => (prev[key] === width ? prev : { ...prev, [key]: width }))
             }}
-            style={{
-              alignSelf: 'flex-start',
-              fontSize: theme.metrics.fontSizes.small,
-              fontWeight: '700',
-            }}>
+            style={[styles.measuredLabel, { fontSize: theme.metrics.fontSizes.small }]}>
             {kindLabel(key)}
           </Text>
         ))}
@@ -133,3 +122,15 @@ export const SearchKindSwitch = ({
     </View>
   )
 }
+
+const styles = StyleSheet.create({
+  bar: { minHeight: controlSize, borderLeftWidth: 3 },
+  tabRow: { flexDirection: 'row', minHeight: controlSize },
+  tab: { flex: 1, minHeight: controlSize, alignItems: 'center', justifyContent: 'center' },
+  tabLabel: { textAlign: 'center' },
+  menuRow: { flexDirection: 'row', alignItems: 'center', minHeight: controlSize },
+  menuLabel: { flex: 1, fontWeight: '700' },
+  menuButton: { minHeight: controlSize, minWidth: controlSize, alignItems: 'center', justifyContent: 'center' },
+  measurement: { position: 'absolute', opacity: 0, left: 0, top: 0 },
+  measuredLabel: { alignSelf: 'flex-start', fontWeight: '700' },
+})
