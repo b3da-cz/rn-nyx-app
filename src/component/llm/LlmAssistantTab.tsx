@@ -13,6 +13,7 @@ import { LlmPromptInput } from './LlmPromptInput'
 import { LlmAnswerDock, LlmResultSection } from './LlmResultSection'
 import { LlmSystemPromptBar } from './LlmSystemPromptBar'
 import { LlmAnswerPhase } from './llmAnswerScroll'
+import { llmAssistantFormStyles as styles } from './llmAssistantFormStyles'
 import { useLlmAssistant } from './useLlmAssistant'
 
 type Props = {
@@ -119,17 +120,17 @@ export const LlmAssistantTab: React.FC<Props> = props => {
         onDateToChange={dateFilter.setDateTo}
       />
 
-      <View style={[Styling.groups.flexRowSpbCentered, { minHeight: 40 }]}>
+      <View style={[Styling.groups.flexRowSpbCentered, styles.postSelectionRow]}>
         <TouchableRipple
-          style={{ flex: 1 }}
+          style={styles.postSelectionFill}
           rippleColor={colors.ripple}
           disabled={!canPick}
           onPress={() => {
             setDraft(a.selection)
             setPickerOpen(true)
           }}>
-          <View style={[Styling.groups.flexRowCentered, { minHeight: 40, paddingLeft: blocks.medium }]}>
-            <Text style={{ flex: 1, color: colors.faded, fontSize: fontSizes.small }}>
+          <View style={[Styling.groups.flexRowCentered, styles.postSelectionRow, { paddingLeft: blocks.medium }]}>
+            <Text style={[styles.postSelectionFill, { color: colors.faded, fontSize: fontSizes.small }]}>
               {canPick
                 ? `${t('llm.postsCount')}`.replace('%s', `${a.postCount}`).replace('%s', `${a.wordCount}`)
                 : t('llm.noPosts')}
@@ -163,7 +164,7 @@ export const LlmAssistantTab: React.FC<Props> = props => {
         />
       </View>
 
-      <View style={{ flexDirection: 'row', marginTop: blocks.medium }}>
+      <View style={[styles.promptActions, { marginTop: blocks.medium }]}>
         <ButtonComponent
           label={t('search.clear')}
           color={colors.faded}

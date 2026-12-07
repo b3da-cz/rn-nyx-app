@@ -16,6 +16,7 @@ import {
 } from '../../lib'
 import { LlmFormRow } from './LlmFormRow'
 import { LlmPromptTemplatesDialog } from './LlmPromptTemplatesDialog'
+import { llmAssistantFormStyles as styles, PROMPT_SAVE_BUTTON_SIZE } from './llmAssistantFormStyles'
 
 const builtinTemplates = (): LlmPromptTemplate[] => [
   {
@@ -48,8 +49,6 @@ type Props = {
 }
 
 type Mode = 'save' | 'pick'
-
-const SAVE_SIZE = 28
 
 export const LlmPromptInput: React.FC<Props> = ({ prompt, onChangePrompt, onFocus, disabled }) => {
   const {
@@ -89,30 +88,19 @@ export const LlmPromptInput: React.FC<Props> = ({ prompt, onChangePrompt, onFocu
           selectionColor={colors.primary}
           multiline
           editable={!disabled}
-          style={{
-            minHeight: 80,
-            maxHeight: 200,
-            paddingRight: canSave ? SAVE_SIZE + blocks.small : 0,
-            fontSize: fontSizes.p,
-            color: colors.text,
-            textAlignVertical: 'top',
-          }}
+          style={[
+            styles.promptInput,
+            {
+              paddingRight: canSave ? PROMPT_SAVE_BUTTON_SIZE + blocks.small : 0,
+              fontSize: fontSizes.p,
+              color: colors.text,
+            },
+          ]}
         />
         {canSave && (
           <TouchableOpacity
             onPress={() => setMode('save')}
-            style={{
-              position: 'absolute',
-              top: 0,
-              right: 0,
-              width: SAVE_SIZE,
-              height: SAVE_SIZE,
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: colors.background,
-              borderWidth: 1,
-              borderColor: colors.border,
-            }}>
+            style={[styles.savePrompt, { backgroundColor: colors.background, borderColor: colors.border }]}>
             <Icon name="save" size={14} color={colors.text} />
           </TouchableOpacity>
         )}

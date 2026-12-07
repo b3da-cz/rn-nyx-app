@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.14
+- přesun pevných stylů pole dotazu, výběru příspěvků a akčních tlačítek ve formuláři asistenta
+
 ## 0.41.13
 - přesun pevných stylů lišty akcí u výsledku asistenta, odpočtu do smazání a panelu úvahy
 
