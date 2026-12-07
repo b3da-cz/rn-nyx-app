@@ -12,8 +12,9 @@ import {
   useTheme,
 } from '../../lib'
 import { formatLlmDate } from './llmFormat'
+import { llmPostPickerStyles as styles, POST_PICK_HEADER_HEIGHT, POST_PICK_ROW_HEIGHT } from './llmPostPickerStyles'
 import { LlmPostPreview } from './LlmPostPreview'
-import { PostPickRow, ROW_HEIGHT } from './PostPickRow'
+import { PostPickRow } from './PostPickRow'
 
 type Props = {
   discussionId: number | string
@@ -26,7 +27,6 @@ type Props = {
   onOpenImages: (images: any[], imgIndex: number) => void
 }
 
-const HEADER_HEIGHT = 28
 const INITIAL_POPULATED_COUNT = 100
 const INITIAL_NUM_TO_RENDER = 40
 const MAX_TO_RENDER_PER_BATCH = 30
@@ -41,16 +41,20 @@ export const LlmPostPicker: React.FC<Props> = props => {
 
   const byKey = useMemo(() => indexPostsByKey(posts), [posts])
   const sections = useMemo(() => groupPostsByDay(selection.order, byKey, formatLlmDate), [byKey, selection.order])
-  const layoutMap = useMemo(() => buildSectionListLayoutMap(sections, HEADER_HEIGHT, ROW_HEIGHT), [sections])
+  const layoutMap = useMemo(
+    () => buildSectionListLayoutMap(sections, POST_PICK_HEADER_HEIGHT, POST_PICK_ROW_HEIGHT),
+    [sections],
+  )
 
   const getItemLayout = useCallback(
-    (_data: any, index: number) => layoutMap[index] || { length: ROW_HEIGHT, offset: ROW_HEIGHT * index, index },
+    (_data: any, index: number) =>
+      layoutMap[index] || { length: POST_PICK_ROW_HEIGHT, offset: POST_PICK_ROW_HEIGHT * index, index },
     [layoutMap],
   )
 
   const handleScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, layoutMeasurement } = event.nativeEvent
-    setPopulatedCount(prev => calculatePopulatedCount(contentOffset.y, layoutMeasurement.height, prev, ROW_HEIGHT))
+    setPopulatedCount(prev => calculatePopulatedCount(contentOffset.y, layoutMeasurement.height, prev, POST_PICK_ROW_HEIGHT))
   }, [])
 
   const extraData = useMemo(() => ({ picked: selection.picked, populatedCount }), [selection.picked, populatedCount])
@@ -68,16 +72,16 @@ export const LlmPostPicker: React.FC<Props> = props => {
   }, [onBack, preview])
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 50 }}>
+    <View style={[styles.fill, { backgroundColor: colors.background }]}>
+      <View style={styles.toolbar}>
         <IconButton icon="arrow-left" size={25} color={colors.primary} rippleColor={colors.ripple} onPress={onBack} />
-        <Text style={{ flex: 1, textAlign: 'center', fontSize: fontSizes.p + 2, color: colors.text }}>
+        <Text style={[styles.count, { fontSize: fontSizes.p + 2, color: colors.text }]}>
           {`${selection.picked.length} / ${selection.order.length}`}
         </Text>
         <IconButton icon="check" size={25} color={colors.primary} rippleColor={colors.ripple} onPress={onConfirm} />
       </View>
       <SectionList
-        style={{ flex: 1 }}
+        style={styles.fill}
         sections={sections}
         keyExtractor={item => item.key}
         stickySectionHeadersEnabled
@@ -89,7 +93,7 @@ export const LlmPostPicker: React.FC<Props> = props => {
         onScroll={handleScroll}
         scrollEventThrottle={32}
         renderSectionHeader={({ section }) => (
-          <View style={{ height: HEADER_HEIGHT, justifyContent: 'center', backgroundColor: colors.background, paddingHorizontal: blocks.medium }}>
+          <View style={[styles.sectionHeader, { backgroundColor: colors.background, paddingHorizontal: blocks.medium }]}>
             <Text style={{ color: colors.faded, fontSize: fontSizes.small }}>{section.title}</Text>
           </View>
         )}

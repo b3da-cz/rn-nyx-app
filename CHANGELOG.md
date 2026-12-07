@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.11
+- přesun pevných stylů výběru a náhledu příspěvků pro asistenta
+
 ## 0.41.10
 - přesun pevných stylů dialogů pro výběr modelu, systémový prompt a šablony asistenta
 

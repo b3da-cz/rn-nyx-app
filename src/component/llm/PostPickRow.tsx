@@ -4,10 +4,7 @@ import { Text, TouchableRipple } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/Feather'
 import { llmPostClock, llmPostExcerpt, textReachesEnd } from '../../lib'
 import { UserIconComponent } from '../UserIconComponent'
-
-export const ROW_HEIGHT = 32
-const ICON_W = 18
-const ICON_H = 22
+import { postPickAvatar, postPickRowStyles as styles } from './llmPostPickerStyles'
 
 type Props = {
   post: any
@@ -39,30 +36,23 @@ export const PostPickRow: React.FC<Props> = ({
   const boxWidth = useRef(0)
   const lineRef = useRef<{ text: string; width: number } | null>(null)
   const [pipeBeforeTime, setPipeBeforeTime] = useState(false)
+  const rowColors = {
+    backgroundColor: selected ? colors.primary : colors.background,
+    borderBottomColor: colors.border,
+  }
 
   if (emptyShell) {
     return (
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          height: ROW_HEIGHT,
-          backgroundColor: selected ? colors.primary : colors.background,
-          borderBottomWidth: 1,
-          borderBottomColor: colors.border,
-        }}>
-        <Pressable style={{ flex: 1, height: ROW_HEIGHT }} onPress={onRange}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: blocks.medium, height: ROW_HEIGHT }}>
-            <View style={{ width: ICON_W, height: ICON_H, marginRight: 8 }} />
-            <Text numberOfLines={1} style={{ flexShrink: 1, color: colors.faded, fontSize: fontSizes.small }}>
+      <View style={[styles.row, rowColors]}>
+        <Pressable style={styles.placeholderButton} onPress={onRange}>
+          <View style={[styles.placeholderContent, { paddingLeft: blocks.medium }]}>
+            <View style={postPickAvatar} />
+            <Text numberOfLines={1} style={[styles.authorLabel, { color: colors.faded, fontSize: fontSizes.small }]}>
               {'…'}
             </Text>
           </View>
         </Pressable>
-        <Pressable
-          style={{ width: 36, height: ROW_HEIGHT, alignItems: 'center', justifyContent: 'center', zIndex: 2 }}
-          hitSlop={4}
-          onPress={onToggle}>
+        <Pressable style={styles.selectionButton} hitSlop={4} onPress={onToggle}>
           <Icon name={selected ? 'check-square' : 'square'} size={fontSizes.p} color={colors.text} />
         </Pressable>
       </View>
@@ -90,26 +80,18 @@ export const PostPickRow: React.FC<Props> = ({
   }
 
   return (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        height: ROW_HEIGHT,
-        backgroundColor: selected ? colors.primary : colors.background,
-        borderBottomWidth: 1,
-        borderBottomColor: colors.border,
-      }}>
+    <View style={[styles.row, rowColors]}>
       <TouchableRipple
-        style={{ flexShrink: 1, maxWidth: '55%', height: ROW_HEIGHT, justifyContent: 'center' }}
+        style={styles.authorButton}
         rippleColor={colors.ripple}
         onPress={() => onPreview({ discussionId: post?.discussion_id || discussionId, postId: postKey, initialPost: post })}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: blocks.medium }}>
+        <View style={[styles.authorContent, { paddingLeft: blocks.medium }]}>
           {post?.username ? (
-            <UserIconComponent username={post.username} width={ICON_W} height={ICON_H} marginRight={8} />
+            <UserIconComponent username={post.username} {...postPickAvatar} />
           ) : (
-            <View style={{ width: ICON_W, height: ICON_H, marginRight: 8 }} />
+            <View style={postPickAvatar} />
           )}
-          <Text numberOfLines={1} style={{ flexShrink: 1, color: colors.text, fontSize: fontSizes.small }}>
+          <Text numberOfLines={1} style={[styles.authorLabel, { color: colors.text, fontSize: fontSizes.small }]}>
             {username}
           </Text>
         </View>
@@ -118,7 +100,7 @@ export const PostPickRow: React.FC<Props> = ({
         <Text style={{ color: selected ? colors.text : colors.faded, fontSize: fontSizes.small }}>{' | '}</Text>
       )}
       <TouchableRipple
-        style={{ flex: 1, minWidth: 0, height: ROW_HEIGHT, justifyContent: 'center' }}
+        style={styles.excerptButton}
         rippleColor={colors.ripple}
         onPress={onRange}>
         <View onLayout={event => onExcerptLayout(event.nativeEvent.layout.width)}>
@@ -131,15 +113,12 @@ export const PostPickRow: React.FC<Props> = ({
           </Text>
         </View>
       </TouchableRipple>
-      <TouchableRipple style={{ flexShrink: 0, height: ROW_HEIGHT, justifyContent: 'center' }} rippleColor={colors.ripple} onPress={onRange}>
+      <TouchableRipple style={styles.timeButton} rippleColor={colors.ripple} onPress={onRange}>
         <Text style={{ color: selected ? colors.text : colors.faded, fontSize: fontSizes.small, marginRight: blocks.small }}>
           {`${pipeBeforeTime ? ' | ' : ''}${clock}`}
         </Text>
       </TouchableRipple>
-      <Pressable
-        style={{ width: 36, height: ROW_HEIGHT, alignItems: 'center', justifyContent: 'center', zIndex: 2 }}
-        hitSlop={4}
-        onPress={onToggle}>
+      <Pressable style={styles.selectionButton} hitSlop={4} onPress={onToggle}>
         <Icon name={selected ? 'check-square' : 'square'} size={fontSizes.p} color={colors.text} />
       </Pressable>
     </View>

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { ActivityIndicator, Pressable, ScrollView, useWindowDimensions, View } from 'react-native'
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { Text } from 'react-native-paper'
 import { PostComponent } from '../PostComponent'
 import {
@@ -14,6 +14,7 @@ import {
 import { selectSettings } from '../../store/settings'
 import { useAppSelector } from '../../store/hooks'
 import { useSessionClient } from '../../lib/SessionClientContext'
+import { llmPostPreviewStyles as styles } from './llmPostPickerStyles'
 
 type Props = {
   discussionId: number | string
@@ -108,18 +109,18 @@ export const LlmPostPreview: React.FC<Props> = ({
     onOpenImages(images, imgIndex)
   }
 
+  const panelHeight = { maxHeight: height * 0.86 }
+
   return (
-    <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 8, justifyContent: 'center' }}>
-      <Pressable style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.backdrop }} onPress={onClose} />
+    <View style={[StyleSheet.absoluteFill, styles.overlay]}>
+      <Pressable style={[StyleSheet.absoluteFill, { backgroundColor: colors.backdrop }]} onPress={onClose} />
       <View
-        style={{
-          marginHorizontal: blocks.medium,
-          maxHeight: height * 0.86,
-          backgroundColor: colors.background,
-          borderWidth: 1,
-          borderColor: colors.border,
-        }}>
-        <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: height * 0.86 }}>
+        style={[
+          styles.panel,
+          panelHeight,
+          { marginHorizontal: blocks.medium, backgroundColor: colors.background, borderColor: colors.border },
+        ]}>
+        <ScrollView keyboardShouldPersistTaps="handled" style={panelHeight}>
           {loading && <ActivityIndicator color={colors.primary} style={{ margin: blocks.large }} />}
           {!!error && (
             <Text style={{ color: colors.error, fontSize: fontSizes.p, padding: blocks.medium }}>{error}</Text>
