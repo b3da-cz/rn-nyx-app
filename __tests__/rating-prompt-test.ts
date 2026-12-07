@@ -1,113 +1,107 @@
+import AsyncStorage from '@react-native-async-storage/async-storage'
+import { getFirstInstallTime } from 'react-native-device-info'
 import {
+  checkAndRecordRatingPrompt,
   FOURTEEN_DAYS_MS,
+  recordRatingPromptAction,
   SEVEN_DAYS_MS,
   SIX_WEEKS_MS,
   shouldShowPrompt,
-  type RatingPromptState,
 } from '../src/lib/ratingPrompt'
+import { Storage } from '../src/lib/Storage'
+import { clearAccountStorage } from '../src/settings/persistence'
 
-describe('ratingPrompt logic', () => {
-  const currentVersion = 75
-  const baseTime = 1700000000000
+jest.mock('react-native-device-info', () => ({
+  getFirstInstallTime: jest.fn(),
+}))
 
-  describe('fresh install', () => {
-    const freshState: RatingPromptState = {
-      installedAt: baseTime,
-      isFreshInstall: true,
-    }
+const installedAt = 1700000000000
+const firstPromptAt = installedAt + SEVEN_DAYS_MS
 
-    it('does not show on day 0', () => {
-      expect(shouldShowPrompt(freshState, currentVersion, baseTime)).toBe(false)
-    })
-
-    it('does not show on day 3 or 6', () => {
-      const day3 = baseTime + 3 * 24 * 60 * 60 * 1000
-      const day6 = baseTime + 6 * 24 * 60 * 60 * 1000
-      expect(shouldShowPrompt(freshState, currentVersion, day3)).toBe(false)
-      expect(shouldShowPrompt(freshState, currentVersion, day6)).toBe(false)
-    })
-
-    it('shows after 7 days', () => {
-      const day7 = baseTime + SEVEN_DAYS_MS
-      expect(shouldShowPrompt(freshState, currentVersion, day7)).toBe(true)
-    })
-  })
-
-  describe('existing user update', () => {
-    const existingUserState: RatingPromptState = {
-      installedAt: baseTime,
-      isFreshInstall: false,
-    }
-
-    it('shows immediately on update', () => {
-      expect(shouldShowPrompt(existingUserState, currentVersion, baseTime)).toBe(true)
-    })
-  })
-
-  describe('after user tapped Google Play (gplay)', () => {
-    const gplayState: RatingPromptState = {
-      installedAt: baseTime - SEVEN_DAYS_MS,
-      isFreshInstall: false,
-      lastAction: 'gplay',
-      lastPromptedAt: baseTime,
-      lastPromptedVersion: currentVersion,
-    }
-
-    it('does not show before 6 weeks', () => {
-      const fiveWeeks = baseTime + 5 * 7 * 24 * 60 * 60 * 1000
-      expect(shouldShowPrompt(gplayState, currentVersion, fiveWeeks)).toBe(false)
-    })
-
-    it('shows again after 6 weeks', () => {
-      const sixWeeks = baseTime + SIX_WEEKS_MS
-      expect(shouldShowPrompt(gplayState, currentVersion, sixWeeks)).toBe(true)
-    })
-  })
-
-  describe('after user tapped later', () => {
-    const laterState: RatingPromptState = {
-      installedAt: baseTime - SEVEN_DAYS_MS,
-      isFreshInstall: false,
-      lastAction: 'later',
-      lastPromptedAt: baseTime,
-      lastPromptedVersion: currentVersion,
-    }
-
-    it('does not show before 14 days on same version', () => {
-      const day10 = baseTime + 10 * 24 * 60 * 60 * 1000
-      expect(shouldShowPrompt(laterState, currentVersion, day10)).toBe(false)
-    })
-
-    it('shows after 14 days on same version', () => {
-      const day14 = baseTime + FOURTEEN_DAYS_MS
-      expect(shouldShowPrompt(laterState, currentVersion, day14)).toBe(true)
-    })
-
-    it('shows immediately if app updated to new version even after 1 day', () => {
-      const day1 = baseTime + 1 * 24 * 60 * 60 * 1000
-      const newVersion = currentVersion + 1
-      expect(shouldShowPrompt(laterState, newVersion, day1)).toBe(true)
-    })
-  })
-
-  describe('after user tapped support', () => {
-    const supportState: RatingPromptState = {
-      installedAt: baseTime - SEVEN_DAYS_MS,
-      isFreshInstall: false,
-      lastAction: 'support',
-      lastPromptedAt: baseTime,
-      lastPromptedVersion: currentVersion,
-    }
-
-    it('does not show before 6 weeks', () => {
-      const fiveWeeks = baseTime + 5 * 7 * 24 * 60 * 60 * 1000
-      expect(shouldShowPrompt(supportState, currentVersion, fiveWeeks)).toBe(false)
-    })
-
-    it('shows again after 6 weeks', () => {
-      const sixWeeks = baseTime + SIX_WEEKS_MS
-      expect(shouldShowPrompt(supportState, currentVersion, sixWeeks)).toBe(true)
-    })
-  })
+beforeEach(async () => {
+  await Storage.removeAll()
+  jest.mocked(getFirstInstallTime).mockReset().mockResolvedValue(installedAt)
 })
 
+it('waits seven days from the OS install date even when the first check is after login', async () => {
+  expect(await checkAndRecordRatingPrompt(firstPromptAt - 1)).toBe(false)
+  expect(await Storage.getRatingPrompt()).toEqual({ installedAt })
+  expect(await checkAndRecordRatingPrompt(firstPromptAt)).toBe(true)
+})
+
+it('uses the original install date on a late first launch', async () => {
+  expect(await checkAndRecordRatingPrompt(firstPromptAt + 1)).toBe(true)
+  expect(await Storage.getRatingPrompt()).toMatchObject({ installedAt })
+})
+
+it('keeps the first recorded timestamp when the native install date is unavailable', async () => {
+  jest.mocked(getFirstInstallTime).mockRejectedValueOnce(new Error('Unavailable'))
+  expect(await checkAndRecordRatingPrompt(installedAt)).toBe(false)
+  expect(await checkAndRecordRatingPrompt(firstPromptAt - 1)).toBe(false)
+  expect(await checkAndRecordRatingPrompt(firstPromptAt)).toBe(true)
+  expect(getFirstInstallTime).toHaveBeenCalledTimes(1)
+})
+
+it('applies the initial delay to an existing record created before the first prompt', async () => {
+  const legacyState = { installedAt, isFreshInstall: false }
+  await Storage.setRatingPrompt(legacyState)
+  expect(await checkAndRecordRatingPrompt(firstPromptAt - 1)).toBe(false)
+  expect(await checkAndRecordRatingPrompt(firstPromptAt)).toBe(true)
+})
+
+it('ignores a prior build number and keeps the original later deadline across updates', async () => {
+  const legacyState = {
+    installedAt,
+    isFreshInstall: false,
+    lastPromptedAt: firstPromptAt,
+    lastPromptedVersion: 1,
+    lastAction: 'later' as const,
+  }
+  await Storage.setRatingPrompt(legacyState)
+  expect(await checkAndRecordRatingPrompt(firstPromptAt + SEVEN_DAYS_MS)).toBe(false)
+  expect(await checkAndRecordRatingPrompt(firstPromptAt + FOURTEEN_DAYS_MS - 1)).toBe(false)
+  expect(await Storage.getRatingPrompt()).toEqual(legacyState)
+  expect(await checkAndRecordRatingPrompt(firstPromptAt + FOURTEEN_DAYS_MS)).toBe(true)
+  expect(getFirstInstallTime).not.toHaveBeenCalled()
+})
+
+it.each(['later', 'gplay', 'support'] as const)('starts the repeat interval when the user chooses %s', async action => {
+  await checkAndRecordRatingPrompt(firstPromptAt)
+  const actionAt = firstPromptAt + 1000
+  await recordRatingPromptAction(action, actionAt)
+  const interval = action === 'later' ? FOURTEEN_DAYS_MS : SIX_WEEKS_MS
+  const state = await Storage.getRatingPrompt()
+  expect(shouldShowPrompt(state, actionAt + interval - 1)).toBe(false)
+  expect(shouldShowPrompt(state, actionAt + interval)).toBe(true)
+})
+
+it('starts a later interval as soon as the prompt opens, even if the app closes without an action', async () => {
+  const results = await Promise.all([
+    checkAndRecordRatingPrompt(firstPromptAt),
+    checkAndRecordRatingPrompt(firstPromptAt),
+  ])
+  expect(results).toEqual([true, false])
+  expect(await checkAndRecordRatingPrompt(firstPromptAt + 1)).toBe(false)
+  expect(await checkAndRecordRatingPrompt(firstPromptAt + FOURTEEN_DAYS_MS)).toBe(true)
+})
+
+it('retains the rating schedule through account cleanup', async () => {
+  await Storage.setAuth({ username: 'test' })
+  await recordRatingPromptAction('support', firstPromptAt)
+  const previous = await Storage.getRatingPrompt()
+  await clearAccountStorage()
+  expect(await Storage.getAuth()).toBeNull()
+  expect(await Storage.getRatingPrompt()).toEqual(previous)
+  expect(await checkAndRecordRatingPrompt(firstPromptAt + FOURTEEN_DAYS_MS)).toBe(false)
+  expect(await checkAndRecordRatingPrompt(firstPromptAt + SIX_WEEKS_MS)).toBe(true)
+})
+
+it('retains the legacy AsyncStorage schedule while removing legacy account data', async () => {
+  const legacyState = { installedAt, lastPromptedAt: firstPromptAt, lastAction: 'later' }
+  await AsyncStorage.setItem('ratingPrompt', JSON.stringify(legacyState))
+  await AsyncStorage.setItem('auth', JSON.stringify({ username: 'test' }))
+  await clearAccountStorage()
+  expect(await AsyncStorage.getItem('auth')).toBeNull()
+  expect(await Storage.getRatingPrompt()).toEqual(legacyState)
+  expect(await checkAndRecordRatingPrompt(firstPromptAt + SEVEN_DAYS_MS)).toBe(false)
+})

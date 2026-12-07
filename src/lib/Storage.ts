@@ -2,6 +2,7 @@ import { createMMKV, MMKV } from 'react-native-mmkv'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import type { MessageDraftStore } from './messageDrafts'
 import type { LocalLastReadStore } from './localLastRead'
+import type { RatingPromptState } from './ratingPrompt'
 
 let mmkvInstance: MMKV | null = null
 try {
@@ -179,9 +180,9 @@ const getLlmPromptTemplates = async () => (await get(StorageKeys.llmPromptTempla
 
 const setLlmPromptTemplates = async templates => set(StorageKeys.llmPromptTemplates, templates)
 
-const getRatingPrompt = async () => get(StorageKeys.ratingPrompt)
+const getRatingPrompt = async (): Promise<RatingPromptState | null> => get(StorageKeys.ratingPrompt, true)
 
-const setRatingPrompt = async state => set(StorageKeys.ratingPrompt, state)
+const setRatingPrompt = async (state: RatingPromptState) => set(StorageKeys.ratingPrompt, state, true)
 
 const getSupportPurchases = async (): Promise<Record<string, number>> => (await get(StorageKeys.supportPurchases)) || {}
 
@@ -507,8 +508,19 @@ const setLlmClubDateFilter = async (
   await set(StorageKeys.llmClubDateFilters, store)
 }
 
-const removeAll = async () => {
+const removeAll = async ({ preserveRatingPrompt = false } = {}) => {
   lastSavedClubMap.clear()
+  if (preserveRatingPrompt) {
+    await migrationPromise
+    const isAccountKey = (key: string) => key !== StorageKeys.ratingPrompt
+    for (const key of mmkvInstance?.getAllKeys().filter(isAccountKey) || []) {
+      mmkvInstance?.remove(key)
+    }
+    await AsyncStorage.getAllKeys()
+      .then(keys => AsyncStorage.multiRemove(keys.filter(isAccountKey)))
+      .catch(() => {})
+    return
+  }
   if (mmkvInstance) {
     mmkvInstance.clearAll()
   }

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Alert, ScrollView, View } from 'react-native'
+import { Alert, ScrollView, StyleSheet, View } from 'react-native'
 import { ActivityIndicator, Text, TouchableRipple } from 'react-native-paper'
 import { RNNotificationBanner } from 'react-native-notification-banner'
 import { FoodPictogramComponent, SectionHeaderComponent } from '../component'
@@ -74,9 +74,9 @@ export const SupportView = () => {
   const btnTextColor = theme.dark ? '#000' : '#fff'
 
   return (
-    <ScrollView style={{ backgroundColor: colors.background, flex: 1 }}>
+    <ScrollView style={[styles.screen, { backgroundColor: colors.background }]}>
       <SectionHeaderComponent title={t('support.title') || 'Podpora vývoje'} backgroundColor={colors.surface} />
-      <Text style={{ padding: blocks.medium, color: colors.text, fontSize: fontSizes.p, lineHeight: 22 }}>
+      <Text style={[styles.description, { padding: blocks.medium, color: colors.text, fontSize: fontSizes.p }]}>
         {t('support.description')}
       </Text>
       <View style={{ marginBottom: blocks.large }}>
@@ -99,32 +99,24 @@ export const SupportView = () => {
                 paddingHorizontal: blocks.medium,
                 paddingVertical: blocks.medium,
               }}>
-              <View style={[Styling.groups.flexRowSpbCentered, { minHeight: 44 }]}>
-                <View style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center', marginRight: blocks.medium }}>
+              <View style={[Styling.groups.flexRowSpbCentered, styles.productRow]}>
+                <View style={[styles.productIcon, { marginRight: blocks.medium }]}>
                   <FoodPictogramComponent name={product.icon} color={colors.primary} size={26} />
                 </View>
-                <View style={{ flex: 1, marginRight: blocks.medium }}>
-                  <Text numberOfLines={1} style={{ fontSize: fontSizes.p, fontWeight: '700', color: colors.text }}>
+                <View style={[styles.productDetails, { marginRight: blocks.medium }]}>
+                  <Text numberOfLines={1} style={[styles.productName, { fontSize: fontSizes.p, color: colors.text }]}>
                     {t(product.titleKey) || product.id}
                   </Text>
-                  <Text numberOfLines={1} style={{ fontSize: fontSizes.small, color: colors.faded, marginTop: 2 }}>
+                  <Text numberOfLines={1} style={[styles.productDescription, { fontSize: fontSizes.small, color: colors.faded }]}>
                     {t(product.descKey)}
                   </Text>
                 </View>
                 <View
-                  style={{
-                    paddingHorizontal: blocks.medium,
-                    height: 32,
-                    borderRadius: 0,
-                    backgroundColor: colors.primary,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    minWidth: 74,
-                  }}>
+                  style={[styles.priceButton, { paddingHorizontal: blocks.medium, backgroundColor: colors.primary }]}>
                   {isBuying ? (
                     <ActivityIndicator size={16} color={btnTextColor} />
                   ) : (
-                    <Text style={{ fontSize: fontSizes.small, fontWeight: 'bold', color: btnTextColor }}>
+                    <Text style={[styles.price, { fontSize: fontSizes.small, color: btnTextColor }]}>
                       {price}
                     </Text>
                   )}
@@ -137,3 +129,15 @@ export const SupportView = () => {
     </ScrollView>
   )
 }
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  description: { lineHeight: 22 },
+  productRow: { minHeight: 44 },
+  productIcon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  productDetails: { flex: 1 },
+  productName: { fontWeight: '700' },
+  productDescription: { marginTop: 2 },
+  priceButton: { height: 32, borderRadius: 0, alignItems: 'center', justifyContent: 'center', minWidth: 74 },
+  price: { fontWeight: 'bold' },
+})

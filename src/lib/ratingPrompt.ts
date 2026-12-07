@@ -1,12 +1,12 @@
+import { getFirstInstallTime } from 'react-native-device-info'
+import { runSettingsOperation } from '../settings/persistence'
 import { Storage } from './Storage'
 
 export type RatingAction = 'gplay' | 'later' | 'support'
 
 export type RatingPromptState = {
   installedAt: number
-  isFreshInstall: boolean
   lastPromptedAt?: number
-  lastPromptedVersion?: number
   lastAction?: RatingAction
 }
 
@@ -16,56 +16,50 @@ export const SIX_WEEKS_MS = 42 * 24 * 60 * 60 * 1000
 
 export const shouldShowPrompt = (
   state: RatingPromptState | null,
-  currentVersion: number,
   now: number = Date.now(),
 ): boolean => {
   if (!state) {
     return false
   }
-  if (!state.lastPromptedAt) {
-    if (state.isFreshInstall) {
-      return now - state.installedAt >= SEVEN_DAYS_MS
-    }
-    return true
+  if (state.lastPromptedAt == null) {
+    return now - state.installedAt >= SEVEN_DAYS_MS
   }
   if (state.lastAction === 'gplay' || state.lastAction === 'support') {
     return now - state.lastPromptedAt >= SIX_WEEKS_MS
   }
-  if (state.lastAction === 'later') {
-    const isNewVersion = currentVersion > (state.lastPromptedVersion || 0)
-    const isFourteenDaysPassed = now - state.lastPromptedAt >= FOURTEEN_DAYS_MS
-    return isNewVersion || isFourteenDaysPassed
-  }
-  return false
+  return now - state.lastPromptedAt >= FOURTEEN_DAYS_MS
 }
 
-export const checkAndRecordAppStart = async (
-  currentVersion: number,
-  hasExistingAuth: boolean,
-  now: number = Date.now(),
-): Promise<boolean> => {
-  let state: RatingPromptState | null = await Storage.getRatingPrompt()
-  if (!state) {
-    state = {
-      installedAt: now,
-      isFreshInstall: !hasExistingAuth,
-    }
-    await Storage.setRatingPrompt(state)
+async function getOrCreateRatingPromptState(now: number): Promise<RatingPromptState> {
+  const savedState = await Storage.getRatingPrompt()
+  if (savedState) {
+    return savedState
   }
-  return shouldShowPrompt(state, currentVersion, now)
-}
-
-export const recordRatingPromptAction = async (
-  action: RatingAction,
-  currentVersion: number,
-  now: number = Date.now(),
-): Promise<void> => {
-  const state: RatingPromptState = (await Storage.getRatingPrompt()) || {
-    installedAt: now,
-    isFreshInstall: false,
-  }
-  state.lastAction = action
-  state.lastPromptedAt = now
-  state.lastPromptedVersion = currentVersion
+  const firstInstallTime = await getFirstInstallTime().catch(() => -1)
+  const installedAt = Number.isFinite(firstInstallTime) && firstInstallTime > 0 && firstInstallTime <= now
+    ? firstInstallTime
+    : now
+  const state = { installedAt }
   await Storage.setRatingPrompt(state)
+  return state
 }
+
+export const checkAndRecordRatingPrompt = (now: number = Date.now()): Promise<boolean> =>
+  runSettingsOperation(async () => {
+    const state = await getOrCreateRatingPromptState(now)
+    if (!shouldShowPrompt(state, now)) {
+      return false
+    }
+    // Exiting the app with the prompt still open counts as postponing it.
+    await Storage.setRatingPrompt({ ...state, lastPromptedAt: now, lastAction: 'later' })
+    return true
+  })
+
+export const recordRatingPromptAction = (
+  action: RatingAction,
+  now: number = Date.now(),
+): Promise<void> =>
+  runSettingsOperation(async () => {
+    const state = await getOrCreateRatingPromptState(now)
+    await Storage.setRatingPrompt({ ...state, lastAction: action, lastPromptedAt: now })
+  })

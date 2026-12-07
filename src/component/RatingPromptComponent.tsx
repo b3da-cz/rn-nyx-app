@@ -1,25 +1,23 @@
 import React, { useEffect, useState } from 'react'
-import { Linking, View } from 'react-native'
+import { AppState, Linking, StyleSheet, View } from 'react-native'
 import { Dialog, Portal, Text } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/Feather'
 import { ButtonComponent } from './ButtonComponent'
 import {
-  checkAndRecordAppStart,
+  checkAndRecordRatingPrompt,
   recordRatingPromptAction,
   navigationRef,
   Styling,
   t,
   useTheme,
+  type RatingAction,
 } from '../lib'
-import { useSessionClient } from '../lib/SessionClientContext'
-import { buildVersion } from '../../package.json'
 
 const PLAY_STORE_URL = 'market://details?id=net.b3da.nnn'
 const PLAY_STORE_WEB_URL = 'https://play.google.com/store/apps/details?id=net.b3da.nnn'
 
 export const RatingPromptComponent = () => {
   const theme = useTheme()
-  const hasExistingAuth = !!useSessionClient()?.api.getAuth().username
   const [isVisible, setIsVisible] = useState(false)
   const {
     colors,
@@ -28,33 +26,45 @@ export const RatingPromptComponent = () => {
   } = theme
 
   useEffect(() => {
+    if (isVisible) return
     let active = true
     let timer: ReturnType<typeof setTimeout> | undefined
-    checkAndRecordAppStart(buildVersion, hasExistingAuth).then(shouldShow => {
-      if (active && shouldShow) timer = setTimeout(() => setIsVisible(true), 700)
-    }).catch(error => console.warn(error))
+    const scheduleCheck = () => {
+      if (timer) clearTimeout(timer)
+      timer = setTimeout(() => {
+        if (AppState.currentState && AppState.currentState !== 'active') return
+        void checkAndRecordRatingPrompt().then(shouldShow => {
+          if (active && shouldShow) setIsVisible(true)
+        }).catch(error => console.warn(error))
+      }, 700)
+    }
+    scheduleCheck()
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') scheduleCheck()
+    })
     return () => {
       active = false
       if (timer) clearTimeout(timer)
+      subscription.remove()
     }
-  }, [hasExistingAuth])
+  }, [isVisible])
+
+  const closeWithAction = async (action: RatingAction) => {
+    setIsVisible(false)
+    await recordRatingPromptAction(action).catch(error => console.warn(error))
+  }
 
   const handleRate = async () => {
-    setIsVisible(false)
-    await recordRatingPromptAction('gplay', buildVersion)
+    await closeWithAction('gplay')
     Linking.openURL(PLAY_STORE_URL).catch(() => Linking.openURL(PLAY_STORE_WEB_URL).catch(() => null))
   }
 
   const handleSupport = async () => {
-    setIsVisible(false)
-    await recordRatingPromptAction('support', buildVersion)
+    await closeWithAction('support')
     if (navigationRef.isReady()) navigationRef.navigate('support')
   }
 
-  const handleLater = async () => {
-    setIsVisible(false)
-    await recordRatingPromptAction('later', buildVersion)
-  }
+  const handleLater = () => closeWithAction('later')
 
   if (!isVisible) return null
 
@@ -76,22 +86,17 @@ export const RatingPromptComponent = () => {
             { paddingHorizontal: blocks.large, paddingTop: blocks.large, paddingBottom: blocks.small },
           ]}>
           <Icon name={'star'} size={fontSizes.h1} color={colors.primary} style={{ marginRight: blocks.medium }} />
-          <Text style={{ fontSize: fontSizes.h3, fontWeight: '700', color: colors.text, flex: 1 }}>
+          <Text style={[styles.title, { fontSize: fontSizes.h3, color: colors.text }]}>
             {t('ratingPrompt.title')}
           </Text>
         </View>
         <Dialog.Content style={{ paddingHorizontal: blocks.large, paddingBottom: blocks.medium }}>
-          <Text style={{ fontSize: fontSizes.p, color: colors.text, lineHeight: 22, opacity: 0.9 }}>
+          <Text style={[styles.message, { fontSize: fontSizes.p, color: colors.text }]}>
             {t('ratingPrompt.message')}
           </Text>
         </Dialog.Content>
         <Dialog.Actions
-          style={{
-            flexDirection: 'column',
-            alignItems: 'stretch',
-            paddingHorizontal: blocks.large,
-            paddingBottom: blocks.medium,
-          }}>
+          style={[styles.actions, { paddingHorizontal: blocks.large, paddingBottom: blocks.medium }]}>
           <ButtonComponent
             label={t('ratingPrompt.rate')}
             icon={'external-link'}
@@ -131,3 +136,9 @@ export const RatingPromptComponent = () => {
     </Portal>
   )
 }
+
+const styles = StyleSheet.create({
+  title: { fontWeight: '700', flex: 1 },
+  message: { lineHeight: 22, opacity: 0.9 },
+  actions: { flexDirection: 'column', alignItems: 'stretch' },
+})

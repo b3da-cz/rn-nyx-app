@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.41.5
+- výzva k hodnocení se poprvé zobrazí po 7 dnech od instalace a dodržuje původní interval i po aktualizaci nebo odhlášení
+- přesun pevných stylů výzvy k hodnocení a obrazovky podpory
+
 ## 0.41.4
 - přesun pevných stylů filtru událostí a ovládacích prvků knihovny asistenta
 

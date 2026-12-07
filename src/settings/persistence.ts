@@ -21,5 +21,5 @@ export function runSettingsOperation<T>(operation: () => Promise<T>): Promise<T>
 export function clearAccountStorage() {
   generation += 1
   credentials = {}
-  return runSettingsOperation(() => Storage.removeAll())
+  return runSettingsOperation(() => Storage.removeAll({ preserveRatingPrompt: true }))
 }
