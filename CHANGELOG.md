@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.7
+- sjednocení pevných stylů seznamů pošty, vyhledávání, posledních příspěvků, oznámení a upomínek
+
 ## 0.41.6
 - přesun pevných stylů detailu hodnocení, oznámení, avatarů a uživatelských řádků
 

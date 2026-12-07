@@ -13,6 +13,7 @@ import { selectPostList, selectSearchQuery } from '../store/postLists'
 import { selectSettings } from '../store/settings'
 import { useSessionClient } from '../lib/SessionClientContext'
 import { useTheme } from '../lib/Theme'
+import { listScreenStyles } from './listScreenStyles'
 
 type Props = {
   onNavigation: (target: { discussionId: number; postId?: number }) => void
@@ -43,7 +44,7 @@ export function SearchView({ onNavigation, onUserSelected, navigation }: Props) 
   const showProgress = progressMode !== 'off' && result.isFetching
   const loadActive = showProgress && result.progress.steps.length > 0
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+    <View style={[listScreenStyles.fill, { backgroundColor: theme.colors.background }]}>
       <SearchFieldComponent
         placeholder={`${t('search.do')} ..`}
         onChangeText={searchPhrase => search({ phrase: searchPhrase })}
@@ -62,10 +63,10 @@ export function SearchView({ onNavigation, onUserSelected, navigation }: Props) 
         stickySectionHeadersEnabled={query.kind === 'all'}
         initialNumToRender={30}
         keyExtractor={item => `${item.id || item.username}`}
-        style={{ flex: 1, marginTop: theme.metrics.blocks.small }}
+        style={[listScreenStyles.fill, { marginTop: theme.metrics.blocks.small }]}
         refreshing={result.isFetching && !showProgress}
         onRefresh={() => search()}
-        contentContainerStyle={listEmpty ? { flexGrow: 1 } : undefined}
+        contentContainerStyle={listEmpty ? listScreenStyles.emptyContent : undefined}
         ListEmptyComponent={
           showProgress ? (
             <FetchProgressComponent progress={result.progress} fill detailed={progressMode === 'detailed'} />

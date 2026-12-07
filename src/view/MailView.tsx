@@ -13,6 +13,7 @@ import { loadMail, refreshLatestMail, selectMailConversation } from '../store/ma
 import { selectSettings } from '../store/settings'
 import { useSessionClient } from '../lib/SessionClientContext'
 import { useTheme } from '../lib/Theme'
+import { listScreenStyles } from './listScreenStyles'
 
 type Props = {
   navigation: any
@@ -69,7 +70,7 @@ export function MailView({ navigation, shareId, composeUsername, composeAt }: Pr
   const showProgress = mode !== 'off' && feed.fetching
   const listEmpty = !feed.items.length
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+    <View style={[listScreenStyles.fill, { backgroundColor: theme.colors.background }]}>
       {!!conversations.length && (
         <FormRowSelectComponent
           hasAll
@@ -85,7 +86,7 @@ export function MailView({ navigation, shareId, composeUsername, composeAt }: Pr
         <FetchProgressComponent progress={feed.progress} fill={false} detailed={mode === 'detailed'} />
       )}
       <FlatList
-        style={{ flex: 1 }}
+        style={listScreenStyles.fill}
         data={feed.items}
         extraData={theme}
         keyExtractor={item => String(item.id)}
@@ -93,7 +94,7 @@ export function MailView({ navigation, shareId, composeUsername, composeAt }: Pr
         onRefresh={() => refresh(true)}
         onEndReached={() => { void dispatch(loadMail(nyx, fontSize, { older: true })) }}
         onEndReachedThreshold={0.01}
-        contentContainerStyle={listEmpty ? { flexGrow: 1 } : undefined}
+        contentContainerStyle={listEmpty ? listScreenStyles.emptyContent : undefined}
         ListEmptyComponent={showProgress ? <FetchProgressComponent progress={feed.progress} fill detailed={mode === 'detailed'} /> : null}
         renderItem={({ item }) => (
           <PostComponent

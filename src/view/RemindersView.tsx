@@ -15,6 +15,8 @@ import { loadReminders, removeReminder } from '../store/reminderActions'
 import type { AppDispatch } from '../store/store'
 import { useSessionClient } from '../lib/SessionClientContext'
 import { useTheme } from '../lib/Theme'
+import { listScreenStyles } from './listScreenStyles'
+import { reminderEmptyStyles } from './reminderEmptyStyles'
 
 type TabType = 'mail' | 'discussions' | 'custom'
 type Props = {
@@ -229,7 +231,7 @@ class RemindersContent extends Component<Props, State> {
     const loadActive = showProgress && loadSteps.length > 0 && activeTab !== 'custom'
 
     return (
-      <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <View style={[listScreenStyles.fill, { backgroundColor: colors.background }]}>
         {this.renderTabs()}
 
         {loadActive && !listEmpty && (
@@ -245,37 +247,25 @@ class RemindersContent extends Component<Props, State> {
             data={this.props.customLists}
             keyExtractor={item => item.id}
             extraData={theme}
-            style={{ flex: 1 }}
+            style={listScreenStyles.fill}
             contentContainerStyle={
               listEmpty
-                ? { flexGrow: 1 }
+                ? listScreenStyles.emptyContent
                 : { paddingBottom: (isBottomTabs ? 45 : 0) + 70 }
             }
             ListEmptyComponent={
-              <View
-                style={{
-                  flex: 1,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  paddingHorizontal: 24,
-                }}>
-                <Icon name="bookmark" size={48} color={colors.secondary || '#4dabf7'} style={{ marginBottom: 12 }} />
+              <View style={reminderEmptyStyles.container}>
+                <Icon name="bookmark" size={48} color={colors.secondary || '#4dabf7'} style={reminderEmptyStyles.icon} />
                 <Text
-                  style={{
-                    color: colors.text,
-                    fontSize: fontSizes.h3,
-                    fontWeight: '700',
-                    textAlign: 'center',
-                    marginBottom: 6,
-                  }}>
+                  style={[
+                    reminderEmptyStyles.title,
+                    reminderEmptyStyles.titleWithDescription,
+                    { color: colors.text, fontSize: fontSizes.h3 },
+                  ]}>
                   {t('reminders.customEmpty') || 'Zatím nemáte žádný vlastní seznam'}
                 </Text>
                 <Text
-                  style={{
-                    color: colors.faded || '#888',
-                    fontSize: fontSizes.p,
-                    textAlign: 'center',
-                  }}>
+                  style={[reminderEmptyStyles.description, { color: colors.faded || '#888', fontSize: fontSizes.p }]}>
                   {t('reminders.customEmptyDesc') ||
                     'Klepněte na tlačítko + níže pro vytvoření nového seznamu'}
                 </Text>
@@ -291,8 +281,8 @@ class RemindersContent extends Component<Props, State> {
             initialNumToRender={20}
             refreshing={feed.fetching && !showProgress}
             onRefresh={() => this.getReminders()}
-            style={{ flex: 1 }}
-            contentContainerStyle={listEmpty ? { flexGrow: 1 } : undefined}
+            style={listScreenStyles.fill}
+            contentContainerStyle={listEmpty ? listScreenStyles.emptyContent : undefined}
             ListEmptyComponent={
               showProgress ? (
                 <FetchProgressComponent
@@ -301,21 +291,9 @@ class RemindersContent extends Component<Props, State> {
                   detailed={progressMode === 'detailed'}
                 />
               ) : (
-                <View
-                  style={{
-                    flex: 1,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    paddingHorizontal: 24,
-                  }}>
-                  <Icon name="bell-off" size={48} color={colors.faded || '#888'} style={{ marginBottom: 12 }} />
-                  <Text
-                    style={{
-                      color: colors.text,
-                      fontSize: fontSizes.h3,
-                      fontWeight: '700',
-                      textAlign: 'center',
-                    }}>
+                <View style={reminderEmptyStyles.container}>
+                  <Icon name="bell-off" size={48} color={colors.faded || '#888'} style={reminderEmptyStyles.icon} />
+                  <Text style={[reminderEmptyStyles.title, { color: colors.text, fontSize: fontSizes.h3 }]}>
                     {activeTab === 'mail'
                       ? 'Žádné upomínky v poště'
                       : 'Žádné upomínky v diskuzích'}

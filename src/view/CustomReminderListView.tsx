@@ -1,5 +1,5 @@
 import React from 'react'
-import { FlatList, View } from 'react-native'
+import { FlatList, StyleSheet, View } from 'react-native'
 import { Text } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/Feather'
 import { DoubleTapDeleteButton, PostComponent, StackHeaderComponent } from '../component'
@@ -10,6 +10,8 @@ import { selectCustomLists } from '../store/feeds'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { useSessionClient } from '../lib/SessionClientContext'
 import { useTheme } from '../lib/Theme'
+import { listScreenStyles } from './listScreenStyles'
+import { reminderEmptyStyles } from './reminderEmptyStyles'
 
 export function CustomReminderListView({ navigation, route }: { navigation: any; route: any }) {
   const nyx = useSessionClient()
@@ -34,15 +36,15 @@ export function CustomReminderListView({ navigation, route }: { navigation: any;
   const posts = list?.posts || []
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
+    <View style={[listScreenStyles.fill, { backgroundColor: colors.background }]}>
       <StackHeaderComponent
         navigation={navigation}
         options={{ title }}
         back={{ title: '' }}
         theme={theme}
         right={
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Text style={{ color: colors.faded || '#888', fontSize: fontSizes.small, marginRight: 4 }}>
+          <View style={styles.headerActions}>
+            <Text style={[styles.postCount, { color: colors.faded || '#888', fontSize: fontSizes.small }]}>
               {posts.length} {posts.length === 1 ? 'příspěvek' : posts.length >= 2 && posts.length <= 4 ? 'příspěvky' : 'příspěvků'}
             </Text>
             <DoubleTapDeleteButton
@@ -50,7 +52,7 @@ export function CustomReminderListView({ navigation, route }: { navigation: any;
               iconSize={18}
               iconColor={colors.disabled || '#888'}
               onDelete={() => deleteList()}
-              style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+              style={styles.deleteListButton}
             />
           </View>
         }
@@ -60,33 +62,21 @@ export function CustomReminderListView({ navigation, route }: { navigation: any;
         keyExtractor={item => String(item.id)}
         extraData={theme}
         initialNumToRender={20}
-        style={{ flex: 1 }}
-        contentContainerStyle={posts.length === 0 ? { flexGrow: 1 } : undefined}
+        style={listScreenStyles.fill}
+        contentContainerStyle={posts.length === 0 ? listScreenStyles.emptyContent : undefined}
         ListEmptyComponent={
-          <View
-            style={{
-              flex: 1,
-              alignItems: 'center',
-              justifyContent: 'center',
-              paddingHorizontal: 24,
-            }}>
-            <Icon name="bookmark" size={48} color={colors.secondary || '#4dabf7'} style={{ marginBottom: 12 }} />
+          <View style={reminderEmptyStyles.container}>
+            <Icon name="bookmark" size={48} color={colors.secondary || '#4dabf7'} style={reminderEmptyStyles.icon} />
             <Text
-              style={{
-                color: colors.text,
-                fontSize: fontSizes.h3,
-                fontWeight: '700',
-                textAlign: 'center',
-                marginBottom: 6,
-              }}>
+              style={[
+                reminderEmptyStyles.title,
+                reminderEmptyStyles.titleWithDescription,
+                { color: colors.text, fontSize: fontSizes.h3 },
+              ]}>
               Tento seznam je zatím prázdný
             </Text>
             <Text
-              style={{
-                color: colors.faded || '#888',
-                fontSize: fontSizes.p,
-                textAlign: 'center',
-              }}>
+              style={[reminderEmptyStyles.description, { color: colors.faded || '#888', fontSize: fontSizes.p }]}>
               Příspěvek sem přidáte kliknutím na zvoneček u libovolného příspěvku a výběrem tohoto seznamu.
             </Text>
           </View>
@@ -111,3 +101,9 @@ export function CustomReminderListView({ navigation, route }: { navigation: any;
     </View>
   )
 }
+
+const styles = StyleSheet.create({
+  headerActions: { flexDirection: 'row', alignItems: 'center' },
+  postCount: { marginRight: 4 },
+  deleteListButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+})

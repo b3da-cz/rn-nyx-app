@@ -14,6 +14,7 @@ import { loadNotifications } from '../store/notificationActions'
 import { selectSettings } from '../store/settings'
 import { useSessionClient } from '../lib/SessionClientContext'
 import { useTheme } from '../lib/Theme'
+import { listScreenStyles } from './listScreenStyles'
 
 export function NotificationsView({ navigation }: { navigation: any }) {
   const dispatch = useAppDispatch()
@@ -27,7 +28,7 @@ export function NotificationsView({ navigation }: { navigation: any }) {
   if (!nyx || !theme?.colors) return null
 
   const listEmpty = !feed.items.length
-  const listStyle = [styles.list, { backgroundColor: theme.colors.background }]
+  const listStyle = [listScreenStyles.fill, { backgroundColor: theme.colors.background }]
   const showProgress = progressMode !== 'off' && feed.fetching
   const loadActive = showProgress && feed.progress.steps.length > 0
   const showPost = (discussionId: number, postId: number) => navigation.push('discussion', { discussionId, postId })
@@ -122,7 +123,7 @@ export function NotificationsView({ navigation }: { navigation: any }) {
         keyExtractor={item => `${item.data.id}`}
         refreshing={feed.fetching && !showProgress}
         onRefresh={() => refresh(true)}
-        contentContainerStyle={listEmpty ? styles.emptyList : undefined}
+        contentContainerStyle={listEmpty ? listScreenStyles.emptyContent : undefined}
         ListEmptyComponent={
           showProgress ? (
             <FetchProgressComponent progress={feed.progress} fill detailed={progressMode === 'detailed'} />
@@ -135,9 +136,7 @@ export function NotificationsView({ navigation }: { navigation: any }) {
 }
 
 const styles = StyleSheet.create({
-  list: { flex: 1 },
   replyRow: { flexDirection: 'row' },
   replyLink: { flex: 1, alignItems: 'center', justifyContent: 'center', zIndex: 1 },
   replyPost: { flex: 5 },
-  emptyList: { flexGrow: 1 },
 })

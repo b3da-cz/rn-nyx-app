@@ -12,6 +12,7 @@ import { selectLastPostsFilter, selectPostList } from '../store/postLists'
 import { selectSettings } from '../store/settings'
 import { useSessionClient } from '../lib/SessionClientContext'
 import { useTheme } from '../lib/Theme'
+import { listScreenStyles } from './listScreenStyles'
 
 type Props = {
   navigation: any
@@ -37,8 +38,9 @@ export function LastPostsView({ navigation }: Props) {
   const listEmpty = !result.posts.length
   const showProgress = progressMode !== 'off' && result.isFetching
   const loadActive = showProgress && result.progress.steps.length > 0
+  const listStyle = [listScreenStyles.fill, { backgroundColor: theme.colors.background }]
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+    <View style={listStyle}>
       <RatingFilterBarComponent
         filter={filter}
         onFilter={(minRating, isRatedByFriends, isRatedByMe) => {
@@ -54,8 +56,8 @@ export function LastPostsView({ navigation }: Props) {
         keyExtractor={item => `${item.uuid}`}
         refreshing={result.isFetching && !showProgress}
         onRefresh={() => refresh(true)}
-        style={{ flex: 1, backgroundColor: theme.colors.background }}
-        contentContainerStyle={listEmpty ? { flexGrow: 1 } : undefined}
+        style={listStyle}
+        contentContainerStyle={listEmpty ? listScreenStyles.emptyContent : undefined}
         ListEmptyComponent={
           showProgress ? (
             <FetchProgressComponent progress={result.progress} fill detailed={progressMode === 'detailed'} />
