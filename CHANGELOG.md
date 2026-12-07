@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.18
+- přesun pevných stylů spodní lišty editoru zpráv a rozbalených voleb příloh
+
 ## 0.41.17
 - přesun pevných stylů náhledu sdíleného obsahu a ovládání příloh v editoru zpráv
 

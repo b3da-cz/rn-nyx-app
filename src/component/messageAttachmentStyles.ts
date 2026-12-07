@@ -10,6 +10,5 @@ export const messageAttachmentStyles = StyleSheet.create({
   embedButton: { margin: 0, width: EMBED_CONTROL_SIZE, height: EMBED_CONTROL_SIZE },
   uploadIndicator: { marginRight: 12 },
   addButtonContainer: { position: 'relative' },
-  addButton: { margin: 0 },
   count: { position: 'absolute', top: 0, right: 0, zIndex: 2, elevation: 3, fontSize: 11, lineHeight: 20 },
 })

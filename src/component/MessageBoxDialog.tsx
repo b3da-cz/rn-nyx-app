@@ -51,6 +51,7 @@ import {
 import { useAppSelector } from '../store/hooks'
 import { selectSettings } from '../store/settings'
 import { messageAttachmentStyles as attachmentStyles } from './messageAttachmentStyles'
+import { MESSAGE_BOX_FOOTER_HEIGHT, messageBoxFooterStyles as footerStyles } from './messageBoxFooterStyles'
 
 type Props = {
   dispatch: AppDispatch
@@ -772,8 +773,6 @@ class Composer extends Component<ComposerProps, State> {
     const isAnyMenuVisible = isMenuVisible || isQualityMenuVisible
     // Just enough to keep the icon row above the keys. 72 left a gap of post text.
     const actionRowShift = keyboardVisible ? 42 : 0
-    // Explicit 50px row, about one fifth shorter.
-    const footerHeight = 40
     // Closed keyboard: cap the whole card so a long message cannot push the
     // surface past the icon row into the nav area (that tail grew up to ~80px).
     const dialogMaxHeight = keyboardVisible
@@ -818,7 +817,7 @@ class Composer extends Component<ComposerProps, State> {
               paddingTop: 5,
               paddingBottom: 0,
               flexGrow: 0,
-              maxHeight: dialogMaxHeight - footerHeight,
+              maxHeight: dialogMaxHeight - MESSAGE_BOX_FOOTER_HEIGHT,
             }}
           >
             <ScrollView
@@ -885,30 +884,10 @@ class Composer extends Component<ComposerProps, State> {
           </Dialog.ScrollArea>
 
           <Dialog.Actions
-            style={{
-              height: areDetailsShown ? undefined : footerHeight,
-              flexDirection: 'column',
-              alignItems: 'stretch',
-              justifyContent: 'center',
-              padding: 0,
-              paddingTop: 0,
-              paddingBottom: 0,
-              margin: 0,
-              marginBottom: 0,
-              overflow: 'hidden',
-            }}
-          >
+            style={[footerStyles.actions, { height: areDetailsShown ? undefined : MESSAGE_BOX_FOOTER_HEIGHT }]}>
             {areDetailsShown && (
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  width: '100%',
-                  marginTop: 5,
-                }}
-              >
-                <View style={{ alignItems: 'center' }}>
+              <View style={footerStyles.details}>
+                <View style={footerStyles.imageOptions}>
                   <Text allowFontScaling={false} style={{ fontSize: detailSize, lineHeight: detailLine }}>
                     {t('jpegSize')}
                   </Text>
@@ -1014,21 +993,12 @@ class Composer extends Component<ComposerProps, State> {
                 </View>
               </View>
             )}
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                width: '100%',
-                height: footerHeight,
-                overflow: 'hidden',
-              }}
-            >
+            <View style={footerStyles.toolbar}>
               {!params?.isGitIssue ? (
-                <View style={{ flexDirection: 'row', alignItems: 'center', height: footerHeight, gap: 8 }}>
+                <View style={footerStyles.attachmentActions}>
                   <IconButton
                     icon={'unfold-more-horizontal'}
-                    style={{ margin: 0 }}
+                    style={footerStyles.iconButton}
                     onPress={() => this.toggleDetail(!areDetailsShown)}
                     rippleColor={colors.ripple}
                   />
@@ -1038,7 +1008,7 @@ class Composer extends Component<ComposerProps, State> {
                     <View style={attachmentStyles.addButtonContainer}>
                       <IconButton
                         icon={'file'}
-                        style={attachmentStyles.addButton}
+                        style={footerStyles.iconButton}
                         onPress={() => this.appendFile()}
                         rippleColor={colors.ripple}
                       />
@@ -1055,55 +1025,44 @@ class Composer extends Component<ComposerProps, State> {
                   )}
                 </View>
               ) : (
-                <View style={{ flexDirection: 'row', alignItems: 'center', height: footerHeight }}>
+                <View style={footerStyles.issueLabel}>
                   <Text style={{ fontSize: fontSizes.p }}>Github issue</Text>
                 </View>
               )}
-              <View
-                style={{ height: '70%', width: 1, marginHorizontal: 6, borderLeftWidth: 1, borderColor: colors.disabled }}
-              />
-              <View
-                style={{
-                  flex: 1,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'flex-start',
-                  flexWrap: 'nowrap',
-                  gap: 8,
-                }}
-              >
+              <View style={[footerStyles.divider, { borderColor: colors.disabled }]} />
+              <View style={footerStyles.formattingActions}>
                 <IconButton
                   icon={'link'}
                   size={18}
-                  style={{ margin: 0 }}
+                  style={footerStyles.iconButton}
                   onPress={() => this.addText('<a href=""></a>', true)}
                   rippleColor={colors.ripple}
                 />
                 <IconButton
                   icon={'image'}
                   size={18}
-                  style={{ margin: 0 }}
+                  style={footerStyles.iconButton}
                   onPress={() => this.addText('<img src="" title="" alt="">', true)}
                   rippleColor={colors.ripple}
                 />
                 <IconButton
                   icon={'lock'}
                   size={18}
-                  style={{ margin: 0 }}
+                  style={footerStyles.iconButton}
                   onPress={() => this.addText('<div class="spoiler"></div>', true)}
                   rippleColor={colors.ripple}
                 />
                 <IconButton
                   icon={'format-bold'}
                   size={18}
-                  style={{ margin: 0 }}
+                  style={footerStyles.iconButton}
                   onPress={() => this.addText('<b></b>', true)}
                   rippleColor={colors.ripple}
                 />
                 <IconButton
                   icon={'format-italic'}
                   size={18}
-                  style={{ margin: 0 }}
+                  style={footerStyles.iconButton}
                   onPress={() => this.addText('<i></i>', true)}
                   rippleColor={colors.ripple}
                 />
@@ -1115,7 +1074,7 @@ class Composer extends Component<ComposerProps, State> {
                 {/*  rippleColor={colors.ripple}*/}
                 {/*/>*/}
               </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', marginLeft: 8 }}>
+              <View style={footerStyles.sendAction}>
                 {/*<IconButton icon={'backspace'} size={22} onPress={() => setMessage('')} />*/}
                 {isFetching ? (
                   <ActivityIndicator size="large" color={colors.primary} />
@@ -1123,7 +1082,7 @@ class Composer extends Component<ComposerProps, State> {
                   <IconButton
                     icon={'play'}
                     size={22}
-                    style={{ margin: 0 }}
+                    style={footerStyles.iconButton}
                     color={colors.primary}
                     onPress={() => this.sendMessage()}
                     rippleColor={colors.ripple}
