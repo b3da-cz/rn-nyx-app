@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.23
+- sdílené pevné styly editoru poznámek a formuláře pro vytvoření události
+
 ## 0.41.22
 - přesun pevných stylů obrazovky seznamu událostí a časové osy
 

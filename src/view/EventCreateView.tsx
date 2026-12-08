@@ -4,9 +4,11 @@ import { ProgressBar } from 'react-native-paper'
 import { WebView } from 'react-native-webview'
 import { useFocusEffect } from '@react-navigation/native'
 import { EVENT_CREATE_URL, isNyxBrowserUrl, NYX_KEEP_LOGGED_SCRIPT, useTheme } from '../lib'
+import { webEditorStyles } from './webEditorStyles'
 
 export const EventCreateView = () => {
   const theme = useTheme()
+  const editorStyle = [webEditorStyles.container, { backgroundColor: theme.colors.background }]
   const webRef = useRef<any>(null)
   const canGoBack = useRef(false)
   const [progress, setProgress] = useState(0)
@@ -25,11 +27,11 @@ export const EventCreateView = () => {
   )
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+    <View style={editorStyle}>
       <WebView
         ref={webRef}
         source={{ uri: EVENT_CREATE_URL }}
-        style={{ flex: 1, backgroundColor: theme.colors.background }}
+        style={editorStyle}
         // Default cookie store. incognito would drop the nyx login on every close.
         cacheEnabled={true}
         sharedCookiesEnabled={true}
@@ -61,11 +63,7 @@ export const EventCreateView = () => {
         }}
       />
       {progress > 0 && progress < 1 && (
-        <ProgressBar
-          progress={progress}
-          color={theme.colors.primary}
-          style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 3, zIndex: 1 }}
-        />
+        <ProgressBar progress={progress} color={theme.colors.primary} style={webEditorStyles.progressBar} />
       )}
     </View>
   )
