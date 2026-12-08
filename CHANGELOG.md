@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.61
+- přesun pevných stylů dialogu systémového promptu
+
 ## 0.41.60
 - přesun pevných stylů ovládacích řádků formulářů asistenta
 

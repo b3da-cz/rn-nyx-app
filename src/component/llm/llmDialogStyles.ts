@@ -6,3 +6,10 @@ export const llmDialogStyles = StyleSheet.create({
   backButton: { marginLeft: 10 },
   title: { flex: 1 },
 })
+
+export const llmSystemPromptStyles = StyleSheet.create({
+  helpText: { lineHeight: 18 },
+  linkExample: { marginTop: 2 },
+  promptInput: { minHeight: 180, textAlignVertical: 'top' },
+  actions: { flexDirection: 'row' },
+})

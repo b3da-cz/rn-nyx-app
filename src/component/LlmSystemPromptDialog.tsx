@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react'
-import { KeyboardAvoidingView, Modal, Platform, SafeAreaView, ScrollView, StyleSheet, TextInput, View } from 'react-native'
+import { KeyboardAvoidingView, Modal, Platform, SafeAreaView, ScrollView, TextInput, View } from 'react-native'
 import { IconButton, Text } from 'react-native-paper'
 import { ButtonComponent } from './ButtonComponent'
 import { FormRowToggleComponent } from './FormRowToggleComponent'
 import { DEFAULT_LLM_SYSTEM_PROMPT, t, useTheme } from '../lib'
-import { llmDialogStyles } from './llm/llmDialogStyles'
+import { llmDialogStyles, llmSystemPromptStyles as styles } from './llm/llmDialogStyles'
 
 type Props = {
   isVisible: boolean
@@ -131,10 +131,3 @@ export const LlmSystemPromptDialog: React.FC<Props> = ({
     </Modal>
   )
 }
-
-const styles = StyleSheet.create({
-  helpText: { lineHeight: 18 },
-  linkExample: { marginTop: 2 },
-  promptInput: { minHeight: 180, textAlignVertical: 'top' },
-  actions: { flexDirection: 'row' },
-})
