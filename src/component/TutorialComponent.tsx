@@ -5,6 +5,7 @@ import Swipeable from 'react-native-swipeable-row'
 import Icon from 'react-native-vector-icons/Feather'
 import { ButtonComponent, UserIconComponent } from '../component'
 import { LayoutAnimConf, Styling, t } from '../lib'
+import { tutorialStyles as styles } from './tutorialStyles'
 
 export const TutorialComponent = ({ theme, onConfirm }) => {
   const [isLeftDone, setIsLeftDone] = useState<boolean>(false)
@@ -37,9 +38,10 @@ export const TutorialComponent = ({ theme, onConfirm }) => {
     colors,
     metrics: { blocks, fontSizes },
   } = theme
+  const actionIconStyle = [Styling.groups.squareBtn, Styling.groups.squareBtnBorder, { borderColor: colors.faded }]
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <Text style={{ fontSize: fontSizes.h3, margin: blocks.large }}>{t('actions.swipe')}:</Text>
       <Swipeable
         onSwipeStart={e => {
@@ -69,7 +71,7 @@ export const TutorialComponent = ({ theme, onConfirm }) => {
             <Icon name={'alert-triangle'} size={fontSizes.h2} color={'red'} />
           </View>,
         ]}
-        leftButtonContainerStyle={{ alignItems: 'flex-end' }}
+        leftButtonContainerStyle={styles.leftButtons}
         leftButtonWidth={50}
         rightButtonWidth={50}
         rightButtons={[
@@ -80,24 +82,12 @@ export const TutorialComponent = ({ theme, onConfirm }) => {
             <Icon name={'thumbs-down'} size={fontSizes.h2} color={'red'} />
           </View>,
         ]}
-        rightButtonContainerStyle={{
-          flexDirection: 'column',
-          alignItems: 'flex-start',
-          justifyContent: 'flex-start',
-          flexWrap: 'wrap',
-        }}
+        rightButtonContainerStyle={styles.rightButtons}
         disable={false}
         onRef={ref => (refSwiper.current = ref)}>
-        <View
-          style={{
-            height: 50,
-            backgroundColor: colors.tertiary,
-            flexDirection: 'row',
-            alignItems: 'center',
-            paddingLeft: 5,
-          }}>
+        <View style={[styles.samplePost, { backgroundColor: colors.tertiary }]}>
           <UserIconComponent username={'NYX'} marginRight={10} />
-          <View style={{ justifyContent: 'center' }}>
+          <View style={styles.samplePostText}>
             <Text>Swipe me!</Text>
             <Text style={{ fontSize: fontSizes.small }}>
               {isRightDone ? (isLeftDone ? '<----   /   ---->' : '---->') : '<----'}
@@ -113,17 +103,17 @@ export const TutorialComponent = ({ theme, onConfirm }) => {
         </Text>
       )}
       <ScrollView style={{ backgroundColor: colors.background }}>
-        <View style={{ marginVertical: 10 }} />
+        <View style={styles.actionListSpacer} />
         {isRightDone && (
           <View>
             <View style={Styling.groups.flexRowCentered}>
-              <View style={[Styling.groups.squareBtn, Styling.groups.squareBtnBorder, { borderColor: colors.faded }]}>
+              <View style={actionIconStyle}>
                 <Icon name={'thumbs-up'} size={fontSizes.h2} color={'green'} />
               </View>
               <Text>{t('actions.rateUp')}</Text>
             </View>
             <View style={Styling.groups.flexRowCentered}>
-              <View style={[Styling.groups.squareBtn, Styling.groups.squareBtnBorder, { borderColor: colors.faded }]}>
+              <View style={actionIconStyle}>
                 <Icon name={'thumbs-down'} size={fontSizes.h2} color={'red'} />
               </View>
               <Text>{t('actions.rateDown')}</Text>
@@ -133,37 +123,37 @@ export const TutorialComponent = ({ theme, onConfirm }) => {
         {isLeftDone && (
           <View>
             <View style={Styling.groups.flexRowCentered}>
-              <View style={[Styling.groups.squareBtn, Styling.groups.squareBtnBorder, { borderColor: colors.faded }]}>
+              <View style={actionIconStyle}>
                 <Icon name={'corner-down-right'} size={fontSizes.h2} color={colors.text} />
               </View>
               <Text>{t('actions.reply')}</Text>
             </View>
             <View style={Styling.groups.flexRowCentered}>
-              <View style={[Styling.groups.squareBtn, Styling.groups.squareBtnBorder, { borderColor: colors.faded }]}>
+              <View style={actionIconStyle}>
                 <Icon name={'copy'} size={fontSizes.h2} color={colors.text} />
               </View>
               <Text>{t('actions.copy')}</Text>
             </View>
             <View style={Styling.groups.flexRowCentered}>
-              <View style={[Styling.groups.squareBtn, Styling.groups.squareBtnBorder, { borderColor: colors.faded }]}>
+              <View style={actionIconStyle}>
                 <Icon name={'share'} size={fontSizes.h2} color={colors.text} />
               </View>
               <Text>{t('actions.share')}</Text>
             </View>
             <View style={Styling.groups.flexRowCentered}>
-              <View style={[Styling.groups.squareBtn, Styling.groups.squareBtnBorder, { borderColor: colors.faded }]}>
+              <View style={actionIconStyle}>
                 <Icon name={'bell'} size={fontSizes.h2} color={colors.text} />
               </View>
               <Text>{t('actions.remind')}</Text>
             </View>
             <View style={Styling.groups.flexRowCentered}>
-              <View style={[Styling.groups.squareBtn, Styling.groups.squareBtnBorder, { borderColor: colors.faded }]}>
+              <View style={actionIconStyle}>
                 <Icon name={'trash-2'} size={fontSizes.h2} color={'red'} />
               </View>
               <Text>{t('actions.delete')}</Text>
             </View>
             <View style={Styling.groups.flexRowCentered}>
-              <View style={[Styling.groups.squareBtn, Styling.groups.squareBtnBorder, { borderColor: colors.faded }]}>
+              <View style={actionIconStyle}>
                 <Icon name={'alert-triangle'} size={fontSizes.h2} color={'red'} />
               </View>
               <Text>{t('actions.report')}</Text>

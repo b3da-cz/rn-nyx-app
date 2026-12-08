@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.29
+- přesun pevných stylů úvodního průvodce gesty
+
 ## 0.41.28
 - přesun pevných stylů odpovědí a formátovaného textu v anketách
 
