@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.56
+- přesun pevných stylů filtru událostí a sdílených rozměrů panelu
+
 ## 0.41.55
 - přesun pevných stylů panelů filtrů diskuzí a hodnocení a dialogu nastavení filtrů
 
