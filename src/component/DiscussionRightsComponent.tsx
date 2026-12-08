@@ -34,7 +34,12 @@ import { editDiscussionRights, loadDiscussionRights } from '../store/discussionR
 import { selectSettings } from '../store/settings'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { useSessionClient } from '../lib/SessionClientContext'
-import { discussionRightsStyles as styles, RIGHTS_COLUMN_WIDTH, RIGHTS_DAYS_COLUMN_WIDTH } from './discussionRightsStyles'
+import {
+  discussionRightsStyles as styles,
+  RIGHTS_COLUMN_WIDTH,
+  RIGHTS_DAYS_COLUMN_WIDTH,
+  RIGHTS_INPUT_HEIGHT,
+} from './discussionRightsStyles'
 
 type Props = {
   id: number
@@ -265,7 +270,7 @@ const RightsTableHeader = ({ value, onChangeText }: { value: string; onChangeTex
           placeholder={t('rights.logSearch')}
           style={[
             styles.fill,
-            styles.searchInput,
+            styles.textInput,
             { marginLeft: blocks.small, marginRight: blocks.small, marginBottom: blocks.small },
           ]}
         />
@@ -311,7 +316,7 @@ const RightsLog = ({ log, refreshing, onRefresh }: { log: RightsLogGroup[]; refr
         onChangeText={setQuery}
         value={query}
         placeholder={t('rights.logSearch')}
-        style={[styles.searchInput, { margin: blocks.small }]}
+        style={[styles.textInput, { margin: blocks.small }]}
       />
       <ScrollView
       style={styles.fill}
@@ -393,20 +398,16 @@ const RightsDialog = ({
   } = theme
   return (
     <Portal>
-      <Dialog visible={!!row} onDismiss={onDismiss} style={{ borderRadius: 0, backgroundColor: colors.background }}>
-        <Dialog.ScrollArea style={{ paddingHorizontal: 5, borderRadius: 0 }}>
-          <ScrollView style={{ marginVertical: 5 }}>
+      <Dialog visible={!!row} onDismiss={onDismiss} style={[styles.squareCorners, { backgroundColor: colors.background }]}>
+        <Dialog.ScrollArea style={styles.dialogScrollArea}>
+          <ScrollView style={styles.dialogScrollContent}>
             {!!row && (
               <View
-                style={{
-                  minHeight: fontSizes.h1,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  paddingHorizontal: blocks.medium,
-                  paddingVertical: blocks.small,
-                }}>
-                <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', marginRight: blocks.medium }}>
+                style={[
+                  Styling.groups.flexRowSpbCentered,
+                  { minHeight: fontSizes.h1, paddingHorizontal: blocks.medium, paddingVertical: blocks.small },
+                ]}>
+                <View style={[styles.fill, Styling.groups.flexRowCentered, { marginRight: blocks.medium }]}>
                   {row.kind === 'user' && !!row.username && (
                     <UserIconComponent
                       username={row.username}
@@ -415,7 +416,7 @@ const RightsDialog = ({
                       marginRight={10}
                     />
                   )}
-                  <Text numberOfLines={1} style={{ flex: 1, fontSize: fontSizes.p }}>
+                  <Text numberOfLines={1} style={[styles.fill, { fontSize: fontSizes.p }]}>
                     {rowLabel(row)}
                   </Text>
                 </View>
@@ -425,7 +426,7 @@ const RightsDialog = ({
                     confirmLabel={`${t('rights.removeUser')}?`}
                     iconColor="#DC2626"
                     iconSize={fontSizes.p}
-                    textStyle={{ fontSize: fontSizes.p, fontWeight: 'normal' }}
+                    textStyle={[styles.removeLabel, { fontSize: fontSizes.p }]}
                     onDelete={() => onRemove(row)}
                     disabled={!!pendingKey || removing}
                   />
@@ -449,23 +450,22 @@ const RightsDialog = ({
                     rippleColor={colors.ripple}
                     disabled={!!pendingKey}
                     onPress={() => onToggle(row, key)}
-                    style={{
-                      backgroundColor: colors.row,
-                      borderLeftWidth: blocks.small,
-                      borderColor: on ? colors.primary : 'transparent',
-                      borderRadius: 0,
-                      marginTop: blocks.small,
-                      opacity: on ? 1 : 0.5,
-                    }}>
+                    style={[
+                      styles.squareCorners,
+                      {
+                        backgroundColor: colors.row,
+                        borderLeftWidth: blocks.small,
+                        borderColor: on ? colors.primary : 'transparent',
+                        marginTop: blocks.small,
+                        opacity: on ? 1 : 0.5,
+                      },
+                    ]}>
                     <View
-                      style={{
-                        minHeight: blocks.rowDiscussion,
-                        paddingHorizontal: blocks.medium,
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                      }}>
-                      <Text style={{ flex: 1, fontSize: fontSizes.p, marginRight: blocks.medium }}>{rightLabel(key)}</Text>
+                      style={[
+                        Styling.groups.flexRowSpbCentered,
+                        { minHeight: blocks.rowDiscussion, paddingHorizontal: blocks.medium },
+                      ]}>
+                      <Text style={[styles.fill, { fontSize: fontSizes.p, marginRight: blocks.medium }]}>{rightLabel(key)}</Text>
                       {pendingKey === key ? (
                         <ActivityIndicator color={colors.primary} />
                       ) : (
@@ -537,8 +537,8 @@ const DaysRow = ({
       backgroundColor="inherit"
       borderRadius={0}
       fontSize={fontSizes.p}
-      width={42}
-      lineHeight={42}
+      width={RIGHTS_INPUT_HEIGHT}
+      lineHeight={RIGHTS_INPUT_HEIGHT}
       paddingHorizontal={0}
       onPress={() => step(delta)}
     />
@@ -546,19 +546,18 @@ const DaysRow = ({
 
   return (
     <View
-      style={{
-        backgroundColor: colors.row,
-        borderLeftWidth: blocks.small,
-        borderColor: 'transparent',
-        borderRadius: 0,
-        marginTop: blocks.small,
-        minHeight: blocks.rowDiscussion,
-        paddingHorizontal: blocks.medium,
-        flexDirection: 'row',
-        alignItems: 'center',
-      }}>
-      <Text style={{ flex: 1, fontSize: fontSizes.p, marginRight: blocks.medium }}>{t('rights.colDays')}</Text>
-      <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 0 }}>
+      style={[
+        styles.daysRow,
+        {
+          backgroundColor: colors.row,
+          borderLeftWidth: blocks.small,
+          marginTop: blocks.small,
+          minHeight: blocks.rowDiscussion,
+          paddingHorizontal: blocks.medium,
+        },
+      ]}>
+      <Text style={[styles.fill, { fontSize: fontSizes.p, marginRight: blocks.medium }]}>{t('rights.colDays')}</Text>
+      <View style={styles.daysControls}>
         {stepButton('−', -1, (parseDaysDraft(text) ?? baseline) <= DISCUSSION_DAYS_MIN)}
         <TextInput
           keyboardType={Platform.OS === 'ios' ? 'numbers-and-punctuation' : 'numeric'}
@@ -574,14 +573,7 @@ const DaysRow = ({
           }}
           onBlur={commitDraft}
           onSubmitEditing={commitDraft}
-          style={{
-            width: 84,
-            height: 42,
-            marginHorizontal: blocks.small,
-            textAlign: 'center',
-            backgroundColor: 'inherit',
-            borderRadius: 0,
-          }}
+          style={[styles.textInput, styles.daysInput, { marginHorizontal: blocks.small }]}
         />
         {stepButton('+', 1, (parseDaysDraft(text) ?? baseline) >= DISCUSSION_DAYS_MAX)}
       </View>
@@ -638,14 +630,21 @@ const AddUserDialog = ({
 
   return (
     <Portal>
-      <Dialog visible={visible} onDismiss={onDismiss} style={{ borderRadius: 0, backgroundColor: colors.background }}>
-        <View style={{ minHeight: fontSizes.h1, justifyContent: 'center', paddingHorizontal: blocks.medium, paddingVertical: blocks.small }}>
+      <Dialog visible={visible} onDismiss={onDismiss} style={[styles.squareCorners, { backgroundColor: colors.background }]}>
+        <View
+          style={[
+            styles.addUserHeading,
+            { minHeight: fontSizes.h1, paddingHorizontal: blocks.medium, paddingVertical: blocks.small },
+          ]}>
           <Text numberOfLines={1} style={{ fontSize: fontSizes.p }}>
             {t('rights.addUser')}
           </Text>
         </View>
-        <Dialog.ScrollArea style={{ paddingHorizontal: 5, borderRadius: 0 }}>
-          <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="always" style={{ marginVertical: 5, maxHeight: 360 }}>
+        <Dialog.ScrollArea style={styles.dialogScrollArea}>
+          <ScrollView
+            keyboardDismissMode="on-drag"
+            keyboardShouldPersistTaps="always"
+            style={[styles.dialogScrollContent, styles.addUserResults]}>
             <TextInput
               numberOfLines={1}
               textAlignVertical="center"
@@ -653,7 +652,7 @@ const AddUserDialog = ({
               onChangeText={searchUsername}
               value={phrase}
               placeholder={t('username')}
-              style={{ marginBottom: 3, height: 42, backgroundColor: 'inherit', borderRadius: 0 }}
+              style={[styles.textInput, styles.addUserInput]}
             />
             {isFetching && <LoaderComponent theme={theme} height={48} />}
             {users.map(user => (

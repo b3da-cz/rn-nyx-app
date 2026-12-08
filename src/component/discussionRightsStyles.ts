@@ -2,6 +2,7 @@ import { StyleSheet } from 'react-native'
 
 export const RIGHTS_COLUMN_WIDTH = 28
 export const RIGHTS_DAYS_COLUMN_WIDTH = 36
+export const RIGHTS_INPUT_HEIGHT = 42
 const HEADER_HEIGHT = 78
 
 export const discussionRightsStyles = StyleSheet.create({
@@ -39,10 +40,34 @@ export const discussionRightsStyles = StyleSheet.create({
     textAlign: 'center',
     transform: [{ rotate: '-90deg' }],
   },
-  searchInput: {
-    height: 42,
+  textInput: {
+    height: RIGHTS_INPUT_HEIGHT,
     backgroundColor: 'inherit',
     borderRadius: 0,
   },
   logDate: { flexShrink: 0 },
+  dialogScrollArea: {
+    paddingHorizontal: 5,
+    borderRadius: 0,
+  },
+  dialogScrollContent: { marginVertical: 5 },
+  removeLabel: { fontWeight: 'normal' },
+  daysRow: {
+    borderColor: 'transparent',
+    borderRadius: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  daysControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexShrink: 0,
+  },
+  daysInput: {
+    width: 84,
+    textAlign: 'center',
+  },
+  addUserHeading: { justifyContent: 'center' },
+  addUserResults: { maxHeight: 360 },
+  addUserInput: { marginBottom: 3 },
 })

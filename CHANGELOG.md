@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.26
+- přesun pevných stylů dialogů pro úpravu práv a přidání uživatele do diskuse
+
 ## 0.41.25
 - přesun pevných stylů tabulky práv a historie změn v diskusích
 
