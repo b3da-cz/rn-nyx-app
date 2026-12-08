@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import {
   StyleProp,
-  StyleSheet,
   Text,
   TextStyle,
   TouchableOpacity,
@@ -10,6 +9,7 @@ import {
 } from 'react-native'
 import Icon from 'react-native-vector-icons/Feather'
 import { useTheme } from '../lib'
+import { doubleTapDeleteButtonStyles as styles } from './doubleTapDeleteButtonStyles'
 
 type Props = {
   onDelete: () => void
@@ -82,8 +82,9 @@ export const DoubleTapDeleteButton: React.FC<Props> = ({
       disabled={disabled}
       style={[
         styles.button,
+        flat && styles.flatButton,
         flat
-          ? { backgroundColor: colors.transparent, borderWidth: 0 }
+          ? { backgroundColor: colors.transparent }
           : {
               backgroundColor: confirming ? dangerColor : idleBackgroundColor || colors.row || colors.surface,
               borderColor: confirming ? dangerColor : colors.disabled,
@@ -97,7 +98,7 @@ export const DoubleTapDeleteButton: React.FC<Props> = ({
       />
       {!!spacer && (
         <View style={styles.labelBox}>
-          <Text style={[styles.text, { opacity: 0 }, textStyle]} numberOfLines={1}>
+          <Text style={[styles.text, styles.hiddenLabel, textStyle]} numberOfLines={1}>
             {spacer}
           </Text>
           {!!textToShow && (
@@ -110,27 +111,3 @@ export const DoubleTapDeleteButton: React.FC<Props> = ({
     </TouchableOpacity>
   )
 }
-
-const styles = StyleSheet.create({
-  button: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    borderRadius: 4,
-    borderWidth: 1,
-  },
-  text: {
-    fontSize: 11,
-    marginLeft: 4,
-    fontWeight: '600',
-  },
-  labelBox: {
-    justifyContent: 'center',
-  },
-  labelOverlay: {
-    position: 'absolute',
-    left: 0,
-  },
-})

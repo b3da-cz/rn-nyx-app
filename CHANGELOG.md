@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.50
+- přesun pevných stylů tlačítka pro mazání dvojím klepnutím
+
 ## 0.41.49
 - přesun pevných stylů nastavení ripple efektu a jeho animovaného překryvu
 
