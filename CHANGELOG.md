@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.54
+- přesun pevných stylů náhledu sdíleného obsahu a sjednocení zarovnání řádku souboru
+
 ## 0.41.53
 - přesun pevných stylů výběru cíle sdílení a vyhledávání klubu
 

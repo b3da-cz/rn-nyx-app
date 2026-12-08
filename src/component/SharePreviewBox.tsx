@@ -1,8 +1,9 @@
 import React, { FC } from 'react'
-import { Image, StyleSheet, View } from 'react-native'
+import { Image, View } from 'react-native'
 import { Text } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/Feather'
 import { SharedData, Theme } from '../lib'
+import { messageAttachmentStyles, sharePreviewStyles as styles } from './messageAttachmentStyles'
 
 type Props = {
   sharedData: SharedData
@@ -29,7 +30,7 @@ export const SharePreviewBox: FC<Props> = ({ sharedData, theme }) => {
         { backgroundColor: colors.background || '#161719', borderLeftColor: colors.primary || '#d32f2f' },
       ]}>
       {sharedData.type === 'file' ? (
-        <View style={styles.fileRow}>
+        <View style={messageAttachmentStyles.fileRow}>
           {hasThumb && thumbUri ? (
             <View style={[styles.fileIcon, styles.thumbnailFrame]}>
               <Image
@@ -70,24 +71,3 @@ export const SharePreviewBox: FC<Props> = ({ sharedData, theme }) => {
     </View>
   )
 }
-
-const THUMBNAIL_RADIUS = 2
-
-const styles = StyleSheet.create({
-  preview: { borderLeftWidth: 3, borderRadius: 0, padding: 10, marginBottom: 12 },
-  fileRow: { flexDirection: 'row', alignItems: 'center' },
-  fileIcon: { marginRight: 10 },
-  thumbnailFrame: { position: 'relative' },
-  thumbnail: { width: 48, height: 48, borderRadius: THUMBNAIL_RADIUS },
-  videoOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.4)',
-    borderRadius: THUMBNAIL_RADIUS,
-  },
-  fileDetails: { flex: 1 },
-  fileName: { fontWeight: 'bold', fontSize: 13 },
-  fileSize: { fontSize: 11, marginTop: 2 },
-  sharedText: { fontSize: 13, lineHeight: 18 },
-})
