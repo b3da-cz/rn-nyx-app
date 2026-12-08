@@ -11,6 +11,7 @@ import {
   withAlpha,
 } from '../lib'
 import { horizontalShiftForColumn, lineScrollOffset, matchLineIndex } from '../lib/fileSearchScroll'
+import { fileViewerStyles as styles } from './fileViewerStyles'
 
 type Props = {
   text: string
@@ -120,20 +121,14 @@ export const SourceCodeView = ({ text, lang, query, activeIndex = null, selectab
     }
   }, [activeIndex, lineMatches, lineHeight, charWidth, viewport, shift])
 
-  const rowStyle = (on: boolean) => ({
-    height: lineHeight,
-    borderRadius: 0,
-    backgroundColor: on ? colors.row : 'transparent',
-  })
-
   return (
-    <View style={{ flex: 1 }} {...pan.panHandlers}>
+    <View style={styles.fill} {...pan.panHandlers}>
       <FlatList
         ref={listRef}
         data={lines}
         extraData={activeIndex}
         keyExtractor={(_, index) => String(index)}
-        style={{ flex: 1 }}
+        style={styles.fill}
         initialNumToRender={40}
         windowSize={12}
         getItemLayout={(_, index) => ({ length: lineHeight, offset: lineHeight * index, index })}
@@ -150,8 +145,8 @@ export const SourceCodeView = ({ text, lang, query, activeIndex = null, selectab
               <TouchableRipple
                 rippleColor={colors.ripple}
                 onPress={() => setSelected(on ? null : index)}
-                style={rowStyle(on)}>
-                <View style={{ flexDirection: 'row', height: lineHeight, overflow: 'hidden' }}>
+                style={[styles.sourceLineButton, { height: lineHeight, backgroundColor: on ? colors.row : 'transparent' }]}>
+                <View style={[styles.sourceLine, { height: lineHeight }]}>
                   <View
                     style={{
                       width: gutterWidth,
@@ -160,19 +155,21 @@ export const SourceCodeView = ({ text, lang, query, activeIndex = null, selectab
                       backgroundColor: on ? colors.row : colors.background,
                     }}>
                     <Text
-                      style={{
-                        width: gutterWidth - blocks.small,
-                        textAlign: 'right',
-                        fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
-                        fontSize,
-                        lineHeight,
-                        color: on ? colors.primary : colors.faded,
-                      }}>
+                      style={[
+                        styles.lineNumber,
+                        {
+                          width: gutterWidth - blocks.small,
+                          fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+                          fontSize,
+                          lineHeight,
+                          color: on ? colors.primary : colors.faded,
+                        },
+                      ]}>
                       {index + 1}
                     </Text>
                   </View>
                   <View style={{ width: gap, backgroundColor: on ? colors.row : colors.background }} />
-                  <View style={{ flex: 1, overflow: 'hidden' }}>
+                  <View style={styles.codeViewport}>
                     <Animated.View style={{ width: codeWidth, transform: [{ translateX: shift }] }}>
                   <Text
                     selectable={selectable}

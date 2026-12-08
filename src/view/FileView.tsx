@@ -8,6 +8,7 @@ import { LoaderComponent } from '../component/LoaderComponent'
 import { countMarkdownSearchHits, MarkdownViewComponent } from '../component/MarkdownViewComponent'
 import { SearchHighlight } from '../component/SearchHighlight'
 import { SourceCodeView } from '../component/SourceCodeView'
+import { fileViewerStyles as styles } from '../component/fileViewerStyles'
 import { readCachedText, searchMatchRanges, sourceLangFor, t, textFileExtOf, useTheme } from '../lib'
 import { scrollOffsetForWindowTarget } from '../lib/fileSearchScroll'
 import { useAppSelector } from '../store/hooks'
@@ -39,6 +40,7 @@ export const FileView = ({ path = '', name, source, inline = false }: Props) => 
   const scrollY = useRef(0)
   const mono = Platform.OS === 'ios' ? 'Menlo' : 'monospace'
   const fontSize = Math.max(12, fontSizes.small)
+  const contentPadding = { paddingHorizontal: blocks.small, paddingTop: blocks.small }
 
   useEffect(() => {
     let alive = true
@@ -128,12 +130,12 @@ export const FileView = ({ path = '', name, source, inline = false }: Props) => 
     ) : mode === 'raw' ? (
       <ScrollView
         ref={scrollRef}
-        style={{ flex: 1 }}
+        style={styles.fill}
         scrollEventThrottle={16}
         onScroll={event => {
           scrollY.current = event.nativeEvent.contentOffset.y
         }}
-        contentContainerStyle={{ paddingHorizontal: blocks.small, paddingTop: blocks.small }}>
+        contentContainerStyle={contentPadding}>
         <SearchHighlight
           selectable
           text={text}
@@ -145,12 +147,12 @@ export const FileView = ({ path = '', name, source, inline = false }: Props) => 
     ) : ext === 'md' ? (
       <ScrollView
         ref={scrollRef}
-        style={{ flex: 1 }}
+        style={styles.fill}
         scrollEventThrottle={16}
         onScroll={event => {
           scrollY.current = event.nativeEvent.contentOffset.y
         }}
-        contentContainerStyle={{ paddingHorizontal: blocks.small, paddingTop: blocks.small }}>
+        contentContainerStyle={contentPadding}>
         <MarkdownViewComponent
           content={text}
           alwaysSelectable={inline}
@@ -174,20 +176,13 @@ export const FileView = ({ path = '', name, source, inline = false }: Props) => 
       disabled={disabled}
       onPress={() => step(delta)}
       rippleColor={colors.ripple}
-      style={{
-        width: 42,
-        height: 42,
-        borderRadius: 0,
-        alignItems: 'center',
-        justifyContent: 'center',
-        opacity: disabled ? 0.35 : 1,
-      }}>
+      style={[styles.searchNavigationButton, { opacity: disabled ? 0.35 : 1 }]}>
       <Icon name={nameIcon} size={fontSizes.p} color={colors.text} />
     </TouchableRipple>
   )
 
   return (
-    <View style={{ flex: 1, backgroundColor: inline ? 'transparent' : colors.background }}>
+    <View style={[styles.fill, { backgroundColor: inline ? 'transparent' : colors.background }]}>
       <LlmSegmentedRow
         value={mode}
         onChange={setMode}
@@ -213,7 +208,7 @@ export const FileView = ({ path = '', name, source, inline = false }: Props) => 
           )
         }
       />
-      <View ref={frameRef} collapsable={false} style={{ flex: 1 }}>
+      <View ref={frameRef} collapsable={false} style={styles.fill}>
         {body}
       </View>
     </View>

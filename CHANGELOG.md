@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.34
+- sdílené pevné styly prohlížeče souborů a zdrojového kódu
+
 ## 0.41.33
 - sdílené pevné styly vložených videí, náhledů YouTube a bloků kódu
 
