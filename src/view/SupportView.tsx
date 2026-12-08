@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react'
-import { Alert, ScrollView, StyleSheet, View } from 'react-native'
+import { Alert, ScrollView, View } from 'react-native'
 import { ActivityIndicator, Text, TouchableRipple } from 'react-native-paper'
 import { RNNotificationBanner } from 'react-native-notification-banner'
 import { FoodPictogramComponent, SectionHeaderComponent } from '../component'
+import { supportViewStyles as styles } from '../component/supportStyles'
 import { IapService, SUPPORT_PRODUCTS, SupportProduct, Styling, rgbToHex, showNotificationBanner, t, useTheme } from '../lib'
 
 export const SupportView = () => {
@@ -90,15 +91,16 @@ export const SupportView = () => {
               disabled={isBuying || purchasingSku !== null}
               rippleColor={colors.ripple}
               onPress={() => handleBuy(product)}
-              style={{
-                backgroundColor: colors.row || colors.surface,
-                borderLeftWidth: isAvailable ? 3 : 0,
-                borderColor: colors.primary,
-                opacity: isAvailable ? 1 : 0.5,
-                marginBottom: blocks.small,
-                paddingHorizontal: blocks.medium,
-                paddingVertical: blocks.medium,
-              }}>
+              style={[
+                isAvailable ? styles.availableProduct : styles.unavailableProduct,
+                {
+                  backgroundColor: colors.row || colors.surface,
+                  borderColor: colors.primary,
+                  marginBottom: blocks.small,
+                  paddingHorizontal: blocks.medium,
+                  paddingVertical: blocks.medium,
+                },
+              ]}>
               <View style={[Styling.groups.flexRowSpbCentered, styles.productRow]}>
                 <View style={[styles.productIcon, { marginRight: blocks.medium }]}>
                   <FoodPictogramComponent name={product.icon} color={colors.primary} size={26} />
@@ -129,15 +131,3 @@ export const SupportView = () => {
     </ScrollView>
   )
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1 },
-  description: { lineHeight: 22 },
-  productRow: { minHeight: 44 },
-  productIcon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  productDetails: { flex: 1 },
-  productName: { fontWeight: '700' },
-  productDescription: { marginTop: 2 },
-  priceButton: { height: 32, borderRadius: 0, alignItems: 'center', justifyContent: 'center', minWidth: 74 },
-  price: { fontWeight: 'bold' },
-})

@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react'
-import { AppState, Linking, StyleSheet, View } from 'react-native'
+import { AppState, Linking, View } from 'react-native'
 import { Dialog, Portal, Text } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/Feather'
 import { ButtonComponent } from './ButtonComponent'
+import { ratingPromptStyles as styles } from './supportStyles'
 import {
   checkAndRecordRatingPrompt,
   recordRatingPromptAction,
@@ -136,9 +137,3 @@ export const RatingPromptComponent = () => {
     </Portal>
   )
 }
-
-const styles = StyleSheet.create({
-  title: { fontWeight: '700', flex: 1 },
-  message: { lineHeight: 22, opacity: 0.9 },
-  actions: { flexDirection: 'column', alignItems: 'stretch' },
-})

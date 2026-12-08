@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.51
+- přesun pevných stylů dialogu hodnocení a obrazovky podpory vývoje
+
 ## 0.41.50
 - přesun pevných stylů tlačítka pro mazání dvojím klepnutím
 
