@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.28
+- přesun pevných stylů odpovědí a formátovaného textu v anketách
+
 ## 0.41.27
 - přesun pevných stylů polí a hlasovacích tlačítek v žádostech o založení diskuse
 

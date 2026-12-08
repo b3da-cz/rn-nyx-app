@@ -20,6 +20,7 @@ import {
 } from '../lib'
 import { selectTextSelectionEnabled } from '../store/settings'
 import { useAppSelector } from '../store/hooks'
+import { pollStyles as styles } from './pollStyles'
 
 const openHref = (url: string | undefined, text: string | undefined, nyx: any, onOpenPost?: Function) => {
   if (!url) {
@@ -153,7 +154,7 @@ const PollHtml = ({
     if (part.startsWith(TOKEN.TEXT_BOLD)) {
       const text = parsed.textsBold?.find(item => item.id === part.replace(TOKEN.TEXT_BOLD, ''))
       return text ? (
-        <Text key={part} style={{ color: color || colors.text, fontSize, fontWeight: 'bold' }}>
+        <Text key={part} style={[styles.boldText, { color: color || colors.text, fontSize }]}>
           {text.text}
         </Text>
       ) : null
@@ -161,7 +162,7 @@ const PollHtml = ({
     if (part.startsWith(TOKEN.TEXT_ITALIC)) {
       const text = parsed.textsItalic?.find(item => item.id === part.replace(TOKEN.TEXT_ITALIC, ''))
       return text ? (
-        <Text key={part} style={{ color: color || colors.text, fontSize, fontStyle: 'italic' }}>
+        <Text key={part} style={[styles.italicText, { color: color || colors.text, fontSize }]}>
           {text.text}
         </Text>
       ) : null
@@ -318,23 +319,25 @@ export const PollComponent = ({
         const rich = answerIsRich(choice.answer || '')
         const count = choice.result?.respondents_count || ''
         const picked = selected.includes(choice.key)
-        const rowStyle = {
-          marginTop: choice.result ? 0 : blocks.medium,
-          borderWidth: 1,
-          borderColor: picked ? colors.accent : rich ? colors.border : colors.background,
-          borderRadius: 0,
-        }
+        const rowStyle = [
+          styles.choice,
+          {
+            marginTop: choice.result ? 0 : blocks.medium,
+            borderColor: picked ? colors.accent : rich ? colors.border : colors.background,
+          },
+        ]
         const row = (
           <View
-            style={{
-              flexDirection: 'row',
-              alignItems: rich ? 'flex-start' : 'center',
-              minHeight: 48,
-              paddingVertical: blocks.medium,
-              paddingHorizontal: blocks.medium,
-            }}
+            style={[
+              styles.choiceRow,
+              {
+                alignItems: rich ? 'flex-start' : 'center',
+                paddingVertical: blocks.medium,
+                paddingHorizontal: blocks.medium,
+              },
+            ]}
           >
-            <View style={{ flex: 1, paddingRight: blocks.small }}>
+            <View style={[styles.choiceContent, { paddingRight: blocks.small }]}>
               <PollHtml
                 html={choice.answer}
                 color={colors.accent}
