@@ -3,12 +3,14 @@ import { ActivityIndicator, Text, View } from 'react-native'
 import { ProgressBar } from 'react-native-paper'
 import {
   FetchProgressState,
+  Styling,
   fetchProgressRatio,
   formatNetworkBytes,
   shortenFetchDetail,
   t,
   useTheme,
 } from '../lib'
+import { fetchProgressStyles as styles } from './fetchProgressStyles'
 
 type Props = {
   progress?: FetchProgressState | null
@@ -39,7 +41,7 @@ export const FetchProgressComponent = ({ progress, fill = true, detailed = true 
   const fontSizes = theme?.metrics?.fontSizes || { p: 15, small: 12 }
   const pct = Math.round(ratio * 100)
   return (
-    <View style={{ flex: fill ? 1 : undefined, backgroundColor: colors.background }}>
+    <View style={[fill && styles.fill, { backgroundColor: colors.background }]}>
       {steps.length > 0 && (
         <View>
           <ProgressRow
@@ -81,7 +83,7 @@ export const FetchProgressComponent = ({ progress, fill = true, detailed = true 
         </View>
       )}
       {fill && (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={styles.indicator}>
           <ActivityIndicator size="large" color={colors.primary} />
         </View>
       )}
@@ -124,39 +126,48 @@ const ProgressRow = ({
 }: RowProps) => {
   const { colors } = useTheme()
   return (
-    <View style={{ backgroundColor: colors.surface, borderRadius: 0, marginBottom: gap, overflow: 'hidden' }}>
+    <View style={[styles.row, { backgroundColor: colors.surface, marginBottom: gap }]}>
       <View
-        style={{
-          height: Math.ceil(fontSize * 1.35) + Math.ceil(detailSize * 1.35) + padding,
-          paddingHorizontal: padding,
-          justifyContent: 'center',
-        }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        style={[
+          styles.rowContent,
+          {
+            height: Math.ceil(fontSize * 1.35) + Math.ceil(detailSize * 1.35) + padding,
+            paddingHorizontal: padding,
+          },
+        ]}>
+        <View style={Styling.groups.flexRowSpbCentered}>
           <Text
             numberOfLines={1}
-            style={{ flex: 1, color: textColor, fontSize, fontWeight: emphasize ? '700' : '400' }}
-          >
+            style={[
+              styles.label,
+              emphasize ? Styling.groups.highlight : styles.regularText,
+              { color: textColor, fontSize },
+            ]}>
             {label}
           </Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginLeft: padding }}>
+          <View style={[Styling.groups.flexRowCentered, { marginLeft: padding }]}>
             {networkBytes ? (
-              <Text style={{ color: detailColor, fontSize: detailSize, marginRight: 8 }}>
+              <Text style={[styles.networkBytes, { color: detailColor, fontSize: detailSize }]}>
                 {networkBytes}
               </Text>
             ) : null}
             {count ? (
-              <Text style={{ color: textColor, fontSize: detailSize, fontWeight: '400' }}>{count}</Text>
+              <Text style={[styles.regularText, { color: textColor, fontSize: detailSize }]}>{count}</Text>
             ) : null}
             {percent ? (
-              <Text style={{ color: textColor, fontSize: detailSize, fontWeight: '700' }}>{`  ${percent}`}</Text>
+              <Text style={[Styling.groups.highlight, { color: textColor, fontSize: detailSize }]}>
+                {`  ${percent}`}
+              </Text>
             ) : null}
           </View>
         </View>
-        <Text numberOfLines={1} style={{ color: detailColor, fontSize: detailSize, marginTop: 2, height: Math.ceil(detailSize * 1.35) }}>
+        <Text
+          numberOfLines={1}
+          style={[styles.detail, { color: detailColor, fontSize: detailSize, height: Math.ceil(detailSize * 1.35) }]}>
           {detail || ' '}
         </Text>
       </View>
-      <ProgressBar progress={progress} color={color} style={{ height: 4, borderRadius: 0 }} />
+      <ProgressBar progress={progress} color={color} style={styles.bar} />
     </View>
   )
 }

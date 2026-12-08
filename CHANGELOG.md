@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.30
+- přesun pevných stylů sdíleného ukazatele načítání
+
 ## 0.41.29
 - přesun pevných stylů úvodního průvodce gesty
 
