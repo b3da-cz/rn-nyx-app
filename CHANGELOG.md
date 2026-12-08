@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.41
+- přesun pevných stylů celoobrazovkového prohlížeče obrázků
+
 ## 0.41.40
 - přesun pevných stylů indikátoru načítání a oprava typů jeho rozměrů
 

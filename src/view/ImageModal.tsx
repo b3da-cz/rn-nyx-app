@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { Animated, Easing, StyleSheet, Text, ToastAndroid, TouchableOpacity, View } from 'react-native'
+import { Animated, Easing, Text, ToastAndroid, TouchableOpacity, View } from 'react-native'
 import Icon from 'react-native-vector-icons/Feather'
 import FA from 'react-native-vector-icons/FontAwesome'
 import ImageViewer from 'react-native-image-zoom-viewer'
@@ -11,6 +11,7 @@ import { fetchImageByteLength, formatImageSizeKb, rememberLoadedImageUrl, t } fr
 import type { GalleryImage } from '../store/gallery'
 import { useAppSelector } from '../store/hooks'
 import { selectSettings } from '../store/settings'
+import { imageModalStyles as styles } from './imageModalStyles'
 
 type Props = {
   images: GalleryImage[]
@@ -165,7 +166,7 @@ export const ImageModal = ({ images, imgIndex, ratings, onExit, onIndexChange, o
         onClick={() => toggleChrome()}
         onSave={img => share(img)}
         loadingRender={() => (
-          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={styles.loading}>
             <ImageLoaderComponent size={12} />
           </View>
         )}
@@ -251,45 +252,3 @@ export const ImageModal = ({ images, imgIndex, ratings, onExit, onIndexChange, o
     </View>
   )
 }
-
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#000' },
-  header: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    zIndex: 99,
-    elevation: 99,
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    paddingTop: 8,
-    paddingRight: 8,
-    alignItems: 'center',
-  },
-  meta: {
-    position: 'absolute',
-    top: 8,
-    left: 8,
-    alignItems: 'flex-start',
-  },
-  sizeText: {
-    color: '#ccc',
-    fontSize: 13,
-    marginTop: 2,
-  },
-  countText: {
-    color: '#fff',
-    fontSize: 16,
-    textShadowColor: 'rgba(0, 0, 0, 0.3)',
-    textShadowOffset: { width: 0, height: 0.5 },
-    textShadowRadius: 0,
-  },
-  sizeTextOverMb: {
-    color: '#f44336',
-    fontWeight: 'bold',
-  },
-  headerBtn: {
-    padding: 10,
-  },
-})
