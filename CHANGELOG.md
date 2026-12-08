@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.22
+- přesun pevných stylů obrazovky seznamu událostí a časové osy
+
 ## 0.41.21
 - přesun pevných stylů detailu události a dialogu účastníků
 

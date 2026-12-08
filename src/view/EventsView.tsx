@@ -11,6 +11,8 @@ import { changeEventFilters, loadEventsList } from '../store/eventsListActions'
 import { filterEventsByAttendance, t, useTheme, type EventListFilters } from '../lib'
 import { selectSettings } from '../store/settings'
 import { useSessionClient } from '../lib/SessionClientContext'
+import { eventScreenStyles } from './eventScreenStyles'
+import { listScreenStyles } from './listScreenStyles'
 
 type Props = {
   navigation: any
@@ -45,7 +47,7 @@ export const EventsView = ({ navigation }: Props) => {
   }
 
   return (
-    <View style={{ backgroundColor: theme.colors.background, flex: 1, height: '100%' }}>
+    <View style={[listScreenStyles.fill, eventScreenStyles.list, { backgroundColor: theme.colors.background }]}>
       <EventsFilterBarComponent
         filters={filters}
         categories={categories}
@@ -57,7 +59,7 @@ export const EventsView = ({ navigation }: Props) => {
         ref={listRef}
         data={events}
         keyExtractor={event => `${event.discussion_id}`}
-        contentContainerStyle={{ paddingTop: 50, paddingBottom: 88, flexGrow: 1 }}
+        contentContainerStyle={[eventScreenStyles.listContent, listScreenStyles.emptyContent]}
         refreshControl={
           <RefreshControl
             refreshing={isFetching}
@@ -67,7 +69,7 @@ export const EventsView = ({ navigation }: Props) => {
         }
         ListEmptyComponent={
           isFetching ? null : (
-            <Text style={{ color: theme.colors.faded, textAlign: 'center', marginTop: 24 }}>{t('events.empty')}</Text>
+            <Text style={[eventScreenStyles.emptyList, { color: theme.colors.faded }]}>{t('events.empty')}</Text>
           )
         }
         renderItem={({ item }) => (

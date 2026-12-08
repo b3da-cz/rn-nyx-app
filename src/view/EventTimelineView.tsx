@@ -28,11 +28,12 @@ import {
   TIMELINE_CHUNK_DAYS,
   TIMELINE_DATE_WIDTH,
   TIMELINE_MAJOR_TICK_WIDTH,
-  TIMELINE_NOW_LINE,
   TIMELINE_TICK_LABEL_GAP,
   useTheme,
 } from '../lib'
 import { useSessionClient } from '../lib/SessionClientContext'
+import { eventScreenStyles } from './eventScreenStyles'
+import { listScreenStyles } from './listScreenStyles'
 
 type Props = {
   navigation: any
@@ -296,7 +297,7 @@ export const EventTimelineView = ({ navigation }: Props) => {
 
   return (
     <View
-      style={{ flex: 1, backgroundColor: theme.colors.background }}
+      style={[listScreenStyles.fill, { backgroundColor: theme.colors.background }]}
       onLayout={event => {
         const nextHeight = event.nativeEvent.layout.height
         const nextWidth = event.nativeEvent.layout.width
@@ -327,30 +328,29 @@ export const EventTimelineView = ({ navigation }: Props) => {
             {originIso && listWidth > 0 && (
               <View
                 pointerEvents={'none'}
-                style={{
-                  position: 'absolute',
-                  left: 0,
-                  top: timelineNowTop(nowMs, originIso, rowHeight),
-                  width: listWidth,
-                  height: TIMELINE_NOW_LINE,
-                  backgroundColor: theme.colors.primary,
-                  zIndex: 1,
-                }}
+                style={[
+                  eventScreenStyles.nowLine,
+                  {
+                    top: timelineNowTop(nowMs, originIso, rowHeight),
+                    width: listWidth,
+                    backgroundColor: theme.colors.primary,
+                  },
+                ]}
               />
             )}
             {ticks.map(tick => (
               <View
                 key={tick.key}
                 pointerEvents={'none'}
-                style={{
-                  position: 'absolute',
-                  right: 0,
-                  top: tick.top,
-                  width: tick.width,
-                  height: tick.height,
-                  backgroundColor: tick.major ? theme.colors.text : theme.colors.faded,
-                  zIndex: 1,
-                }}
+                style={[
+                  eventScreenStyles.tick,
+                  {
+                    top: tick.top,
+                    width: tick.width,
+                    height: tick.height,
+                    backgroundColor: tick.major ? theme.colors.text : theme.colors.faded,
+                  },
+                ]}
               />
             ))}
             {ticks.map(tick => {
@@ -363,17 +363,17 @@ export const EventTimelineView = ({ navigation }: Props) => {
                 <Text
                   key={`${tick.key}-label`}
                   pointerEvents={'none'}
-                  style={{
-                    position: 'absolute',
-                    right: tick.width + TIMELINE_TICK_LABEL_GAP,
-                    top: center - labelSize / 2,
-                    height: labelSize,
-                    lineHeight: labelSize,
-                    fontSize: labelSize,
-                    color: theme.colors.text,
-                    textAlign: 'right',
-                    zIndex: 1,
-                  }}
+                  style={[
+                    eventScreenStyles.tickLabel,
+                    {
+                      right: tick.width + TIMELINE_TICK_LABEL_GAP,
+                      top: center - labelSize / 2,
+                      height: labelSize,
+                      lineHeight: labelSize,
+                      fontSize: labelSize,
+                      color: theme.colors.text,
+                    },
+                  ]}
                   onLayout={
                     tick.label === '0'
                       ? event => {
