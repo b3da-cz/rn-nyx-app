@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.53
+- přesun pevných stylů výběru cíle sdílení a vyhledávání klubu
+
 ## 0.41.52
 - přesun pevných stylů vlastního seznamu připomínek a dialogu pro výběr cíle
 

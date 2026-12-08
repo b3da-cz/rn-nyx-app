@@ -1,9 +1,9 @@
 import React, { FC, useEffect, useState } from 'react'
-import { ActivityIndicator, ScrollView, StyleSheet, TextInput, View } from 'react-native'
+import { ActivityIndicator, ScrollView, TextInput, View } from 'react-native'
 import { Text, TouchableRipple } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/Feather'
 import { Nyx, ShareClub, Theme, parseShareDiscussions, t } from '../lib'
-import { targetDialogStyles } from './targetDialogStyles'
+import { shareClubPickerStyles as styles, targetDialogStyles } from './targetDialogStyles'
 
 type Props = { nyx: Nyx; theme?: Theme; onSelectClub: (club: ShareClub) => void }
 
@@ -129,16 +129,3 @@ export const ShareClubPicker: FC<Props> = ({ nyx, theme, onSelectClub }) => {
     </View>
   )
 }
-
-const styles = StyleSheet.create({
-  sectionTitle: { color: '#fff' },
-  clubRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  clubName: { flex: 1 },
-  unreadCount: { marginLeft: 8 },
-  searchRow: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 2, paddingHorizontal: 8 },
-  searchInput: { flex: 1, height: 38, paddingHorizontal: 8 },
-  list: { maxHeight: 320 },
-  listContent: { marginTop: 3 },
-  loading: { marginVertical: 16 },
-  noClubs: { textAlign: 'center', marginVertical: 20 },
-})

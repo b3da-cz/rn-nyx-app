@@ -1,12 +1,12 @@
 import React, { FC, useEffect, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { View } from 'react-native'
 import { Button, Dialog, Portal, Text, TouchableRipple } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/Feather'
 import { Nyx, SharedData, Theme, t } from '../lib'
 import { ShareClubPicker } from './ShareClubPicker'
 import { SharePreviewBox } from './SharePreviewBox'
 import { ErrorBoundary } from './ErrorBoundary'
-import { targetDialogStyles } from './targetDialogStyles'
+import { shareTargetStyles as styles, targetDialogStyles } from './targetDialogStyles'
 
 import type { ShareDestination } from '../store/incomingShares'
 
@@ -116,11 +116,3 @@ export const ShareTargetDialog: FC<Props> = ({ visible, sharedData, nyx, theme, 
     </Portal>
   )
 }
-
-const styles = StyleSheet.create({
-  target: { padding: 12, marginBottom: 8 },
-  targetIcon: { marginRight: 12 },
-  targetText: { flex: 1 },
-  targetTitle: { fontWeight: 'bold' },
-  targetDescription: { marginTop: 2 },
-})
