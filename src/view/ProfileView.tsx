@@ -8,7 +8,8 @@ import {
   UserIconComponent,
   UserRowComponent,
 } from '../component'
-import { formatDate, Nyx, t, Theme, LayoutAnimConf, useTheme } from '../lib'
+import { formatDate, Nyx, Styling, t, Theme, LayoutAnimConf, useTheme } from '../lib'
+import { profileStyles as styles } from '../component/profileStyles'
 import { useSessionClient } from '../lib/SessionClientContext'
 import { useAppSelector } from '../store/hooks'
 import { selectSettings } from '../store/settings'
@@ -115,19 +116,19 @@ class ProfileContent extends Component<Props> {
     const { activeFriends } = this.state
     const username = nyx?.api.getAuth().username ?? ''
     return (
-      <View style={{ backgroundColor: theme.colors.background, height: '100%', padding: theme.metrics.blocks.medium }}>
+      <View style={[styles.screen, { backgroundColor: theme.colors.background, padding: theme.metrics.blocks.medium }]}>
         <View
           onLayout={e => this.setState({ containerWidth: e.nativeEvent.layout.width })}
-          style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: theme.metrics.blocks.xlarge }}>
+          style={[Styling.groups.flexRowCentered, { paddingVertical: theme.metrics.blocks.xlarge }]}>
           <View
             onLayout={e => this.setState({ userInfoWidth: e.nativeEvent.layout.width })}
-            style={{ flexDirection: 'row', alignItems: 'center' }}>
+            style={Styling.groups.flexRowCentered}>
             <UserIconComponent username={username} marginRight={10} />
             <View>
               <Text style={{ backgroundColor: theme.colors.background, fontSize: theme.metrics.fontSizes.h1 }}>
                 {username}
               </Text>
-              <Text style={{ fontSize: theme.metrics.fontSizes.small, marginTop: -5 }}>{`v${nyx?.appVersion}`}</Text>
+              <Text style={[styles.version, { fontSize: theme.metrics.fontSizes.small }]}>{`v${nyx?.appVersion}`}</Text>
             </View>
           </View>
           <ProfileActionsComponent

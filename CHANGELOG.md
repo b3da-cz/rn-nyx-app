@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.35
+- přesun pevných stylů profilu a jeho akcí
+
 ## 0.41.34
 - sdílené pevné styly prohlížeče souborů a zdrojového kódu
 

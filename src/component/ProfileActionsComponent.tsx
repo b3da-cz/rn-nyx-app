@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { Dimensions, View } from 'react-native'
 import { IconButton, Menu } from 'react-native-paper'
 import { t, Theme } from '../lib'
+import { profileStyles as styles } from './profileStyles'
 
 type Props = {
   navigation: any
@@ -68,7 +69,7 @@ export const ProfileActionsComponent: React.FC<Props> = ({
 
   if (isCollapsed) {
     return (
-      <View style={{ marginLeft: 'auto', marginTop: -20 }}>
+      <View style={styles.actions}>
         <Menu
           visible={isMenuOpen}
           onDismiss={() => setIsMenuOpen(false)}
@@ -98,14 +99,14 @@ export const ProfileActionsComponent: React.FC<Props> = ({
   }
 
   return (
-    <View style={{ marginLeft: 'auto', flexDirection: 'row', marginTop: -20 }}>
+    <View style={[styles.actions, styles.inlineActions]}>
       {actions.map((action, idx) => (
         <IconButton
           key={action.route}
           icon={action.icon}
           size={24}
           color={theme.colors.text}
-          style={{ marginRight: idx === actions.length - 1 ? 0 : 8 }}
+          style={idx === actions.length - 1 ? styles.lastAction : styles.spacedAction}
           onPress={() => navigation.push(action.route)}
           rippleColor={theme.colors.ripple}
         />
