@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.27
+- přesun pevných stylů polí a hlasovacích tlačítek v žádostech o založení diskuse
+
 ## 0.41.26
 - přesun pevných stylů dialogů pro úpravu práv a přidání uživatele do diskuse
 

@@ -6,6 +6,7 @@ import { discussionRequestFromPost, t, useTheme } from '../lib'
 import type { DiscussionRequestLink, DiscussionRequestView } from '../lib'
 import { selectTextSelectionEnabled } from '../store/settings'
 import { useAppSelector } from '../store/hooks'
+import { discussionRequestStyles as styles } from './discussionRequestStyles'
 
 type Props = {
   request: DiscussionRequestView
@@ -65,7 +66,7 @@ export const DiscussionRequestComponent = ({ request, onVote, onOpenDiscussion }
           ))}
         </Field>
       )}
-      <Text style={{ fontSize: fontSizes.p, fontWeight: 'bold', color: colors.text, marginTop: blocks.medium }}>
+      <Text style={[styles.label, { fontSize: fontSizes.p, color: colors.text, marginTop: blocks.medium }]}>
         {t('discussionRequest.vote')}
       </Text>
       {view.cancelled && (
@@ -74,7 +75,7 @@ export const DiscussionRequestComponent = ({ request, onVote, onOpenDiscussion }
         </Text>
       )}
       {view.canVote ? (
-        <View style={{ flexDirection: 'row' }}>
+        <View style={styles.voteActions}>
           <VoteButton
             icon="thumbs-up"
             label={`${t('discussionRequest.for')}   ${view.votesFor}`}
@@ -119,15 +120,11 @@ const VoteButton = ({
       disabled={disabled}
       rippleColor={colors.ripple}
       onPress={onPress}
-      style={{
-        flex: 1,
-        marginTop: blocks.medium,
-        padding: blocks.large,
-        borderWidth: line,
-        borderRadius: 0,
-        borderColor: color,
-      }}>
-      <Text style={{ fontSize: fontSizes.h3, color, textAlign: 'center' }}>
+      style={[
+        styles.voteButton,
+        { marginTop: blocks.medium, padding: blocks.large, borderWidth: line, borderColor: color },
+      ]}>
+      <Text style={[styles.voteButtonLabel, { fontSize: fontSizes.h3, color }]}>
         <Icon name={icon} size={fontSizes.h3} color={color} />
         {`  ${label}`}
       </Text>
@@ -154,16 +151,12 @@ const Field = ({
   } = useTheme()
   return (
     <View style={{ marginTop: blocks.medium }}>
-      <Text style={{ fontSize: fontSizes.p, fontWeight: 'bold', color: colors.text }}>{label}</Text>
+      <Text style={[styles.label, { fontSize: fontSizes.p, color: colors.text }]}>{label}</Text>
       {!!value && (
         <Text
           selectable={onPress ? false : selectable}
           onPress={onPress}
-          style={{
-            fontSize: fontSizes.p,
-            color: onPress ? colors.primary : colors.text,
-            marginTop: 3,
-          }}>
+          style={[styles.fieldContent, { fontSize: fontSizes.p, color: onPress ? colors.primary : colors.text }]}>
           {value}
         </Text>
       )}
@@ -178,7 +171,7 @@ const LinkLine = ({ link, onPress }: { link: DiscussionRequestLink; onPress: () 
     metrics: { fontSizes },
   } = useTheme()
   return (
-    <Text onPress={onPress} style={{ fontSize: fontSizes.p, color: colors.primary, marginTop: 3 }}>
+    <Text onPress={onPress} style={[styles.fieldContent, { fontSize: fontSizes.p, color: colors.primary }]}>
       {link.name}
     </Text>
   )
