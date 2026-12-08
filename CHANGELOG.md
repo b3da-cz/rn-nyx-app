@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.32
+- přesun pevných stylů hlaviček příspěvků a jejich akcí
+
 ## 0.41.31
 - přesun pevných stylů přihlašovací obrazovky
 

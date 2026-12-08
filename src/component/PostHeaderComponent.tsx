@@ -18,6 +18,7 @@ import {
 import { PostHeaderCommonComponent } from './PostHeaderCommonComponent'
 import { useAppSelector } from '../store/hooks'
 import { selectSettings } from '../store/settings'
+import { postHeaderStyles as styles } from './postHeaderStyles'
 
 type Props = {
   post: any
@@ -294,16 +295,7 @@ class PostHeader extends Component<Props & { localLastReadEnabled: boolean }> {
             </TouchableRipple>
           </View>
           {this.state.areButtonsVisible && (
-            <View
-              style={{
-                position: 'absolute',
-                top: 0,
-                right: 0,
-                bottom: 0,
-                left: 0,
-                flexDirection: 'row',
-                overflow: 'hidden',
-              }}>
+            <View style={[styles.actionRow, styles.actionOverlay]}>
               <ButtonSquareComponent
                 key={`${post.id}_btn_report`}
                 width={btnWidth}

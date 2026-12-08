@@ -7,7 +7,8 @@ import {
   RatingDetailDialogComponent,
   UserIconComponent,
 } from '../component'
-import { formatDate, Theme } from '../lib'
+import { formatDate, Styling, Theme } from '../lib'
+import { postHeaderStyles as styles } from './postHeaderStyles'
 
 type Props = {
   post: any
@@ -48,24 +49,16 @@ export const PostHeaderCommonComponent: React.FC<Props> = ({
   }
   return (
     <View
-      style={{
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        paddingHorizontal: 3,
-        paddingVertical: 3,
-        borderTopColor: colors.disabled,
-        // borderTopWidth: 1,
-        borderLeftColor: isUnread ? colors.primary : colors.card,
-        borderLeftWidth: 3,
-      }}>
-      <View
-        style={{
-          flexDirection: 'row',
-          justifyContent: 'flex-start',
-          alignItems: 'center',
-          width: post.replies?.length > 0 && isInteractive ? '70%' : '80%',
-        }}>
+      style={[
+        Styling.groups.flexRowSpbCentered,
+        styles.header,
+        {
+          borderTopColor: colors.disabled,
+          // borderTopWidth: 1,
+          borderLeftColor: isUnread ? colors.primary : colors.card,
+        },
+      ]}>
+      <View style={[styles.author, { width: post.replies?.length > 0 && isInteractive ? '70%' : '80%' }]}>
         {isReply && <Icon name={'corner-down-right'} size={20} style={{ marginRight: blocks.medium }} />}
         {post.username?.length > 0 && <UserIconComponent username={post.username} marginRight={10} />}
         <View>
@@ -106,7 +99,7 @@ export const PostHeaderCommonComponent: React.FC<Props> = ({
           </Text>
         </View>
       </View>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+      <View style={Styling.groups.flexRowSpbCentered}>
         {post.rating !== undefined && (
           <RatingDetailDialogComponent
             isDisabled={!isInteractive}

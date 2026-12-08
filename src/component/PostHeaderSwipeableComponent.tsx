@@ -21,6 +21,7 @@ import { TabSwipeContext } from '../lib/TabSwipeContext'
 import { useAppSelector } from '../store/hooks'
 import { selectSettings } from '../store/settings'
 import { PostHeaderCommonComponent } from './PostHeaderCommonComponent'
+import { postHeaderStyles as styles } from './postHeaderStyles'
 
 type Props = {
   post: any
@@ -265,7 +266,7 @@ class SwipeablePostHeader extends Component<Props & { localLastReadEnabled: bool
   renderMailLeftActions() {
     const { post, theme: { colors }, isReply } = this.props
     return (
-      <View style={{ flexDirection: 'row' }} collapsable={false}>
+      <View style={styles.actionRow} collapsable={false}>
         {[
           isReply && (
             <ButtonSquareComponent
@@ -345,7 +346,7 @@ class SwipeablePostHeader extends Component<Props & { localLastReadEnabled: bool
             this.props.mailMode
               ? () => this.renderMailLeftActions()
               : () => (
-                  <View style={{ flexDirection: 'row' }} collapsable={false}>
+                  <View style={styles.actionRow} collapsable={false}>
                     {[
                       !post.parsed?.advertisement && (
                         <ButtonSquareComponent
@@ -410,7 +411,7 @@ class SwipeablePostHeader extends Component<Props & { localLastReadEnabled: bool
               ? undefined
               : post.can_be_rated
               ? () => (
-                  <View style={{ flexDirection: 'row' }} collapsable={false}>
+                  <View style={styles.actionRow} collapsable={false}>
                     <ButtonSquareComponent
                       key={`${post.id}_btn_thumbs_up`}
                       icon={'thumbs-up'}
