@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.37
+- přesun pevných stylů obrazovky O aplikaci
+
 ## 0.41.36
 - přesun pevných stylů pruhu zakoupených položek podpory
 

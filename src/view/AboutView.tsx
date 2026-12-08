@@ -4,19 +4,22 @@ import { Text } from 'react-native-paper'
 import { androidStackBottomInset, LinkComponent, SectionHeaderComponent, UserRowComponent } from '../component'
 import { useTheme } from '../lib'
 import { contributors, testers, supporters } from '../../credits.json'
+import { aboutViewStyles as styles } from './aboutViewStyles'
+import { listScreenStyles } from './listScreenStyles'
 
 type Props = {
   navigation: any
 }
 export function AboutView({ navigation }: Props) {
   const theme = useTheme()
+  const screenStyle = [listScreenStyles.fill, { backgroundColor: theme.colors.background }]
   return (
-    <View style={{ backgroundColor: theme.colors.background, flex: 1 }}>
+    <View style={screenStyle}>
       <ScrollView
-        style={{ backgroundColor: theme.colors.background, flex: 1 }}
+        style={screenStyle}
         contentContainerStyle={{ paddingBottom: androidStackBottomInset }}>
         <SectionHeaderComponent title={'Nnn'} backgroundColor={theme.colors.surface} />
-        <Text style={{ padding: 5 }}>
+        <Text style={styles.paragraph}>
           Nnn je neoficiální mobilní klient pro diskuzní server Nyx.cz, psaný v JS/TS s použitím frameworku
           React-Native. Aktuálně je ve vývoji pouze verze pro Android. Aplikaci můžete nainstalovat z Google Play,
           případně zbuildit ze zdrojového kódu.
@@ -41,24 +44,24 @@ export function AboutView({ navigation }: Props) {
           onPress={() => Linking.openURL('https://docs.rnd.blue/nnn-privacy-policy.html').catch(() => null)}>
           Zásady ochrany soukromí
         </LinkComponent>
-        <Text style={{ padding: 5 }}>
+        <Text style={styles.paragraph}>
           {'Děkuji všem, kteří se podíleli na testování a ladění prvních vydání aplikace, či přispěli svým kódem později, zejména pak IDs níže.' +
             '\nTaké bych rád poděkoval těm, kteří se rozhodli podpořit vývoj aplikace na buymeacoffee.'}
         </Text>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
-          <View style={{ flex: 1 }}>
+        <View style={styles.credits}>
+          <View style={listScreenStyles.fill}>
             <SectionHeaderComponent title={'Testeři'} backgroundColor={theme.colors.surface} />
             {testers.map(tester => (
               <UserRowComponent user={{ username: tester }} key={`tester-${tester}`} />
             ))}
           </View>
-          <View style={{ flex: 1 }}>
+          <View style={listScreenStyles.fill}>
             <SectionHeaderComponent title={'Contributors'} backgroundColor={theme.colors.surface} />
             {contributors.map(contributor => (
               <UserRowComponent user={{ username: contributor }} key={`contributor-${contributor}`} />
             ))}
           </View>
-          <View style={{ flex: 1 }}>
+          <View style={listScreenStyles.fill}>
             <SectionHeaderComponent
               title={'Podporovatelé'}
               backgroundColor={theme.colors.surface}
