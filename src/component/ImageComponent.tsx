@@ -12,10 +12,12 @@ import {
   isImageDownloadUnlimited,
   rememberLoadedImageUrl,
   shouldSkipImageDownload,
+  Styling,
   subscribeLoadedImageUrls,
   useTheme,
 } from '../lib'
 import { ImageLoaderComponent } from './ImageLoaderComponent'
+import { inlineImageStyles as styles } from './inlineImageStyles'
 import { ImageRipple } from './ripple/ImageRipple'
 import { selectSettings } from '../store/settings'
 import { useAppSelector } from '../store/hooks'
@@ -187,39 +189,38 @@ export const ImageComponent = ({
   const boxHeight = blocked ? placeholderHeight : imgHeight || placeholderHeight
   return (
     <ImageRipple
-      style={{
-        width: imgWidth + 2 * blocks.medium,
-        height: boxHeight + 2 * blocks.medium,
-        overflow: 'hidden',
-        borderRadius: roundness,
-      }}
+      style={[
+        styles.frame,
+        { width: imgWidth + 2 * blocks.medium, height: boxHeight + 2 * blocks.medium, borderRadius: roundness },
+      ]}
       onPress={() => onPress()}
     >
       <View
-        style={{
-          width: imgWidth,
-          height: boxHeight,
-          margin: blocks.medium,
-          borderRadius: roundness,
-          overflow: 'hidden',
-          backgroundColor: blocked ? colors.card : 'transparent',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
+        style={[
+          styles.frame,
+          Styling.groups.flexCentered,
+          {
+            width: imgWidth,
+            height: boxHeight,
+            margin: blocks.medium,
+            borderRadius: roundness,
+            backgroundColor: blocked ? colors.card : 'transparent',
+          },
+        ]}
       >
         {blocked ? (
           <>
             <Icon name="image" size={Math.min(48, Math.max(24, imgWidth / 8))} color={colors.disabled} />
             {!!sizeLabel && (
               <Text
-                style={{
-                  position: 'absolute',
-                  top: 6,
-                  right: 8,
-                  color: sizeLabel.overMb ? colors.error : colors.disabled,
-                  fontSize: fontSizes.small,
-                  fontWeight: sizeLabel.overMb ? 'bold' : 'normal',
-                }}
+                style={[
+                  styles.sizeLabel,
+                  {
+                    color: sizeLabel.overMb ? colors.error : colors.disabled,
+                    fontSize: fontSizes.small,
+                    fontWeight: sizeLabel.overMb ? 'bold' : 'normal',
+                  },
+                ]}
               >
                 {sizeLabel.text}
               </Text>
@@ -228,11 +229,7 @@ export const ImageComponent = ({
         ) : (
           <>
             <Image
-              style={{
-                backgroundColor: 'transparent',
-                width: imgWidth,
-                height: boxHeight,
-              }}
+              style={[styles.image, { width: imgWidth, height: boxHeight }]}
               resizeMode={isCoverResizeMode ? 'cover' : 'contain'}
               source={{ uri: src }}
               fadeDuration={0}
@@ -240,7 +237,7 @@ export const ImageComponent = ({
               onLoadEnd={markLoaded}
             />
             {!isLoaded && (
-              <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
+              <View style={[StyleSheet.absoluteFill, Styling.groups.flexCentered]}>
                 <ImageLoaderComponent />
               </View>
             )}

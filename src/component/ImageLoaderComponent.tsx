@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react'
 import { Animated, Easing, View } from 'react-native'
 import { useTheme } from '../lib'
+import { inlineImageStyles as styles } from './inlineImageStyles'
 
 type Props = {
   color?: string
@@ -27,7 +28,7 @@ export const ImageLoaderComponent = ({ color, size = 10 }: Props) => {
     return () => anims.forEach(a => a.stop())
   }, [d1, d2, d3])
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+    <View style={styles.loader}>
       {[d1, d2, d3].map((v, i) => (
         <Animated.View
           key={i}

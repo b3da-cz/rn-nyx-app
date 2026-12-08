@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.42
+- přesun pevných stylů obrázků v příspěvcích a jejich indikátoru načítání
+
 ## 0.41.41
 - přesun pevných stylů celoobrazovkového prohlížeče obrázků
 
