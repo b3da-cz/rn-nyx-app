@@ -12,6 +12,8 @@ import { selectNotepadList, selectNotepadSource } from '../store/notepad'
 import { loadNotepadList } from '../store/notepadActions'
 import { useSessionClient } from '../lib/SessionClientContext'
 import { useTheme } from '../lib/Theme'
+import { listScreenStyles } from './listScreenStyles'
+import { notepadScreenStyles as styles } from './notepadScreenStyles'
 
 const SOURCE_LABEL = {
   api: 'z api',
@@ -60,11 +62,11 @@ export const NotepadView = ({ navigation }) => {
     : sections
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+    <View style={[listScreenStyles.fill, { backgroundColor: theme.colors.background }]}>
       <SearchFieldComponent value={query} onChangeText={setQuery} placeholder={t('notepad.search')} />
       <SectionList
-        style={{ flex: 1 }}
-        contentContainerStyle={{ paddingBottom: 88 }}
+        style={listScreenStyles.fill}
+        contentContainerStyle={styles.scrollContent}
         sections={visible.map(section => ({
           id: section.id,
           title: section.title || t('notepad.uncategorized'),
@@ -87,60 +89,64 @@ export const NotepadView = ({ navigation }) => {
           const isPublic = item.public === true
           const isPrivate = item.public === false
           return (
-          <TouchableRipple
-            rippleColor={theme.colors.ripple}
-            onPress={() => navigation.push('notepadEntry', { entryId: item.id })}
-            style={{
-              backgroundColor: theme.colors.row,
-              paddingLeft: theme.metrics.blocks.small,
-              paddingRight: theme.metrics.blocks.medium,
-              marginBottom: theme.metrics.blocks.small,
-              borderColor: theme.colors.row,
-              borderLeftWidth: 3,
-              borderLeftColor: isPublic ? theme.colors.primary : theme.colors.row,
-            }}>
-            <View style={[Styling.groups.flexRowSpbCentered, { minHeight: theme.metrics.blocks.rowDiscussion }]}>
-              <Text
-                numberOfLines={1}
-                style={{
-                  flex: 1,
-                  marginRight: theme.metrics.blocks.small,
-                  fontSize: theme.metrics.fontSizes.p - 1,
-                  color: theme.colors.text,
-                  opacity: isPrivate ? 0.9 : 1,
-                }}>
-                {item.title || `#${item.id}`}
-              </Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <TouchableRipple
+              rippleColor={theme.colors.ripple}
+              onPress={() => navigation.push('notepadEntry', { entryId: item.id })}
+              style={[
+                styles.entryRow,
+                {
+                  backgroundColor: theme.colors.row,
+                  paddingLeft: theme.metrics.blocks.small,
+                  paddingRight: theme.metrics.blocks.medium,
+                  marginBottom: theme.metrics.blocks.small,
+                  borderColor: theme.colors.row,
+                  borderLeftColor: isPublic ? theme.colors.primary : theme.colors.row,
+                },
+              ]}>
+              <View style={[Styling.groups.flexRowSpbCentered, { minHeight: theme.metrics.blocks.rowDiscussion }]}>
                 <Text
                   numberOfLines={1}
-                  style={{
-                    width: theme.metrics.fontSizes.small * 13,
-                    textAlign: 'right',
-                    color: theme.colors.disabled,
-                    fontSize: theme.metrics.fontSizes.small,
-                    fontVariant: ['tabular-nums'],
-                  }}>
-                  {when(item)}
+                  style={[
+                    listScreenStyles.fill,
+                    {
+                      marginRight: theme.metrics.blocks.small,
+                      fontSize: theme.metrics.fontSizes.p - 1,
+                      color: theme.colors.text,
+                      opacity: isPrivate ? 0.9 : 1,
+                    },
+                  ]}>
+                  {item.title || `#${item.id}`}
                 </Text>
-                <View
-                  style={{
-                    width: theme.metrics.fontSizes.p,
-                    marginLeft: theme.metrics.blocks.small,
-                    alignItems: 'center',
-                  }}>
-                  {(isPublic || isPrivate) && (
-                    <Icon
-                      name={isPublic ? 'globe' : 'lock'}
-                      size={theme.metrics.fontSizes.p}
-                      color={theme.colors.text}
-                      style={{ opacity: 0.9 }}
-                    />
-                  )}
+                <View style={Styling.groups.flexRowCentered}>
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      styles.entryDate,
+                      {
+                        width: theme.metrics.fontSizes.small * 13,
+                        color: theme.colors.disabled,
+                        fontSize: theme.metrics.fontSizes.small,
+                      },
+                    ]}>
+                    {when(item)}
+                  </Text>
+                  <View
+                    style={[
+                      styles.visibilityColumn,
+                      { width: theme.metrics.fontSizes.p, marginLeft: theme.metrics.blocks.small },
+                    ]}>
+                    {(isPublic || isPrivate) && (
+                      <Icon
+                        name={isPublic ? 'globe' : 'lock'}
+                        size={theme.metrics.fontSizes.p}
+                        color={theme.colors.text}
+                        style={styles.visibilityIcon}
+                      />
+                    )}
+                  </View>
                 </View>
               </View>
-            </View>
-          </TouchableRipple>
+            </TouchableRipple>
           )
         }}
       />
@@ -149,13 +155,15 @@ export const NotepadView = ({ navigation }) => {
           <>
             {source ? (
               <View
-                style={{
-                  paddingHorizontal: theme.metrics.blocks.medium,
-                  paddingTop: theme.metrics.blocks.small,
-                  paddingBottom: theme.metrics.blocks.small + insetBottom,
-                  borderTopWidth: 1,
-                  borderTopColor: theme.colors.surface,
-                }}>
+                style={[
+                  styles.sourceFooter,
+                  {
+                    paddingHorizontal: theme.metrics.blocks.medium,
+                    paddingTop: theme.metrics.blocks.small,
+                    paddingBottom: theme.metrics.blocks.small + insetBottom,
+                    borderTopColor: theme.colors.surface,
+                  },
+                ]}>
                 <Text style={{ color: theme.colors.disabled, fontSize: theme.metrics.fontSizes.small }}>
                   {SOURCE_LABEL[source]}
                 </Text>
@@ -163,12 +171,10 @@ export const NotepadView = ({ navigation }) => {
             ) : null}
             <Portal>
               <FAB
-                style={{
-                  position: 'absolute',
-                  right: 16,
-                  bottom: insetBottom + (source ? 36 : 0),
-                  backgroundColor: theme.colors.primary,
-                }}
+                style={[
+                  styles.createButton,
+                  { bottom: insetBottom + (source ? 36 : 0), backgroundColor: theme.colors.primary },
+                ]}
                 icon={'plus'}
                 visible={isFocused}
                 onPress={() => navigation.push('notepadEdit', { url: NOTEPAD_CREATE_URL })}

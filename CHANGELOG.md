@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.24
+- přesun pevných stylů seznamu a detailu poznámek
+
 ## 0.41.23
 - sdílené pevné styly editoru poznámek a formuláře pro vytvoření události
 

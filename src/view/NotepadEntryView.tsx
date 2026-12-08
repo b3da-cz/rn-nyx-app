@@ -19,6 +19,8 @@ import { loadNotepadEntry } from '../store/notepadActions'
 import { FileView } from './FileView'
 import { useSessionClient } from '../lib/SessionClientContext'
 import { useTheme } from '../lib/Theme'
+import { listScreenStyles } from './listScreenStyles'
+import { notepadScreenStyles as styles } from './notepadScreenStyles'
 
 const stamp = (value?: string) => {
   if (!value) {
@@ -76,12 +78,14 @@ export const NotepadEntryView = ({ navigation, route }) => {
                   <NativeText
                     key={line}
                     numberOfLines={1}
-                    style={{
-                      color: theme.colors.disabled,
-                      fontSize: theme.metrics.fontSizes.small,
-                      lineHeight: Math.round(theme.metrics.fontSizes.small * 1.3),
-                      textAlign: 'right',
-                    }}>
+                    style={[
+                      styles.entryMetadata,
+                      {
+                        color: theme.colors.disabled,
+                        fontSize: theme.metrics.fontSizes.small,
+                        lineHeight: Math.round(theme.metrics.fontSizes.small * 1.3),
+                      },
+                    ]}>
                     {line}
                   </NativeText>
                 ))}
@@ -98,20 +102,22 @@ export const NotepadEntryView = ({ navigation, route }) => {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
-      {isFetching && !entry && <ActivityIndicator color={theme.colors.primary} style={{ margin: 24 }} />}
+    <View style={[listScreenStyles.fill, { backgroundColor: theme.colors.background }]}>
+      {isFetching && !entry && <ActivityIndicator color={theme.colors.primary} style={styles.entryLoading} />}
       {!!entry && (
         <View
-          style={{
-            flex: 1,
-            backgroundColor: theme.colors.surface,
-            paddingHorizontal: codeKind ? 0 : theme.metrics.blocks.medium,
-            paddingTop: codeKind ? 0 : theme.metrics.blocks.medium,
-          }}>
+          style={[
+            listScreenStyles.fill,
+            {
+              backgroundColor: theme.colors.surface,
+              paddingHorizontal: codeKind ? 0 : theme.metrics.blocks.medium,
+              paddingTop: codeKind ? 0 : theme.metrics.blocks.medium,
+            },
+          ]}>
           {codeKind ? (
             <FileView inline source={body} name={`note.${codeKind}`} />
           ) : (
-            <ScrollView contentContainerStyle={{ paddingBottom: 88 }}>
+            <ScrollView contentContainerStyle={styles.scrollContent}>
               <Text selectable style={{ color: theme.colors.text, fontSize: theme.metrics.fontSizes.p }}>
                 {body}
               </Text>
