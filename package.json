@@ -1,7 +1,7 @@
 {
   "name": "nnn",
-  "version": "0.41.38",
-  "buildVersion": 225,
+  "version": "0.41.39",
+  "buildVersion": 226,
   "description": "Mobile app for Nyx.cz",
   "private": true,
   "repository": {

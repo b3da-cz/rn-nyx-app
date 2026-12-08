@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.39
+- přesun pevných stylů navigační hlavičky a oprava typu maximální šířky akcí
+
 ## 0.41.38
 - přesun pevných stylů sdíleného vyhledávacího pole
 
