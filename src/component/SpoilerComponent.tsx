@@ -4,6 +4,7 @@ import { Dialog, Portal, Text } from 'react-native-paper'
 import { useTheme } from '../lib'
 import { selectTextSelectionEnabled } from '../store/settings'
 import { useAppSelector } from '../store/hooks'
+import { postBodyStyles } from './postBodyStyles'
 
 export const SpoilerComponent = ({ text }) => {
   const [isVisible, setIsVisible] = useState(false)
@@ -17,7 +18,7 @@ export const SpoilerComponent = ({ text }) => {
       {isVisible && (
         <Portal>
           <Dialog visible={isVisible} onDismiss={() => setIsVisible(false)}>
-            <Dialog.ScrollArea style={{ paddingLeft: 5, paddingRight: 5 }}>
+            <Dialog.ScrollArea style={postBodyStyles.spoilerScrollArea}>
               <ScrollView>
                 <Text
                   selectable={selectable}

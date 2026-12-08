@@ -272,7 +272,7 @@ class PostContent extends Component<PostContentProps> {
             text={shown}
             query={query}
             emphasized
-            style={[postBodyStyles.italicHighlight, { color: colors.text, fontSize: metrics.fontSizes.p }]}
+            style={[postBodyStyles.italicText, { color: colors.text, fontSize: metrics.fontSizes.p }]}
           />
         </Text>
       )

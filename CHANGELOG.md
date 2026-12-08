@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.48
+- přesun pevných stylů textu příspěvků a dialogu spoileru
+
 ## 0.41.47
 - přesun pevných stylů vykreslování Markdownu včetně tabulek a bloků kódu
 
