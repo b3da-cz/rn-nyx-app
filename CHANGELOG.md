@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.43
+- přesun pevných stylů překryvu pro skrytí obsahu a odemykání aplikace
+
 ## 0.41.42
 - přesun pevných stylů obrázků v příspěvcích a jejich indikátoru načítání
 

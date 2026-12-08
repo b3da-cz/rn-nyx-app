@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { AppState, AppStateStatus, BackHandler, StyleSheet, View } from 'react-native'
+import { AppState, AppStateStatus, BackHandler, View } from 'react-native'
 import { Portal, Text } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons'
 import { authenticateFingerprint, setSettingsCover, shouldRequireFingerprint, Storage, t, Theme } from '../lib'
 import { ButtonComponent } from './ButtonComponent'
+import { appGuardStyles as styles } from './appGuardStyles'
 
 type Props = {
   ready: boolean
@@ -108,7 +109,7 @@ export const AppGuard = ({ ready, enabled, minutes, cover, theme }: Props) => {
     <Portal>
       <View style={[styles.container, { backgroundColor: colors.background }]}>
         {locked && !covered && (
-          <View style={{ alignItems: 'center', paddingHorizontal: metrics.blocks.large }}>
+          <View style={[styles.unlockContent, { paddingHorizontal: metrics.blocks.large }]}>
             <Icon name="fingerprint" size={72} color={colors.accent || colors.text} />
             <ButtonComponent
               label={t('profile.fingerprintUnlock')}
@@ -129,17 +130,3 @@ export const AppGuard = ({ ready, enabled, minutes, cover, theme }: Props) => {
     </Portal>
   )
 }
-
-const styles = StyleSheet.create({
-  container: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    zIndex: 10000,
-    elevation: 10000,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-})
