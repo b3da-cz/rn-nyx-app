@@ -1,12 +1,11 @@
 import React, { useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { View } from 'react-native'
 import { Menu, Text, TouchableRipple } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/Feather'
 import { SEARCH_KINDS, type SearchKind } from '../lib/search'
 import type { Theme } from '../lib/Theme'
 import { t } from '../lib/Strings'
-
-const controlSize = 44
+import { searchKindSwitchStyles as styles } from './discussionControlStyles'
 
 export const kindLabel = (kind: SearchKind) => t(kind === 'events' ? 'events.title' : kind)
 
@@ -122,15 +121,3 @@ export const SearchKindSwitch = ({
     </View>
   )
 }
-
-const styles = StyleSheet.create({
-  bar: { minHeight: controlSize, borderLeftWidth: 3 },
-  tabRow: { flexDirection: 'row', minHeight: controlSize },
-  tab: { flex: 1, minHeight: controlSize, alignItems: 'center', justifyContent: 'center' },
-  tabLabel: { textAlign: 'center' },
-  menuRow: { flexDirection: 'row', alignItems: 'center', minHeight: controlSize },
-  menuLabel: { flex: 1, fontWeight: '700' },
-  menuButton: { minHeight: controlSize, minWidth: controlSize, alignItems: 'center', justifyContent: 'center' },
-  measurement: { position: 'absolute', opacity: 0, left: 0, top: 0 },
-  measuredLabel: { alignSelf: 'flex-start', fontWeight: '700' },
-})

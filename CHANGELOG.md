@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.62
+- přesun pevných stylů přepínače typu vyhledávání a tlačítka filtru přečtených diskuzí
+
 ## 0.41.61
 - přesun pevných stylů dialogu systémového promptu
 

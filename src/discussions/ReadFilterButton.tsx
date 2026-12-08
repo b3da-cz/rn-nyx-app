@@ -1,9 +1,9 @@
 import React from 'react'
-import { StyleSheet } from 'react-native'
 import { FAB } from 'react-native-paper'
 import type { Theme } from '../lib/Theme'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { selectSettings } from '../store/settings'
+import { readFilterButtonStyles as styles } from './discussionControlStyles'
 import { toggleReadOnLists } from './listPreferences'
 
 export function ReadFilterButton({ theme }: { theme: Theme }) {
@@ -23,7 +23,3 @@ export function ReadFilterButton({ theme }: { theme: Theme }) {
     />
   )
 }
-
-const styles = StyleSheet.create({
-  button: { position: 'absolute', margin: 16, right: 0, top: 0, opacity: 0.75 },
-})
