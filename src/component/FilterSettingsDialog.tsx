@@ -1,5 +1,5 @@
 import React, { Component } from 'react'
-import { LayoutAnimation, ScrollView, StyleSheet, View } from 'react-native'
+import { LayoutAnimation, ScrollView, View } from 'react-native'
 import { Dialog, FAB, Text, TextInput, IconButton } from 'react-native-paper'
 import { androidStackBottomInset, SafeBottom, UserRowComponent } from '../component'
 import { LayoutAnimConf, Styling, t, useTheme, type Nyx, type Theme } from '../lib'
@@ -8,7 +8,7 @@ import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { selectBlockedUsers, selectFilters } from '../store/settings'
 import { saveFilters } from '../store/settingsActions'
 import type { AppDispatch } from '../store/store'
-import { filterFormStyles } from './filterFormStyles'
+import { filterFormStyles, filterSettingsDialogStyles as styles } from './filterFormStyles'
 
 type Props = {
   dispatch: AppDispatch
@@ -192,9 +192,3 @@ export function FilterSettingsDialog() {
   const blockedUsers = useAppSelector(selectBlockedUsers)
   return <FilterDialog {...{ dispatch, nyx, theme, filters, blockedUsers }} />
 }
-
-const styles = StyleSheet.create({
-  container: { position: 'absolute', right: 0 },
-  phraseInput: { width: '85%' },
-  sectionLabel: { marginBottom: 5 },
-})

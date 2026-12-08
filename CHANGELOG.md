@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.55
+- přesun pevných stylů panelů filtrů diskuzí a hodnocení a dialogu nastavení filtrů
+
 ## 0.41.54
 - přesun pevných stylů náhledu sdíleného obsahu a sjednocení zarovnání řádku souboru
 

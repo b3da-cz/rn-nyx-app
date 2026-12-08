@@ -1,10 +1,10 @@
 import React, { useState } from 'react'
-import { LayoutAnimation, Platform, ScrollView, StyleSheet, View } from 'react-native'
+import { LayoutAnimation, Platform, ScrollView, View } from 'react-native'
 import { IconButton, Text, TextInput, TouchableRipple } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/Feather'
 import { ButtonComponent, LoaderComponent, UserRowComponent } from '../component'
 import { LayoutAnimConf, Nyx, Styling, t, useTheme, wait } from '../lib'
-import { filterFormStyles } from './filterFormStyles'
+import { filterFormStyles, discussionFilterBarStyles as styles } from './filterFormStyles'
 
 type Props = {
   discussionTitle: string
@@ -221,18 +221,5 @@ export const DiscussionFilterBarComponent = ({ discussionTitle, nyx, onFilter, o
     </View>
   )
 }
-
-const styles = StyleSheet.create({
-  panel: { top: 0, right: 0, zIndex: 1, width: '100%' },
-  backButton: { marginLeft: 10 },
-  title: { maxWidth: '70%', marginRight: 'auto' },
-  searchIcon: { marginRight: 10 },
-  row: { flexDirection: 'row' },
-  inputColumn: { width: '50%' },
-  inputBackground: { backgroundColor: 'inherit' },
-  userResults: { maxHeight: '55%' },
-  ratingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
-  ratingInput: { textAlign: 'center' },
-})
 
 const discussionInputStyle = [filterFormStyles.input, styles.inputBackground]

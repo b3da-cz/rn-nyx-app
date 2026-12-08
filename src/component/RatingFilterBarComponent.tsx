@@ -1,9 +1,10 @@
 import React, { useState } from 'react'
-import { LayoutAnimation, StyleSheet, View } from 'react-native'
+import { LayoutAnimation, View } from 'react-native'
 import { TouchableRipple } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/Feather'
 import { ButtonComponent, ButtonSquareComponent } from '../component'
 import { exclusiveLastPostsFilter, LayoutAnimConf, Styling, useTheme, wait } from '../lib'
+import { ratingFilterBarStyles as styles } from './filterFormStyles'
 
 type Props = {
   filter: ReturnType<typeof exclusiveLastPostsFilter>
@@ -124,10 +125,3 @@ export const RatingFilterBarComponent = ({ filter, onFilter }: Props) => {
     </TouchableRipple>
   )
 }
-
-const styles = StyleSheet.create({
-  anchor: { position: 'absolute', top: 0, right: 0, zIndex: 1 },
-  expanded: { height: 50, width: '100%' },
-  collapsed: { margin: 16, width: 42, height: 42, borderRadius: 25, opacity: 0.75 },
-  controls: { flexDirection: 'row' },
-})
