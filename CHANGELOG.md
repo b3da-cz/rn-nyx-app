@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.58
+- přesun pevných stylů odpovědí v oznámeních a detailu hodnocení příspěvků
+
 ## 0.41.57
 - přesun pevných stylů nastavení motivu do společného souboru nastavení
 

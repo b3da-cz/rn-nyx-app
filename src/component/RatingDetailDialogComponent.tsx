@@ -1,9 +1,10 @@
 import React, { useState } from 'react'
-import { ScrollView, StyleSheet, View } from 'react-native'
+import { ScrollView, View } from 'react-native'
 import { Dialog, Portal, Text, TouchableRipple } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/Feather'
 import { Styling, useTheme } from '../lib'
 import { UserRowComponent } from '../component'
+import { ratingDetailDialogStyles as styles } from './ratingDetailStyles'
 
 export const RatingDetailDialogComponent = ({
   postKey,
@@ -85,9 +86,3 @@ export const RatingDetailDialogComponent = ({
     </View>
   )
 }
-
-const styles = StyleSheet.create({
-  dialogContent: { paddingLeft: 5, paddingRight: 5 },
-  ratingsList: { marginVertical: 5 },
-  rating: { paddingHorizontal: 5, paddingVertical: 10, width: 45, textAlign: 'right' },
-})

@@ -1,9 +1,10 @@
 import React from 'react'
-import { StyleSheet, View } from 'react-native'
+import { View } from 'react-native'
 import Icon from 'react-native-vector-icons/Feather'
 import { TouchableRipple } from 'react-native-paper'
 import { UserIconComponent } from './UserIconComponent'
 import { useTheme } from '../lib'
+import { ratingDetailStyles as styles } from './ratingDetailStyles'
 
 type Props = {
   postKey?: string
@@ -63,12 +64,3 @@ export const RatingDetailComponent = ({
     </TouchableRipple>
   )
 }
-
-const styles = StyleSheet.create({
-  ratings: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'flex-start',
-    flexWrap: 'wrap',
-  },
-})

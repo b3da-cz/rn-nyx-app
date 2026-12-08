@@ -1,5 +1,5 @@
 import React from 'react'
-import { FlatList, StyleSheet, View } from 'react-native'
+import { FlatList, View } from 'react-native'
 import { TouchableRipple } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/Feather'
 import { FetchProgressComponent, PostComponent, RatingDetailComponent } from '../component'
@@ -15,6 +15,7 @@ import { selectSettings } from '../store/settings'
 import { useSessionClient } from '../lib/SessionClientContext'
 import { useTheme } from '../lib/Theme'
 import { listScreenStyles } from './listScreenStyles'
+import { notificationStyles as styles } from './notificationStyles'
 
 export function NotificationsView({ navigation }: { navigation: any }) {
   const dispatch = useAppDispatch()
@@ -134,9 +135,3 @@ export function NotificationsView({ navigation }: { navigation: any }) {
     </View>
   )
 }
-
-const styles = StyleSheet.create({
-  replyRow: { flexDirection: 'row' },
-  replyLink: { flex: 1, alignItems: 'center', justifyContent: 'center', zIndex: 1 },
-  replyPost: { flex: 5 },
-})
