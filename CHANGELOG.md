@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.57
+- přesun pevných stylů nastavení motivu do společného souboru nastavení
+
 ## 0.41.56
 - přesun pevných stylů filtru událostí a sdílených rozměrů panelu
 

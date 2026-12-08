@@ -20,6 +20,15 @@ export const settingsStyles = StyleSheet.create({
   systemPromptHint: { marginTop: 2 },
 })
 
+export const themeViewStyles = StyleSheet.create({
+  pickerRow: { flexDirection: 'row' },
+  themeColumn: { width: '33.333%' },
+  colorGroup: { marginTop: 10 },
+  colorColumn: { width: '20%' },
+  exportButton: { position: 'absolute', margin: 16, right: 0 },
+  bottomInset: { position: 'absolute', left: 0, right: 0 },
+})
+
 export function getSettingsRowStyles(theme: Theme, rowHeight: number) {
   const {
     colors,

@@ -1,5 +1,5 @@
 import React, { useLayoutEffect, useMemo } from 'react'
-import { ScrollView, StatusBar, StyleSheet, ToastAndroid, View } from 'react-native'
+import { ScrollView, StatusBar, ToastAndroid, View } from 'react-native'
 import Clipboard from '@react-native-clipboard/clipboard'
 import { FAB, Provider as PaperProvider } from 'react-native-paper'
 import {
@@ -23,6 +23,7 @@ import { saveSettings } from '../store/settingsActions'
 import { useSessionClient } from '../lib/SessionClientContext'
 import { RippleSettingsRows } from '../component/ripple/RippleSettingsRows'
 import { usePaperRipple } from '../component/ripple/usePaperRippleTheme'
+import { settingsStyles, themeViewStyles as styles } from './settingsViewStyles'
 
 export function ThemeView({ navigation }: { navigation?: any }) {
   const nyx = useSessionClient()
@@ -53,7 +54,7 @@ export function ThemeView({ navigation }: { navigation?: any }) {
   const pickerGroupStyle = { minHeight: theme.metrics.blocks.rowDiscussion + 33 }
   return (
     <PaperProvider theme={paperTheme}>
-      <View style={[styles.screen, backgroundStyle]}>
+      <View style={[settingsStyles.screen, backgroundStyle]}>
         <StatusBar
           backgroundColor={theme.colors.background}
           barStyle={theme.dark ? 'light-content' : 'dark-content'}
@@ -185,13 +186,3 @@ export function ThemeView({ navigation }: { navigation?: any }) {
     </PaperProvider>
   )
 }
-
-const styles = StyleSheet.create({
-  screen: { height: '100%' },
-  pickerRow: { flexDirection: 'row' },
-  themeColumn: { width: '33.333%' },
-  colorGroup: { marginTop: 10 },
-  colorColumn: { width: '20%' },
-  exportButton: { position: 'absolute', margin: 16, right: 0 },
-  bottomInset: { position: 'absolute', left: 0, right: 0 },
-})
