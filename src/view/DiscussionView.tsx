@@ -73,6 +73,8 @@ import {
 } from '../lib'
 import { showGallery } from '../routes/showGallery'
 import type { AppSettings } from '../settings/config'
+import { discussionViewStyles } from './discussionViewStyles'
+import { listScreenStyles } from './listScreenStyles'
 
 type DiscussionPage = typeof emptyDiscussionPage
 
@@ -1211,7 +1213,7 @@ export class DiscussionView extends Component<Props> {
     const showProgress = progressMode !== 'off' && isFetching
     const loadActive = showProgress && loadSteps.length > 0
     return (
-      <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+      <View style={[listScreenStyles.fill, { backgroundColor: theme.colors.background }]}>
         <BookmarkCategoriesDialog
           isVisible={this.state.isCategoryPickerVisible}
           categories={this.state.bookmarkCategories || []}
@@ -1251,7 +1253,7 @@ export class DiscussionView extends Component<Props> {
           />
         )}
         {loadActive && !listEmpty && (
-          <View style={{ marginTop: 50 }}>
+          <View style={discussionViewStyles.belowHeader}>
             <FetchProgressComponent
               progress={progress}
               fill={false}
@@ -1282,11 +1284,11 @@ export class DiscussionView extends Component<Props> {
               progressViewOffset={Platform.OS === 'android' ? 10 : 0}
             />
           }
-          style={{
-            flex: 1,
-            marginTop: loadActive && !listEmpty ? 0 : 50,
-            backgroundColor: theme.colors.background,
-          }}
+          style={[
+            listScreenStyles.fill,
+            loadActive && !listEmpty ? discussionViewStyles.belowProgress : discussionViewStyles.belowHeader,
+            { backgroundColor: theme.colors.background },
+          ]}
           contentContainerStyle={{
             flexGrow: listEmpty ? 1 : undefined,
             paddingBottom: Math.max(this.props.bottomInset || 0, androidStackBottomInset) + 16,

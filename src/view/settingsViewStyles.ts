@@ -1,6 +1,8 @@
 import { StyleSheet, type TextStyle, type ViewStyle } from 'react-native'
 import type { Theme } from '../lib/Theme'
 
+export const cacheDeleteConfirmationColor = '#DC2626'
+
 export const settingsStyles = StyleSheet.create({
   screen: { height: '100%' },
   sectionHeader: { borderRadius: 0, justifyContent: 'center' },
@@ -11,6 +13,8 @@ export const settingsStyles = StyleSheet.create({
   cacheModalHeader: { flexDirection: 'row', alignItems: 'center', height: 50 },
   cacheModalBackButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   cacheClubList: { flex: 1 },
+  cacheLimitInput: { width: 72 },
+  cacheDeleteConfirmation: { color: cacheDeleteConfirmationColor },
   modelDetails: { flex: 1, paddingRight: 8 },
   modelName: { fontWeight: '600', marginTop: 2 },
   refreshModelsButton: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 0, marginLeft: 8 },

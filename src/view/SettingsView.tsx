@@ -71,7 +71,7 @@ import {
   timelineVisibleDayOptions,
   useTheme,
 } from '../lib'
-import { getSettingsCacheStyles, getSettingsRowStyles, settingsStyles } from './settingsViewStyles'
+import { cacheDeleteConfirmationColor, getSettingsCacheStyles, getSettingsRowStyles, settingsStyles } from './settingsViewStyles'
 
 const SettingsSection = ({
   title,
@@ -985,7 +985,7 @@ class SettingsScreen extends Component<Props> {
                       normalizeDiscussionCacheLimit((this.state.discussionCacheLimit ?? this.props.config.discussionCacheLimit)),
                     )
                   }
-                  style={[rowStyles.numberInput, { width: 72 }]}
+                  style={[rowStyles.numberInput, settingsStyles.cacheLimitInput]}
                 />
               </View>
             )}
@@ -1403,11 +1403,14 @@ class SettingsScreen extends Component<Props> {
                       rippleColor={theme.colors.ripple}
                       onPress={() => this.onCachedClubPress(club.id)}>
                       <View
-                        style={[cacheStyles.clubRow, { borderLeftColor: confirming ? '#DC2626' : theme.colors.surface }]}>
+                        style={[
+                          cacheStyles.clubRow,
+                          { borderLeftColor: confirming ? cacheDeleteConfirmationColor : theme.colors.surface },
+                        ]}>
                         <Text numberOfLines={2} style={cacheStyles.title}>
                           {club.name}
                         </Text>
-                        <Text style={[cacheStyles.clubCaption, confirming && { color: '#DC2626' }]}>
+                        <Text style={[cacheStyles.clubCaption, confirming && settingsStyles.cacheDeleteConfirmation]}>
                           {confirming
                             ? t('profile.discussionCacheDeleteAgain')
                             : `${this.czechCount(

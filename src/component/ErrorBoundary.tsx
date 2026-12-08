@@ -1,5 +1,6 @@
 import React, { Component, ReactNode } from 'react'
 import { Text, View } from 'react-native'
+import { errorBoundaryStyles as styles } from './errorBoundaryStyles'
 
 type Props = {
   children: ReactNode
@@ -26,8 +27,8 @@ export class ErrorBoundary extends Component<Props, State> {
     if (this.state.hasError) {
       return (
         this.props.fallback || (
-          <View style={{ padding: 16, alignItems: 'center' }}>
-            <Text style={{ color: '#d32f2f' }}>Chyba při načítání obsahu</Text>
+          <View style={styles.fallback}>
+            <Text style={styles.message}>Chyba při načítání obsahu</Text>
           </View>
         )
       )

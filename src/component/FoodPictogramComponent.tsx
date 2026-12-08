@@ -1,6 +1,7 @@
 import React from 'react'
 import { View } from 'react-native'
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons'
+import { foodPictogramStyles as styles } from './foodPictogramStyles'
 
 type Props = {
   name: string
@@ -11,17 +12,18 @@ type Props = {
 export const FoodPictogramComponent: React.FC<Props> = ({ name, color, size = 28 }) => {
   if (name === 'sushi') {
     return (
-      <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={[styles.centered, { width: size, height: size }]}>
         <View
-          style={{
-            width: size * 0.85,
-            height: size * 0.85,
-            borderRadius: (size * 0.85) / 2,
-            borderWidth: Math.max(2, size * 0.12),
-            borderColor: color,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}>
+          style={[
+            styles.centered,
+            {
+              width: size * 0.85,
+              height: size * 0.85,
+              borderRadius: (size * 0.85) / 2,
+              borderWidth: Math.max(2, size * 0.12),
+              borderColor: color,
+            },
+          ]}>
           <View
             style={{
               width: size * 0.3,
@@ -37,9 +39,9 @@ export const FoodPictogramComponent: React.FC<Props> = ({ name, color, size = 28
 
   if (name === 'vegeburger') {
     return (
-      <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={[styles.centered, { width: size, height: size }]}>
         <MaterialCommunityIcons name={'hamburger'} size={size} color={color} />
-        <View style={{ position: 'absolute', top: -2, right: -2 }}>
+        <View style={styles.sproutBadge}>
           <MaterialCommunityIcons name={'sprout'} size={size * 0.55} color={color} />
         </View>
       </View>
@@ -48,9 +50,9 @@ export const FoodPictogramComponent: React.FC<Props> = ({ name, color, size = 28
 
   if (name === 'pizza_vegetariana') {
     return (
-      <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={[styles.centered, { width: size, height: size }]}>
         <MaterialCommunityIcons name={'pizza'} size={size} color={color} />
-        <View style={{ position: 'absolute', top: -2, right: -2 }}>
+        <View style={styles.sproutBadge}>
           <MaterialCommunityIcons name={'sprout'} size={size * 0.55} color={color} />
         </View>
       </View>

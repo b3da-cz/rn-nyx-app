@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.64
+- přesun pevných stylů piktogramů jídla, chybového zobrazení, diskuzí a nastavení cache
+
 ## 0.41.63
 - přesun pevných stylů připomínek, uživatelských ikon, kvót Lumo a knihovny asistenta
 
