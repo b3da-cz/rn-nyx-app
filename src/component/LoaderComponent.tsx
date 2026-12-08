@@ -1,14 +1,16 @@
 import React from 'react'
 import { ActivityIndicator, Text, View } from 'react-native'
+import type { ViewStyle } from 'react-native'
 import Icon from 'react-native-vector-icons/Feather'
-import { Theme, useTheme } from '../lib'
+import { Styling, Theme, useTheme } from '../lib'
+import { loaderStyles as styles } from './loaderStyles'
 
 type Props = {
   label?: string
   icon?: string
   theme?: Theme
-  width?: string | number
-  height?: string | number
+  width?: ViewStyle['width']
+  height?: ViewStyle['height']
   textAlign?: 'center' | 'auto' | 'left' | 'right' | 'justify' | undefined
   color?: string
   backgroundColor?: string
@@ -46,28 +48,23 @@ export const LoaderComponent = ({
   } = th
   return (
     <View
-      style={{
-        width,
-        height,
-        backgroundColor: backgroundColor || colors.background,
-        marginBottom,
-        marginTop,
-        borderColor,
-        borderWidth,
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 2,
-      }}>
+      style={[
+        Styling.groups.flexCentered,
+        styles.container,
+        {
+          width,
+          height,
+          backgroundColor: backgroundColor || colors.background,
+          marginBottom,
+          marginTop,
+          borderColor,
+          borderWidth,
+        },
+      ]}>
       <ActivityIndicator size="large" color={colors.primary} style={{ marginBottom: marginBottomSpinner }} />
       {(label?.length > 0 || icon?.length > 0) && (
         <Text
-          style={{
-            color,
-            fontSize: fontSize || fontSizes.h2,
-            textAlign,
-            lineHeight: 50,
-            paddingHorizontal: blocks.medium,
-          }}>
+          style={[styles.label, { color, fontSize: fontSize || fontSizes.h2, textAlign, paddingHorizontal: blocks.medium }]}>
           {icon?.length > 0 && <Icon name={icon} size={fontSize || fontSizes.h2} color={color || colors.text} />}
           {` ${label}`}
         </Text>

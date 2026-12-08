@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.40
+- přesun pevných stylů indikátoru načítání a oprava typů jeho rozměrů
+
 ## 0.41.39
 - přesun pevných stylů navigační hlavičky a oprava typu maximální šířky akcí
 
