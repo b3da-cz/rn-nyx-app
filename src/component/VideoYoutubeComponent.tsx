@@ -4,6 +4,7 @@ import YoutubePlayer from 'react-native-youtube-iframe'
 import { ImageRipple } from './ripple/ImageRipple'
 import { LinkComponent } from '../component'
 import { useTheme } from '../lib'
+import { postEmbedStyles as styles } from './postEmbedStyles'
 
 export const VideoYoutubeComponent = ({ videoId, videoLink, previewSrc }) => {
   const [isVisible, setIsVisible] = useState(false)
@@ -20,12 +21,7 @@ export const VideoYoutubeComponent = ({ videoId, videoLink, previewSrc }) => {
       ) : (
         <ImageRipple onPress={() => setIsVisible(true)}>
           <Image
-            style={{
-              width,
-              height,
-              backgroundColor: 'transparent',
-              margin: blocks.medium,
-            }}
+            style={[styles.transparentBackground, { width, height, margin: blocks.medium }]}
             // loadingIndicatorSource={'debug..'}
             resizeMethod={'scale'}
             resizeMode={'cover'}

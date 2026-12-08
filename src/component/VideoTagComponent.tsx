@@ -3,7 +3,8 @@ import { Text, ToastAndroid, TouchableOpacity, View } from 'react-native'
 import Icon from 'react-native-vector-icons/Feather'
 import { WebView } from 'react-native-webview'
 import Clipboard from '@react-native-clipboard/clipboard'
-import { t, useTheme } from '../lib'
+import { Styling, t, useTheme } from '../lib'
+import { postEmbedStyles as styles } from './postEmbedStyles'
 
 export const VideoTagComponent = ({ url }) => {
   const {
@@ -24,13 +25,12 @@ export const VideoTagComponent = ({ url }) => {
           below the <Text> so it is not clipped by the inline measurement.
           The row height is reserved in LayoutHelper (videoCopyRowHeight). */}
       <Text>
-        <View style={{ flex: 1 }}>
+        <View style={styles.webViewWrapper}>
           <WebView
-            style={{
-              width: screen.width - 2 * blocks.large,
-              height: screen.width - 2 * blocks.large,
-              backgroundColor: 'transparent',
-            }}
+            style={[
+              styles.transparentBackground,
+              { width: screen.width - 2 * blocks.large, height: screen.width - 2 * blocks.large },
+            ]}
             allowsFullscreenVideo={true}
             source={{
               html: `
@@ -50,12 +50,7 @@ export const VideoTagComponent = ({ url }) => {
         </View>
       </Text>
       <TouchableOpacity
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          paddingHorizontal: blocks.medium,
-          paddingVertical: blocks.small,
-        }}
+        style={[Styling.groups.flexRowCentered, { paddingHorizontal: blocks.medium, paddingVertical: blocks.small }]}
         accessibilityRole="button"
         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         onPress={copyUrl}

@@ -4,6 +4,7 @@ import { WebView } from 'react-native-webview'
 import rnTextSize from 'react-native-text-size'
 import { useTheme } from '../lib'
 import { useTabSwipeBlocker } from '../lib/TabSwipeContext'
+import { postEmbedStyles as styles } from './postEmbedStyles'
 
 type Props = {
   html: string
@@ -30,18 +31,20 @@ export const CodeBlockComponent = ({ html, height, fontSize = 11 }: Props) => {
   return !h ? null : (
     <Text>
       <View
-        style={{ flex: 1 }}
+        style={styles.webViewWrapper}
         onTouchStart={block}
         onTouchEnd={release}
         onTouchCancel={release}>
         <WebView
           nestedScrollEnabled={true}
-          style={{
-            height: h,
-            width: screen.width - blocks.large,
-            backgroundColor: 'transparent',
-            marginVertical: blocks.medium,
-          }}
+          style={[
+            styles.transparentBackground,
+            {
+              height: h,
+              width: screen.width - blocks.large,
+              marginVertical: blocks.medium,
+            },
+          ]}
           source={{
             html: `
               <html lang="en">

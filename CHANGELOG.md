@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.33
+- sdílené pevné styly vložených videí, náhledů YouTube a bloků kódu
+
 ## 0.41.32
 - přesun pevných stylů hlaviček příspěvků a jejich akcí
 
