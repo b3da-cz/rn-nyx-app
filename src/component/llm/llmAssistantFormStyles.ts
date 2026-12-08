@@ -18,3 +18,25 @@ export const llmAssistantFormStyles = StyleSheet.create({
     borderWidth: 1,
   },
 })
+
+export const llmFormRowStyles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 40,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  label: { flexShrink: 0 },
+  controls: { flexDirection: 'row', alignItems: 'center' },
+  shrink: { flexShrink: 1 },
+  progressTrack: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  progressHeight: { height: 2 },
+})
+
+export const llmSegmentedRowStyles = StyleSheet.create({
+  row: { flexDirection: 'row', borderLeftWidth: 3 },
+  segment: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  label: { textAlign: 'center' },
+})

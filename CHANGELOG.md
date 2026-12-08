@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.60
+- přesun pevných stylů ovládacích řádků formulářů asistenta
+
 ## 0.41.59
 - přesun pevných stylů hlaviček sekcí a řádků diskuzí
 

@@ -1,7 +1,8 @@
 import React from 'react'
-import { StyleSheet, View } from 'react-native'
+import { View } from 'react-native'
 import { Text, TouchableRipple } from 'react-native-paper'
 import { useTheme } from '../../lib'
+import { llmSegmentedRowStyles as styles } from './llmAssistantFormStyles'
 
 type Option<T extends string> = { key: T; label: string }
 
@@ -59,9 +60,3 @@ export const LlmSegmentedRow = <T extends string>({ options, value, onChange }: 
     </View>
   )
 }
-
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', borderLeftWidth: 3 },
-  segment: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
-  label: { textAlign: 'center' },
-})

@@ -1,7 +1,8 @@
 import React from 'react'
-import { StyleSheet, Switch, View } from 'react-native'
+import { Switch, View } from 'react-native'
 import { Button, Text } from 'react-native-paper'
 import { useTheme } from '../../lib'
+import { llmFormRowStyles as styles } from './llmAssistantFormStyles'
 
 type Props = {
   label: string
@@ -82,19 +83,3 @@ export const LlmFormRow = ({
     </View>
   )
 }
-
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: 40,
-    position: 'relative',
-    overflow: 'hidden',
-  },
-  label: { flexShrink: 0 },
-  controls: { flexDirection: 'row', alignItems: 'center' },
-  shrink: { flexShrink: 1 },
-  progressTrack: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  progressHeight: { height: 2 },
-})
