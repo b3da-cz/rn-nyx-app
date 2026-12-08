@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.36
+- přesun pevných stylů pruhu zakoupených položek podpory
+
 ## 0.41.35
 - přesun pevných stylů profilu a jeho akcí
 
