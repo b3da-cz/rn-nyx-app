@@ -16,6 +16,9 @@ export const postBodyStyles = StyleSheet.create({
   plainTextWithToggle: { paddingRight: 36 },
   mediaBlock: { paddingHorizontal: CONTENT_PADDING, borderWidth: 0, borderColor: 'blue' },
   italicHighlight: { fontStyle: 'italic' },
+  adMetadataRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  adMetadataValue: { textAlign: 'right' },
+  diceRollLabel: { textAlign: 'center' },
   formatToggle: {
     position: 'absolute',
     top: 0,

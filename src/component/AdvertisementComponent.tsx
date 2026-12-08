@@ -6,6 +6,7 @@ import { useTheme } from '../lib'
 import { useAppSelector } from '../store/hooks'
 import { selectTextSelectionEnabled } from '../store/settings'
 import { TabSwipeScrollView } from './TabSwipeScrollView'
+import { postBodyStyles } from './postBodyStyles'
 
 type Props = {
   action: string
@@ -64,9 +65,9 @@ export const AdvertisementComponent = ({
         rippleColor={colors.ripple}
         onPress={() => (typeof onPress === 'function' ? onPress() : null)}>
         <View style={{ paddingHorizontal: blocks.medium, paddingBottom: blocks.medium }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <View style={postBodyStyles.adMetadataRow}>
             <Text style={{ fontSize: fontSizes.h3 }}>{action}</Text>
-            <Text style={{ fontSize: fontSizes.p, textAlign: 'right' }}>
+            <Text style={[postBodyStyles.adMetadataValue, { fontSize: fontSizes.p }]}>
               {isDetail ? updated : repliesCount && repliesCount > 0 ? repliesCount : ''}
             </Text>
           </View>
@@ -82,9 +83,9 @@ export const AdvertisementComponent = ({
               {shipping}
             </Text>
           )}
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingTop: blocks.medium }}>
+          <View style={[postBodyStyles.adMetadataRow, { paddingTop: blocks.medium }]}>
             <Text style={{ fontSize: fontSizes.p }}>{location}</Text>
-            <Text style={{ fontSize: fontSizes.p, textAlign: 'right' }}>{price}</Text>
+            <Text style={[postBodyStyles.adMetadataValue, { fontSize: fontSizes.p }]}>{price}</Text>
           </View>
         </View>
       </TouchableRipple>

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.46
+- přesun pevných stylů inzerátu a tlačítka pro hod kostkou
+
 ## 0.41.45
 - přesun pevných stylů těla příspěvku a přepínače Markdownu
 

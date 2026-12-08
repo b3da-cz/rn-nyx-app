@@ -5,6 +5,7 @@ import { UserRowComponent } from '../component'
 import { useTheme } from '../lib'
 import { selectTextSelectionEnabled } from '../store/settings'
 import { useAppSelector } from '../store/hooks'
+import { postBodyStyles } from './postBodyStyles'
 
 type Props = {
   label: string
@@ -52,7 +53,7 @@ export const DiceComponent = ({ label, count, sides, rolls, canRoll, onRoll }: P
           style={{ padding: blocks.large, borderWidth: line, borderColor: colors.accent }}
           rippleColor={colors.ripple}
           onPress={() => onRoll()}>
-          <Text style={{ fontSize: fontSizes.h3, color: colors.accent, textAlign: 'center' }}>
+          <Text style={[postBodyStyles.diceRollLabel, { fontSize: fontSizes.h3, color: colors.accent }]}>
             {`${count}d${sides}`}
           </Text>
         </TouchableRipple>
