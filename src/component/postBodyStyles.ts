@@ -1,0 +1,30 @@
+import { StyleSheet } from 'react-native'
+
+const CONTENT_PADDING = 5
+
+export const postBodyStyles = StyleSheet.create({
+  headerGap: { height: 5 },
+  body: { position: 'relative' },
+  markdownBody: { paddingHorizontal: CONTENT_PADDING },
+  markdownText: { paddingRight: 35 },
+  plainText: {
+    paddingLeft: CONTENT_PADDING,
+    paddingRight: CONTENT_PADDING,
+    borderWidth: 0,
+    borderColor: 'red',
+  },
+  plainTextWithToggle: { paddingRight: 36 },
+  mediaBlock: { paddingHorizontal: CONTENT_PADDING, borderWidth: 0, borderColor: 'blue' },
+  italicHighlight: { fontStyle: 'italic' },
+  formatToggle: {
+    position: 'absolute',
+    top: 0,
+    right: 4,
+    zIndex: 2,
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+})

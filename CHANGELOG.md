@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.45
+- přesun pevných stylů těla příspěvku a přepínače Markdownu
+
 ## 0.41.44
 - přesun pevných stylů rozbalovací navigační lišty a odznaků nepřečtené pošty a oznámení
 

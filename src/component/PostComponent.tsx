@@ -1,5 +1,5 @@
 import React, { Component } from 'react'
-import { Linking, StyleSheet, View } from 'react-native'
+import { Linking, View } from 'react-native'
 import { Text, TouchableRipple } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/Feather'
 import {
@@ -36,6 +36,7 @@ import {
 import { postCanFormatMarkdown, splitPostFlow } from '../lib/postMarkdown'
 import { useAppSelector } from '../store/hooks'
 import { selectSettings, selectTextSelectionEnabled } from '../store/settings'
+import { postBodyStyles } from './postBodyStyles'
 
 type Props = {
   post: any
@@ -271,7 +272,7 @@ class PostContent extends Component<PostContentProps> {
             text={shown}
             query={query}
             emphasized
-            style={{ color: colors.text, fontSize: metrics.fontSizes.p, fontStyle: 'italic' }}
+            style={[postBodyStyles.italicHighlight, { color: colors.text, fontSize: metrics.fontSizes.p }]}
           />
         </Text>
       )
@@ -446,7 +447,7 @@ class PostContent extends Component<PostContentProps> {
       <TouchableRipple
         onPress={() => this.setState({ markdownRaw: formatted })}
         rippleColor={colors.ripple}
-        style={[styles.formatToggle, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        style={[postBodyStyles.formatToggle, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <Icon name={formatted ? 'code' : 'file-text'} size={16} color={colors.text} />
       </TouchableRipple>
     )
@@ -589,14 +590,14 @@ class PostContent extends Component<PostContentProps> {
             onReminder={this.handleReminder}
           />
         )}
-        <View style={{ height: 5 }} />
-        <View style={{ position: 'relative' }}>
+        <View style={postBodyStyles.headerGap} />
+        <View style={postBodyStyles.body}>
         {showFormatted ? (
-          <View style={{ paddingHorizontal: 5 }}>
+          <View style={postBodyStyles.markdownBody}>
             {splitPostFlow(post.content).map((segment, index) => (
               <View
                 key={`${segment.type}-${index}`}
-                style={segment.type === 'markdown' ? { paddingRight: 35 } : undefined}
+                style={segment.type === 'markdown' ? postBodyStyles.markdownText : undefined}
               >
                 {this.renderFlowSegment(segment, images, codeBlocks, spoilers, ytBlocks, videos)}
               </View>
@@ -609,7 +610,7 @@ class PostContent extends Component<PostContentProps> {
               return (
                 <Text
                   selectable={this.props.textSelectionEnabled}
-                  style={{ paddingLeft: 5, paddingRight: formatMarkdown ? 36 : 5, borderWidth: 0, borderColor: 'red' }}
+                  style={[postBodyStyles.plainText, formatMarkdown && postBodyStyles.plainTextWithToggle]}
                   key={`tblk_${post?.id || ''}_${blockIndex}`}>
                   {block.blocks.map((part, partIndex) => {
                     if (part.startsWith(TOKEN.REPLY)) {
@@ -639,7 +640,7 @@ class PostContent extends Component<PostContentProps> {
             } else {
               return (
                 <View
-                  style={{ paddingHorizontal: 5, borderWidth: 0, borderColor: 'blue' }}
+                  style={postBodyStyles.mediaBlock}
                   key={`vblk_${post?.id || ''}_${blockIndex}`}>
                   {block.blocks.map(part => {
                     if (part.startsWith(TOKEN.IMG)) {
@@ -669,17 +670,3 @@ class PostContent extends Component<PostContentProps> {
     )
   }
 }
-
-const styles = StyleSheet.create({
-  formatToggle: {
-    position: 'absolute',
-    top: 0,
-    right: 4,
-    zIndex: 2,
-    width: 32,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-})
