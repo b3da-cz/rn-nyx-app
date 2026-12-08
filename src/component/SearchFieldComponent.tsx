@@ -4,7 +4,8 @@ import { TextInput, View } from 'react-native'
 import type { StyleProp, ViewStyle } from 'react-native'
 import { TouchableRipple } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/Feather'
-import { useTheme } from '../lib'
+import { Styling, useTheme } from '../lib'
+import { searchFieldStyles as styles } from './searchFieldStyles'
 
 type Props = {
   value: string
@@ -33,10 +34,9 @@ export const SearchFieldComponent = ({
   return (
     <View
       style={[
+        Styling.groups.flexRowCentered,
+        styles.field,
         {
-          flexDirection: 'row',
-          alignItems: 'center',
-          borderBottomWidth: 2,
           borderBottomColor: active ? colors.primary : 'transparent',
           paddingHorizontal: blocks.medium,
         },
@@ -52,16 +52,10 @@ export const SearchFieldComponent = ({
         autoCorrect={autoCorrect}
         autoCapitalize={autoCapitalize}
         numberOfLines={1}
-        style={{
-          flex: 1,
-          height: 42,
-          color: colors.text,
-          paddingHorizontal: blocks.small,
-          fontSize: fontSizes.p,
-        }}
+        style={[styles.input, { color: colors.text, paddingHorizontal: blocks.small, fontSize: fontSizes.p }]}
       />
       {active && (
-        <TouchableRipple onPress={() => onChangeText('')} rippleColor={colors.ripple} style={{ padding: 4 }}>
+        <TouchableRipple onPress={() => onChangeText('')} rippleColor={colors.ripple} style={styles.clearButton}>
           <Icon name="x" size={fontSizes.p} color={colors.disabled} />
         </TouchableRipple>
       )}

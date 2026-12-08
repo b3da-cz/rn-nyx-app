@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.38
+- přesun pevných stylů sdíleného vyhledávacího pole
+
 ## 0.41.37
 - přesun pevných stylů obrazovky O aplikaci
 
