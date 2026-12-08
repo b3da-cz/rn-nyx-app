@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.49
+- přesun pevných stylů nastavení ripple efektu a jeho animovaného překryvu
+
 ## 0.41.48
 - přesun pevných stylů textu příspěvků a dialogu spoileru
 

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Animated, Easing, Pressable, StyleSheet, View, type PressableProps } from 'react-native'
+import { rippleStyles } from './rippleStyles'
 
 type Props = Omit<PressableProps, 'children' | 'android_ripple'> & {
   children: React.ReactNode
@@ -59,10 +60,10 @@ export function AnimatedRipple({
       }}>
       {children}
       {size > 0 && (
-        <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.clip]}>
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, rippleStyles.clip]}>
           <Animated.View
             style={[
-              styles.ripple,
+              rippleStyles.circle,
               {
                 backgroundColor: color,
                 width: size,
@@ -78,8 +79,3 @@ export function AnimatedRipple({
     </Pressable>
   )
 }
-
-const styles = StyleSheet.create({
-  ripple: { position: 'absolute', top: 0, left: 0 },
-  clip: { overflow: 'hidden' },
-})

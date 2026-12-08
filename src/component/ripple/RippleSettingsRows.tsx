@@ -1,5 +1,5 @@
 import React from 'react'
-import { StyleSheet, View, useWindowDimensions } from 'react-native'
+import { View, useWindowDimensions } from 'react-native'
 import { t } from '../../lib/Strings'
 import { useTheme } from '../../lib/Theme'
 import { normalizeRippleOpacity, normalizeRippleSpeed, rippleOpacityOptions, rippleSpeeds } from '../../settings/rippleSettings'
@@ -8,6 +8,7 @@ import { selectSettings } from '../../store/settings'
 import { saveSettings } from '../../store/settingsActions'
 import { FormRowToggleComponent } from '../FormRowToggleComponent'
 import { SettingsSelectRow } from '../SettingsSelectRow'
+import { rippleStyles } from './rippleStyles'
 
 export function RippleSettingsRows() {
   const { isImageRippleEnabled, rippleSpeed, rippleOpacity } = useAppSelector(selectSettings)
@@ -17,7 +18,7 @@ export function RippleSettingsRows() {
   const rowHeight = Math.max(36, blocks.rowDiscussion)
   // Allow two lines for the label and reserve space for the dropdown button.
   const columnWidth = Math.ceil((fontSizes.p * 6 + 56) * fontScale + 32 + blocks.medium * 3)
-  const selectRowStyle = [styles.selectRow, { flexBasis: columnWidth, minHeight: rowHeight }]
+  const selectRowStyle = [rippleStyles.selectRow, { flexBasis: columnWidth, minHeight: rowHeight }]
 
   return (
     <>
@@ -25,7 +26,7 @@ export function RippleSettingsRows() {
         card rowHeight={rowHeight} label={t('ripple.images')} value={isImageRippleEnabled}
         onChange={enabled => dispatch(saveSettings({ isImageRippleEnabled: enabled }))}
       />
-      <View style={[styles.selectRows, { gap: blocks.small }]}>
+      <View style={[rippleStyles.selectRows, { gap: blocks.small }]}>
         <SettingsSelectRow
           style={selectRowStyle} label={t('ripple.speed')} value={t(`ripple.${rippleSpeed}`)}
           options={rippleSpeeds.map(value => ({ value, label: t(`ripple.${value}`) }))}
@@ -44,8 +45,3 @@ export function RippleSettingsRows() {
     </>
   )
 }
-
-const styles = StyleSheet.create({
-  selectRows: { flexDirection: 'row', flexWrap: 'wrap' },
-  selectRow: { flexGrow: 1, flexShrink: 1, maxWidth: '100%', marginBottom: 0 },
-})
