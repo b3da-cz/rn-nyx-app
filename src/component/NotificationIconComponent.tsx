@@ -5,6 +5,7 @@ import Icon from 'react-native-vector-icons/Feather'
 import { useTheme } from '../lib/Theme'
 import { useAppSelector } from '../store/hooks'
 import { selectUnreadMail, selectUnreadNotifications } from '../store/unreadCounts'
+import { tabBarStyles, UNREAD_BADGE_SIZE } from './tabBarStyles'
 
 export const NotificationIconComponent = ({ color, isMail = false }) => {
   const { colors } = useTheme()
@@ -14,16 +15,9 @@ export const NotificationIconComponent = ({ color, isMail = false }) => {
       {unreadCount > 0 && (
         <Badge
           visible={true}
-          size={15}
+          size={UNREAD_BADGE_SIZE}
           allowFontScaling={false}
-          style={{
-            position: 'absolute',
-            top: -10,
-            right: -10,
-            backgroundColor: isMail ? colors.secondary : colors.primary,
-            fontSize: 9,
-            lineHeight: 15,
-          }}>
+          style={[tabBarStyles.unreadBadge, { backgroundColor: isMail ? colors.secondary : colors.primary }]}>
           {unreadCount}
         </Badge>
       )}

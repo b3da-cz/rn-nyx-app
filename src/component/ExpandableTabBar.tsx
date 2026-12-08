@@ -23,6 +23,7 @@ import {
   navSheetScrollMax,
   sheetBottomCover,
 } from '../lib/navSheet'
+import { tabBarStyles } from './tabBarStyles'
 
 const ANIM_DURATION = 220
 const OPEN_VELOCITY = 650
@@ -217,31 +218,31 @@ export const ExpandableTabBar = (props: Props) => {
           }}>
           <Animated.View
             pointerEvents={'none'}
-            style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: backdropOpacity }]}
+            style={[StyleSheet.absoluteFill, tabBarStyles.backdrop, { opacity: backdropOpacity }]}
           />
           <View
             pointerEvents={'box-none'}
-            style={[styles.pressArea, isBottom ? styles.alignBottom : styles.alignTop]}>
+            style={[tabBarStyles.pressArea, isBottom ? tabBarStyles.alignBottom : tabBarStyles.alignTop]}>
             <Pressable style={StyleSheet.absoluteFill} onPress={close} />
             <Animated.View
               onLayout={e => setCardHeight(e.nativeEvent.layout.height)}
               style={[
-                styles.card,
-                isBottom ? styles.cardBottom : styles.cardTop,
+                tabBarStyles.card,
+                isBottom ? tabBarStyles.cardBottom : tabBarStyles.cardTop,
                 { backgroundColor: cardBackground, opacity: cardOpacity },
                 { transform: [{ translateY: cardTranslateY }] },
               ]}>
               <View
                 style={[
-                  styles.cardInner,
-                  isBottom ? styles.cardInnerBottom : styles.cardInnerTop,
+                  tabBarStyles.cardInner,
+                  isBottom ? tabBarStyles.cardBottom : tabBarStyles.cardTop,
                   { backgroundColor: cardBackground },
                   isBottom && bottomCover > 0 ? { paddingBottom: bottomCover } : null,
                 ]}>
                 {isBottom && (
                   <GestureDetector gesture={cardGesture}>
-                    <View style={styles.handleArea}>
-                      <View style={styles.grabber} />
+                    <View style={tabBarStyles.handleArea}>
+                      <View style={tabBarStyles.grabber} />
                     </View>
                   </GestureDetector>
                 )}
@@ -251,8 +252,8 @@ export const ExpandableTabBar = (props: Props) => {
                   scrollEnabled
                   showsVerticalScrollIndicator={needsScroll}
                   onContentSizeChange={(_w, h) => setContentHeight(h)}
-                  style={[styles.cardScroll, { maxHeight: scrollMax }]}
-                  contentContainerStyle={styles.cardContent}>
+                  style={[tabBarStyles.cardScroll, { maxHeight: scrollMax }]}
+                  contentContainerStyle={tabBarStyles.cardContent}>
                   {state.routes.map((route, index) => {
                     const options = descriptors[route.key]?.options || {}
                     const focused = state.index === index
@@ -267,25 +268,24 @@ export const ExpandableTabBar = (props: Props) => {
                         rippleColor={theme.colors.ripple}
                         onPress={() => onPressRow(route)}
                         style={[
-                          styles.row,
+                          tabBarStyles.row,
                           {
                             height: rowHeight,
                             backgroundColor: focused ? theme.colors.row : theme.colors.transparent,
                             borderColor: focused ? theme.colors.primary : theme.colors.transparent,
                           },
                         ]}>
-                        <View style={styles.rowInner}>
-                          <View style={styles.rowIcon}>{icon}</View>
+                        <View style={tabBarStyles.rowInner}>
+                          <View style={tabBarStyles.rowIcon}>{icon}</View>
                           <Text
                             allowFontScaling={false}
                             numberOfLines={1}
                             style={[
-                              styles.rowLabel,
+                              tabBarStyles.rowLabel,
                               {
                                 color: theme.colors.text,
                                 fontSize: labelSize,
                                 lineHeight: labelLine,
-                                includeFontPadding: false,
                               },
                             ]}>
                             {title}
@@ -297,8 +297,8 @@ export const ExpandableTabBar = (props: Props) => {
                 </ScrollView>
                 {!isBottom && (
                   <GestureDetector gesture={cardGesture}>
-                    <View style={styles.handleArea}>
-                      <View style={styles.grabber} />
+                    <View style={tabBarStyles.handleArea}>
+                      <View style={tabBarStyles.grabber} />
                     </View>
                   </GestureDetector>
                 )}
@@ -310,45 +310,3 @@ export const ExpandableTabBar = (props: Props) => {
     </>
   )
 }
-
-const styles = StyleSheet.create({
-  backdrop: { backgroundColor: '#000' },
-  pressArea: { flex: 1, width: '100%' },
-  alignBottom: { justifyContent: 'flex-end' },
-  alignTop: { justifyContent: 'flex-start' },
-  card: {
-    width: '100%',
-    maxHeight: '82%',
-    zIndex: 1,
-    elevation: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.35,
-    shadowRadius: 14,
-  },
-  cardBottom: { borderTopLeftRadius: 16, borderTopRightRadius: 16 },
-  cardTop: { borderBottomLeftRadius: 16, borderBottomRightRadius: 16 },
-  cardInner: {
-    overflow: 'hidden',
-    flexShrink: 1,
-  },
-  cardInnerBottom: { borderTopLeftRadius: 16, borderTopRightRadius: 16 },
-  cardInnerTop: { borderBottomLeftRadius: 16, borderBottomRightRadius: 16 },
-  handleArea: { height: 28, alignItems: 'center', justifyContent: 'center' },
-  grabber: {
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: '#888',
-    opacity: 0.6,
-  },
-  cardScroll: { flexGrow: 0, flexShrink: 1 },
-  cardContent: { paddingVertical: 6 },
-  row: {
-    justifyContent: 'center',
-    borderLeftWidth: 3,
-  },
-  rowInner: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 15 },
-  rowIcon: { width: 34, alignItems: 'flex-start', justifyContent: 'center' },
-  rowLabel: { flex: 1, marginLeft: 2 },
-})
