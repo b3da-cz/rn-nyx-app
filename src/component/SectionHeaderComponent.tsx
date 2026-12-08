@@ -1,9 +1,10 @@
 import React from 'react'
-import { PixelRatio, StyleSheet, Text, View } from 'react-native'
+import { PixelRatio, Text, View } from 'react-native'
 import { TouchableRipple } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/Feather'
 import MaterialCommunityIcons from 'react-native-vector-icons/MaterialCommunityIcons'
 import { Styling, useTheme } from '../lib'
+import { sectionHeaderStyles as styles } from './listRowStyles'
 
 type Props = {
   title: string
@@ -94,12 +95,4 @@ export const SectionHeaderComponent = React.memo(({
       </View>
     </View>
   )
-})
-
-const styles = StyleSheet.create({
-  header: { width: '100%' },
-  row: { alignItems: 'stretch' },
-  fill: { flex: 1 },
-  trailing: { flexShrink: 0, justifyContent: 'center' },
-  iconAction: { paddingLeft: 10, justifyContent: 'center' },
 })

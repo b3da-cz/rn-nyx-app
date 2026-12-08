@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.59
+- přesun pevných stylů hlaviček sekcí a řádků diskuzí
+
 ## 0.41.58
 - přesun pevných stylů odpovědí v oznámeních a detailu hodnocení příspěvků
 

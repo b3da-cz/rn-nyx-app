@@ -1,9 +1,10 @@
 import { serverLastSeenPostId } from '../lib/localLastRead'
 import React from 'react'
-import { StyleSheet, View } from 'react-native'
+import { View } from 'react-native'
 import { Text, TouchableRipple } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/Feather'
 import { Styling, useTheme } from '../lib'
+import { discussionRowStyles as styles } from './listRowStyles'
 
 type Props = {
   discussion: any
@@ -101,7 +102,3 @@ export const DiscussionRowComponent = React.memo(
         prev.discussion?.full_name === next.discussion?.full_name &&
         prev.discussion?.discussion_name === next.discussion?.discussion_name)),
 )
-
-const styles = StyleSheet.create({
-  row: { borderLeftWidth: 3 },
-})
