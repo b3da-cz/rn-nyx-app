@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.20
+- přesun pevných stylů řádků událostí v seznamu a na časové ose
+
 ## 0.41.19
 - přesun pevných stylů dialogu editoru zpráv, vstupních polí a plovoucího tlačítka
 

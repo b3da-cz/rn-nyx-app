@@ -1,11 +1,10 @@
 import React, { useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { View } from 'react-native'
 import { Text, TouchableRipple } from 'react-native-paper'
 import type { EventFriendInput, TimelineDay } from '../lib'
 import {
   eventFriends,
   eventIconRow,
-  TIMELINE_DATE_WIDTH,
   TIMELINE_ICON_HEIGHT,
   TIMELINE_ICON_WIDTH,
   timelineIconCount,
@@ -15,6 +14,7 @@ import { UserIconComponent } from './UserIconComponent'
 import { selectSettings } from '../store/settings'
 import { useAppSelector } from '../store/hooks'
 import { useSessionClient } from '../lib/SessionClientContext'
+import { eventRowStyles as styles, TIMELINE_BLOCK_PADDING_HORIZONTAL, TIMELINE_BLOCK_PADDING_VERTICAL } from './eventRowStyles'
 
 export type TimelineBlockModel = {
   discussionId: number
@@ -44,25 +44,14 @@ export const EventTimelineDay = ({ day, height, isToday, dividerInset }: DayProp
   const dateColor = isToday ? colors.accent : colors.text
   return (
     <View
-      style={{
-        height,
-        backgroundColor: day.isWeekend ? colors.card : colors.background,
-        justifyContent: 'center',
-      }}
+      style={[styles.timelineDay, { height, backgroundColor: day.isWeekend ? colors.card : colors.background }]}
     >
       <View
         pointerEvents={'none'}
-        style={{
-          position: 'absolute',
-          left: 0,
-          right: dividerInset,
-          bottom: 0,
-          height: 1,
-          backgroundColor: colors.border,
-        }}
+        style={[styles.timelineDivider, { right: dividerInset, backgroundColor: colors.border }]}
       />
-      <View style={{ width: TIMELINE_DATE_WIDTH, paddingLeft: 8 }}>
-        <Text style={{ color: dateColor, fontSize: fontSizes.small, fontWeight: '700' }}>{day.weekday}</Text>
+      <View style={styles.timelineDate}>
+        <Text style={[styles.emphasized, { color: dateColor, fontSize: fontSizes.small }]}>{day.weekday}</Text>
         <Text style={{ color: dateColor, fontSize: fontSizes.small }}>{day.label}</Text>
         {!!day.yearLabel && (
           <Text style={{ color: isToday ? colors.accent : colors.faded, fontSize: fontSizes.small }}>
@@ -96,7 +85,12 @@ export const EventTimelineBlock = ({ block, top, height, left, width, onPress }:
   const [textHeight, setTextHeight] = useState(0)
   const visibleIcons = icons.slice(
     0,
-    timelineIconCount(icons.length, frame.width - 8, frame.height - 4, textHeight),
+    timelineIconCount(
+      icons.length,
+      frame.width - 2 * TIMELINE_BLOCK_PADDING_HORIZONTAL,
+      frame.height - 2 * TIMELINE_BLOCK_PADDING_VERTICAL,
+      textHeight,
+    ),
   )
   if (height <= 0 || width <= 0) {
     return null
@@ -105,23 +99,21 @@ export const EventTimelineBlock = ({ block, top, height, left, width, onPress }:
     <TouchableRipple
       rippleColor={colors.ripple}
       onPress={() => onPress(block.discussionId)}
-      style={{
-        position: 'absolute',
-        top,
-        left,
-        width,
-        height,
-        overflow: 'hidden',
-        backgroundColor: colors.background,
-        borderWidth: StyleSheet.hairlineWidth,
-        borderColor: colors.border,
-        borderLeftWidth: 3,
-        borderLeftColor: block.attendance === 'going' ? colors.primary : colors.secondary,
-        zIndex: 2,
-      }}
+      style={[
+        styles.timelineBlock,
+        {
+          top,
+          left,
+          width,
+          height,
+          backgroundColor: colors.background,
+          borderColor: colors.border,
+          borderLeftColor: block.attendance === 'going' ? colors.primary : colors.secondary,
+        },
+      ]}
     >
       <View
-        style={{ flex: 1, overflow: 'hidden', paddingHorizontal: 4, paddingVertical: 2 }}
+        style={styles.timelineBlockContent}
         onLayout={event => {
           const nextWidth = event.nativeEvent.layout.width
           const nextHeight = event.nativeEvent.layout.height
@@ -134,7 +126,7 @@ export const EventTimelineBlock = ({ block, top, height, left, width, onPress }:
             setTextHeight(prev => (prev === nextHeight ? prev : nextHeight))
           }}
         >
-          <Text numberOfLines={1} style={{ color: colors.accent, fontSize: fontSizes.small, fontWeight: '700' }}>
+          <Text numberOfLines={1} style={[styles.emphasized, { color: colors.accent, fontSize: fontSizes.small }]}>
             {block.title}
           </Text>
           {!!block.clock && (
@@ -149,7 +141,7 @@ export const EventTimelineBlock = ({ block, top, height, left, width, onPress }:
           )}
         </View>
         {visibleIcons.length > 0 && (
-          <View style={{ marginTop: 'auto', height: TIMELINE_ICON_HEIGHT, flexDirection: 'row', overflow: 'hidden' }}>
+          <View style={styles.timelineIcons}>
             {visibleIcons.map(icon => (
               <UserIconComponent
                 key={`${icon.isSelf ? 'me' : 'friend'}-${icon.username}`}

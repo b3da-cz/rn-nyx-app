@@ -15,6 +15,7 @@ import { UserIconComponent } from './UserIconComponent'
 import { selectSettings } from '../store/settings'
 import { useAppSelector } from '../store/hooks'
 import { useSessionClient } from '../lib/SessionClientContext'
+import { eventRowStyles as styles } from './eventRowStyles'
 
 type Props = {
   event: EventListItem
@@ -48,38 +49,40 @@ export const EventRowComponent = ({ event, onPress }: Props) => {
     <TouchableRipple
       rippleColor={colors.ripple}
       onPress={() => (typeof onPress === 'function' ? onPress() : null)}
-      style={{
-        backgroundColor: colors.row,
-        borderTopWidth: 2,
-        borderTopColor: colors.card,
-        marginBottom: blocks.small,
-        paddingHorizontal: blocks.medium,
-        paddingVertical: blocks.medium,
-      }}>
+      style={[
+        styles.listRow,
+        {
+          backgroundColor: colors.row,
+          borderTopColor: colors.card,
+          marginBottom: blocks.small,
+          paddingHorizontal: blocks.medium,
+          paddingVertical: blocks.medium,
+        },
+      ]}>
       <View>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
-          <View style={{ flex: 1, paddingRight: thumb ? blocks.medium : 0 }}>
-            <Text numberOfLines={2} style={{ color: colors.accent, fontSize: fontSizes.p, fontWeight: '700' }}>
+        <View style={styles.listHeader}>
+          <View style={[styles.listHeaderText, { paddingRight: thumb ? blocks.medium : 0 }]}>
+            <Text numberOfLines={2} style={[styles.emphasized, { color: colors.accent, fontSize: fontSizes.p }]}>
               {event.full_name}
             </Text>
             {!!meta.schedule && (
-              <Text numberOfLines={2} style={{ color: colors.faded, fontSize: fontSizes.small, marginTop: 2 }}>
+              <Text numberOfLines={2} style={[styles.listMetadata, { color: colors.faded, fontSize: fontSizes.small }]}>
                 {meta.schedule}
               </Text>
             )}
             {!!meta.place && (
-              <Text numberOfLines={2} style={{ color: colors.faded, fontSize: fontSizes.small, marginTop: 2 }}>
+              <Text numberOfLines={2} style={[styles.listMetadata, { color: colors.faded, fontSize: fontSizes.small }]}>
                 {meta.place}
               </Text>
             )}
           </View>
-          {thumb ? <Image source={{ uri: thumb }} style={{ width: 72, height: 72 }} /> : null}
+          {thumb ? <Image source={{ uri: thumb }} style={styles.listThumbnail} /> : null}
         </View>
         {summary.length > 0 && (
           <Text style={{ color: colors.text, fontSize: fontSizes.small, marginTop: blocks.medium }}>{summary}</Text>
         )}
         {(phrase || hasIcons) && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: blocks.medium, flexWrap: 'wrap' }}>
+          <View style={[styles.attendance, { marginTop: blocks.medium }]}>
             {!!phrase && <Text style={{ color: colors.text, fontSize: fontSizes.small }}>{phrase.lead} </Text>}
             {shownIcons.map(icon => (
               <UserIconComponent
@@ -91,21 +94,15 @@ export const EventRowComponent = ({ event, onPress }: Props) => {
               />
             ))}
             {overflow > 0 && (
-              <Text style={{ color: colors.faded, fontSize: fontSizes.small, marginRight: 4 }}>+{overflow}</Text>
+              <Text style={[styles.iconOverflow, { color: colors.faded, fontSize: fontSizes.small }]}>+{overflow}</Text>
             )}
             {hasIcons && others > 0 && !!phrase && (
               <Text style={{ color: colors.text, fontSize: fontSizes.small }}>a </Text>
             )}
             {!!phrase && (!hasIcons || others > 0) && (
               <>
-                <View
-                  style={{
-                    backgroundColor: colors.background,
-                    borderRadius: 4,
-                    paddingHorizontal: 7,
-                    paddingVertical: 1,
-                  }}>
-                  <Text style={{ color: colors.text, fontWeight: '700', fontSize: fontSizes.small }}>
+                <View style={[styles.attendeeCount, { backgroundColor: colors.background }]}>
+                  <Text style={[styles.emphasized, { color: colors.text, fontSize: fontSizes.small }]}>
                     {hasIcons ? others : event.going_people}
                   </Text>
                 </View>
