@@ -17,6 +17,7 @@ import { promptTextFile } from '../lib/textFilePrompt'
 import { useTheme } from '../lib/Theme'
 import { SearchHighlight } from './SearchHighlight'
 import { TabSwipeScrollView } from './TabSwipeScrollView'
+import { markdownViewStyles as styles } from './markdownViewStyles'
 import { useAppSelector } from '../store/hooks'
 import { selectSettings, selectTextSelectionEnabled } from '../store/settings'
 
@@ -221,11 +222,7 @@ export const MarkdownViewComponent: React.FC<Props> = ({
               <Text key={idx} onPress={() => handleLink(token.url, token.text)}>
                 <Image
                   source={{ uri: avatarUri }}
-                  style={{
-                    width: avatarWidth,
-                    height: avatarHeight,
-                    backgroundColor: 'transparent',
-                  }}
+                  style={[styles.avatar, { width: avatarWidth, height: avatarHeight }]}
                   resizeMethod={'scale'}
                   resizeMode={'contain'}
                 />
@@ -303,7 +300,7 @@ export const MarkdownViewComponent: React.FC<Props> = ({
                   styles.header,
                   { color: colors.text, fontSize, marginTop: idx === 0 ? 0 : 10 },
                 ]}>
-                {renderInlines(block.content, { fontWeight: 'bold' }, `b${idx}`)}
+                {renderInlines(block.content, styles.bold, `b${idx}`)}
               </Text>
             )
           }
@@ -349,7 +346,7 @@ export const MarkdownViewComponent: React.FC<Props> = ({
                     styles.blockquoteText,
                     { color: colors.text, fontSize: metrics.fontSizes.p },
                   ]}>
-                  {renderInlines(block.content, { fontStyle: 'italic' }, `b${idx}`)}
+                  {renderInlines(block.content, styles.italic, `b${idx}`)}
                 </Text>
               </View>
             )
@@ -386,7 +383,7 @@ export const MarkdownViewComponent: React.FC<Props> = ({
             const cols = Math.max(block.header.length, ...block.rows.map(row => row.length), 1)
             const width = Math.max(96, Math.floor((metrics.screen.width - 24) / Math.min(cols, 3)))
             const renderRow = (cells: string[], headerRow: boolean, rowKey: string) => (
-              <View style={{ flexDirection: 'row' }}>
+              <View style={styles.tableRow}>
                 {Array.from({ length: cols }, (_, col) => {
                   const hostId = `cell-${idx}-${rowKey}-${col}`
                   const cellStyle = {
@@ -401,15 +398,14 @@ export const MarkdownViewComponent: React.FC<Props> = ({
                         hosts.current[hostId] = node
                       }}
                       collapsable={false}
-                      style={{
-                        width,
-                        borderWidth: StyleSheet.hairlineWidth,
-                        borderColor: colors.border,
-                        borderRadius: 0,
-                        paddingHorizontal: 8,
-                        paddingVertical: 6,
-                        backgroundColor: headerRow ? colors.row : 'transparent',
-                      }}>
+                      style={[
+                        styles.tableCell,
+                        {
+                          width,
+                          borderColor: colors.border,
+                          backgroundColor: headerRow ? colors.row : 'transparent',
+                        },
+                      ]}>
                       <Text selectable={isSelectable} onPress={onPlainPress} style={cellStyle}>
                         {renderInlines(cells[col] || '', undefined, hostId, line => {
                           wideRefs.current[String(idx)]?.scrollTo({
@@ -430,9 +426,9 @@ export const MarkdownViewComponent: React.FC<Props> = ({
                 ref={node => {
                   wideRefs.current[String(idx)] = node
                 }}
-                style={{ marginBottom: 8 }}
-                contentContainerStyle={{ flexGrow: 1 }}>
-                <View style={{ borderLeftWidth: 3, borderLeftColor: colors.primary, borderRadius: 0 }}>
+                style={styles.tableScroll}
+                contentContainerStyle={styles.tableScrollContent}>
+                <View style={[styles.table, { borderLeftColor: colors.primary }]}>
                   {renderRow(block.header, true, 'h')}
                   {block.rows.map((row, rowIndex) => (
                     <View key={rowIndex}>{renderRow(row, false, String(rowIndex))}</View>
@@ -493,78 +489,3 @@ function styleLineHeight(style: any): number {
   }
   return 22
 }
-
-const styles = StyleSheet.create({
-  container: {
-    width: '100%',
-  },
-  paragraph: {
-    lineHeight: 22,
-    marginBottom: 8,
-  },
-  header: {
-    fontWeight: 'bold',
-    marginBottom: 6,
-  },
-  listItemRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: 4,
-  },
-  bullet: {
-    fontWeight: 'bold',
-    marginRight: 6,
-    lineHeight: 22,
-  },
-  listItemText: {
-    flex: 1,
-    lineHeight: 22,
-  },
-  blockquote: {
-    borderLeftWidth: 3,
-    paddingLeft: 10,
-    paddingVertical: 6,
-    borderRadius: 4,
-    marginBottom: 8,
-  },
-  blockquoteText: {
-    lineHeight: 21,
-  },
-  codeBlock: {
-    borderWidth: 1,
-    borderRadius: 6,
-    padding: 10,
-    marginBottom: 8,
-  },
-  codeBlockLang: {
-    fontSize: 10,
-    fontWeight: '600',
-    marginBottom: 4,
-    textTransform: 'uppercase',
-  },
-  codeBlockText: {
-    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
-    fontSize: 12,
-    lineHeight: 18,
-  },
-  hr: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    marginVertical: 10,
-  },
-  link: {
-    textDecorationLine: 'underline',
-    fontWeight: '600',
-  },
-  bold: {
-    fontWeight: 'bold',
-  },
-  italic: {
-    fontStyle: 'italic',
-  },
-  inlineCode: {
-    fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
-    fontSize: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 3,
-  },
-})

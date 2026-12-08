@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.47
+- přesun pevných stylů vykreslování Markdownu včetně tabulek a bloků kódu
+
 ## 0.41.46
 - přesun pevných stylů inzerátu a tlačítka pro hod kostkou
 
