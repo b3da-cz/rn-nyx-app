@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.52
+- přesun pevných stylů vlastního seznamu připomínek a dialogu pro výběr cíle
+
 ## 0.41.51
 - přesun pevných stylů dialogu hodnocení a obrazovky podpory vývoje
 

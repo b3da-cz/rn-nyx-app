@@ -1,5 +1,5 @@
 import React from 'react'
-import { FlatList, StyleSheet, View } from 'react-native'
+import { FlatList, View } from 'react-native'
 import { Text } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/Feather'
 import { DoubleTapDeleteButton, PostComponent, StackHeaderComponent } from '../component'
@@ -12,6 +12,7 @@ import { useSessionClient } from '../lib/SessionClientContext'
 import { useTheme } from '../lib/Theme'
 import { listScreenStyles } from './listScreenStyles'
 import { reminderEmptyStyles } from './reminderEmptyStyles'
+import { customReminderListStyles as styles } from '../component/customReminderStyles'
 
 export function CustomReminderListView({ navigation, route }: { navigation: any; route: any }) {
   const nyx = useSessionClient()
@@ -101,9 +102,3 @@ export function CustomReminderListView({ navigation, route }: { navigation: any;
     </View>
   )
 }
-
-const styles = StyleSheet.create({
-  headerActions: { flexDirection: 'row', alignItems: 'center' },
-  postCount: { marginRight: 4 },
-  deleteListButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-})

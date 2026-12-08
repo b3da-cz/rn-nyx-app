@@ -1,5 +1,5 @@
 import React, { FC, useEffect, useState } from 'react'
-import { ScrollView, StyleSheet, View } from 'react-native'
+import { ScrollView, View } from 'react-native'
 import { Button, Dialog, Portal, Text, TouchableRipple } from 'react-native-paper'
 import Icon from 'react-native-vector-icons/Feather'
 import {
@@ -11,6 +11,7 @@ import {
   useTheme,
 } from '../lib'
 import { targetDialogStyles } from './targetDialogStyles'
+import { reminderTargetStyles as styles } from './customReminderStyles'
 
 type Props = {
   visible: boolean
@@ -175,19 +176,3 @@ export const ReminderTargetDialog: FC<Props> = ({
     </Portal>
   )
 }
-
-const styles = StyleSheet.create({
-  dialog: { maxHeight: '85%' },
-  nyxButton: { paddingVertical: 10, paddingHorizontal: 12, justifyContent: 'center', marginBottom: 4 },
-  nyxIcon: { marginRight: 8 },
-  nyxLabel: { color: '#FFFFFF', fontWeight: '700' },
-  list: { maxHeight: 240 },
-  listIcon: { marginRight: 10 },
-  listLabel: { flex: 1 },
-  listTitle: { fontWeight: 'bold' },
-  listCount: { marginRight: 8 },
-  empty: { padding: 14, borderRadius: 0, borderWidth: 0.5, marginBottom: 2, alignItems: 'center' },
-  emptyIcon: { marginBottom: 6 },
-  emptyTitle: { fontWeight: '700', textAlign: 'center', marginBottom: 4 },
-  emptyHint: { textAlign: 'center' },
-})
