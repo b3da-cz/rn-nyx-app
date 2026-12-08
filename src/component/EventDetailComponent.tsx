@@ -26,6 +26,7 @@ import { VideoYoutubeComponent } from './VideoYoutubeComponent'
 import { selectSettings, selectTextSelectionEnabled } from '../store/settings'
 import { useAppSelector } from '../store/hooks'
 import { useSessionClient } from '../lib/SessionClientContext'
+import { EVENT_DETAIL_ICON_HEIGHT, EVENT_DETAIL_ICON_WIDTH, eventDetailStyles as styles } from './eventDetailStyles'
 
 type Props = {
   detail: EventDetailData
@@ -35,9 +36,6 @@ type Props = {
   onOpenDiscussion: (discussionId: string, postId?: string) => void
   onReloadAttendees?: () => Promise<void> | void
 }
-
-const ICON_W = 32
-const ICON_H = 40
 
 const RSVP: MyAttendance[] = ['going', 'interested', 'none']
 
@@ -61,14 +59,16 @@ export const EventDetailComponent = ({
     .join(' | ')
   const when = detail.start && detail.end ? formatEventDuration(detail.start, detail.end) : ''
   const imageWidth = screen.width - 2 * blocks.large
-  const rowStyle = {
-    backgroundColor: colors.row,
-    borderLeftWidth: 3,
-    borderColor: colors.primary,
-    paddingHorizontal: blocks.medium,
-    paddingVertical: blocks.medium,
-    marginBottom: blocks.small,
-  }
+  const rowStyle = [
+    styles.summaryRow,
+    {
+      backgroundColor: colors.row,
+      borderColor: colors.primary,
+      paddingHorizontal: blocks.medium,
+      paddingVertical: blocks.medium,
+      marginBottom: blocks.small,
+    },
+  ]
   const total = (detail.going || 0) + (detail.interested || 0)
   const nyx = useSessionClient()
   const showFriendBadges = useAppSelector(state => selectSettings(state).isEventFriendBadgesEnabled !== false)
@@ -98,31 +98,34 @@ export const EventDetailComponent = ({
     <View>
       <View style={{ paddingTop: blocks.small }}>
         {(!!detail.owner || !!when || !!place) && (
-          <View style={[rowStyle, { flexDirection: 'row', alignItems: 'center' }]}>
+          <View style={[rowStyle, Styling.groups.flexRowCentered]}>
             {!!detail.owner && (
-              <UserIconComponent username={detail.owner} width={ICON_W} height={ICON_H} marginRight={blocks.medium} />
+              <UserIconComponent
+                username={detail.owner}
+                width={EVENT_DETAIL_ICON_WIDTH}
+                height={EVENT_DETAIL_ICON_HEIGHT}
+                marginRight={blocks.medium}
+              />
             )}
             {!!detail.owner && (
-              <View style={{ flex: 1 }}>
+              <View style={styles.host}>
                 <Text style={{ color: colors.faded, fontSize: fontSizes.small }}>{t('events.hostedBy')}</Text>
-                <Text numberOfLines={1} style={{ color: colors.text, fontSize: fontSizes.p, fontWeight: '700' }}>
+                <Text numberOfLines={1} style={[Styling.groups.highlight, { color: colors.text, fontSize: fontSizes.p }]}>
                   {detail.owner}
                 </Text>
               </View>
             )}
             {(!!when || !!place) && (
-              <View style={{ flex: 1, alignItems: 'flex-end', marginLeft: detail.owner ? blocks.small : 0 }}>
+              <View style={[styles.schedule, { marginLeft: detail.owner ? blocks.small : 0 }]}>
                 {!!when && (
-                  <Text style={{ color: colors.text, fontSize: fontSizes.small, textAlign: 'right' }}>{when}</Text>
+                  <Text style={[styles.scheduleLabel, { color: colors.text, fontSize: fontSizes.small }]}>{when}</Text>
                 )}
                 {!!place && (
                   <Text
-                    style={{
-                      color: colors.faded,
-                      fontSize: fontSizes.small,
-                      textAlign: 'right',
-                      marginTop: when ? 2 : 0,
-                    }}>
+                    style={[
+                      styles.scheduleLabel,
+                      { color: colors.faded, fontSize: fontSizes.small, marginTop: when ? 2 : 0 },
+                    ]}>
                     {place}
                   </Text>
                 )}
@@ -131,31 +134,24 @@ export const EventDetailComponent = ({
           </View>
         )}
         <TouchableRipple rippleColor={colors.ripple} onPress={openAttendees}>
-          <View style={[rowStyle, { flexDirection: 'row', alignItems: 'center' }]}>
+          <View style={[rowStyle, Styling.groups.flexRowCentered]}>
             <View
-              style={{
-                width: ICON_W,
-                height: ICON_H,
-                marginRight: blocks.medium,
-                borderRadius: 4,
-                borderWidth: 1,
-                borderColor: colors.border,
-                backgroundColor: colors.background,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}>
-              <Text style={{ color: colors.text, fontWeight: '700', fontSize: fontSizes.small }}>{total}</Text>
+              style={[
+                styles.attendeeCount,
+                { marginRight: blocks.medium, borderColor: colors.border, backgroundColor: colors.background },
+              ]}>
+              <Text style={[Styling.groups.highlight, { color: colors.text, fontSize: fontSizes.small }]}>{total}</Text>
             </View>
-            <View style={{ flex: 1, justifyContent: 'center' }}>
+            <View style={styles.attendanceLabels}>
               <Text style={{ color: colors.text, fontSize: fontSizes.small }}>
                 {detail.going || 0} {t('events.going')}
               </Text>
-              <Text style={{ color: colors.text, fontSize: fontSizes.small, marginTop: 2 }}>
+              <Text style={[styles.interestedLabel, { color: colors.text, fontSize: fontSizes.small }]}>
                 {detail.interested || 0} {t('events.interested')}
               </Text>
             </View>
             {shownIcons.length > 0 && (
-              <View style={{ flexDirection: 'row', alignItems: 'center', marginLeft: blocks.small }}>
+              <View style={[Styling.groups.flexRowCentered, { marginLeft: blocks.small }]}>
                 {shownIcons.map(icon => (
                   <UserIconComponent
                     key={`${icon.isSelf ? 'me' : 'friend'}-${icon.username}`}
@@ -171,7 +167,7 @@ export const EventDetailComponent = ({
                   />
                 ))}
                 {icons.length > shownIcons.length && (
-                  <Text style={{ color: colors.faded, fontSize: fontSizes.small, marginLeft: 4 }}>
+                  <Text style={[styles.attendeeOverflow, { color: colors.faded, fontSize: fontSizes.small }]}>
                     +{icons.length - shownIcons.length}
                   </Text>
                 )}
@@ -179,7 +175,7 @@ export const EventDetailComponent = ({
             )}
           </View>
         </TouchableRipple>
-        <View style={[rowStyle, { flexDirection: 'row', paddingVertical: 0, paddingHorizontal: 0 }]}>
+        <View style={[rowStyle, styles.rsvpRow]}>
           {RSVP.map((attendance, index) => {
             const selected = detail.myAttendance === attendance
             return (
@@ -195,25 +191,25 @@ export const EventDetailComponent = ({
                   }
                   onAttendance(attendance)
                 }}
-                style={{
-                  flex: 1,
-                  minHeight: 44,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  paddingVertical: blocks.medium,
-                  paddingHorizontal: 4,
-                  backgroundColor: selected ? colors.card : colors.transparent,
-                  borderRightWidth: index < RSVP.length - 1 ? 1 : 0,
-                  borderColor: colors.border,
-                }}>
+                style={[
+                  styles.rsvpButton,
+                  {
+                    paddingVertical: blocks.medium,
+                    backgroundColor: selected ? colors.card : colors.transparent,
+                    borderRightWidth: index < RSVP.length - 1 ? 1 : 0,
+                    borderColor: colors.border,
+                  },
+                ]}>
                 <Text
                   numberOfLines={2}
-                  style={{
-                    color: selected ? colors.text : colors.faded,
-                    fontSize: fontSizes.small,
-                    fontWeight: selected ? '700' : '400',
-                    textAlign: 'center',
-                  }}>
+                  style={[
+                    styles.rsvpLabel,
+                    {
+                      color: selected ? colors.text : colors.faded,
+                      fontSize: fontSizes.small,
+                      fontWeight: selected ? '700' : '400',
+                    },
+                  ]}>
                   {t(`events.rsvp.${attendance}`)}
                 </Text>
               </TouchableRipple>
@@ -223,13 +219,15 @@ export const EventDetailComponent = ({
       </View>
       {!!detail.name && (
         <Text
-          style={{
-            color: colors.accent,
-            fontSize: fontSizes.p * 1.15,
-            fontWeight: '700',
-            paddingHorizontal: blocks.medium,
-            marginTop: blocks.medium,
-          }}>
+          style={[
+            Styling.groups.highlight,
+            {
+              color: colors.accent,
+              fontSize: fontSizes.p * 1.15,
+              paddingHorizontal: blocks.medium,
+              marginTop: blocks.medium,
+            },
+          ]}>
           {detail.name}
         </Text>
       )}
@@ -277,8 +275,8 @@ const AttendeesDialog = ({
   return (
     <Portal>
       <Dialog visible={visible} onDismiss={onDismiss}>
-        <Dialog.ScrollArea style={{ paddingLeft: 5, paddingRight: 5 }}>
-          <ScrollView style={{ marginVertical: 5 }}>
+        <Dialog.ScrollArea style={styles.attendeesScrollArea}>
+          <ScrollView style={styles.attendeesScrollView}>
             <View
               style={[
                 Styling.groups.flexRowSpbCentered,
@@ -414,7 +412,7 @@ const EventBody = ({
     if (part.startsWith(TOKEN.TEXT_BOLD)) {
       const text = (parsed?.textsBold || []).find(item => item.id === part.replace(TOKEN.TEXT_BOLD, ''))
       return text ? (
-        <Text key={text.id} style={{ color: colors.text, fontSize: fontSizes.p, fontWeight: '700' }}>
+        <Text key={text.id} style={[Styling.groups.highlight, { color: colors.text, fontSize: fontSizes.p }]}>
           {text.text}
         </Text>
       ) : null
@@ -422,7 +420,7 @@ const EventBody = ({
     if (part.startsWith(TOKEN.TEXT_ITALIC)) {
       const text = (parsed?.textsItalic || []).find(item => item.id === part.replace(TOKEN.TEXT_ITALIC, ''))
       return text ? (
-        <Text key={text.id} style={{ color: colors.text, fontSize: fontSizes.p, fontStyle: 'italic' }}>
+        <Text key={text.id} style={[styles.italic, { color: colors.text, fontSize: fontSizes.p }]}>
           {text.text}
         </Text>
       ) : null
