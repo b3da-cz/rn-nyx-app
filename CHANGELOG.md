@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.31
+- přesun pevných stylů přihlašovací obrazovky
+
 ## 0.41.30
 - přesun pevných stylů sdíleného ukazatele načítání
 

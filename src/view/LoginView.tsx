@@ -4,12 +4,13 @@ import { Text, TextInput, TouchableRipple } from 'react-native-paper'
 import Clipboard from '@react-native-clipboard/clipboard'
 import DeviceInfo from 'react-native-device-info'
 import { ButtonComponent, TOSComponent, TutorialComponent } from '../component'
-import { isGplayTestUsername, t, Theme } from '../lib'
+import { isGplayTestUsername, Styling, t, Theme } from '../lib'
 import { useSessionClient } from '../lib/SessionClientContext'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { selectSessionPhase } from '../store/session'
 import { confirmSession, requestLogin } from '../store/sessionActions'
 import { ImageRipple } from '../component/ripple/ImageRipple'
+import { loginViewStyles as styles } from './loginViewStyles'
 
 type Props = {
   theme: Theme
@@ -90,17 +91,16 @@ class LoginForm extends Component<Props> {
         />
       )
     }
+    const formSpacing = {
+      marginTop: theme.metrics.blocks.medium,
+      marginHorizontal: theme.metrics.blocks.medium,
+    }
+    const inputStyle = { ...formSpacing, color: theme.colors.text }
+
     return (
-      <View style={{ backgroundColor: theme.colors.row, flex: 1 }}>
+      <View style={[styles.screen, { backgroundColor: theme.colors.row }]}>
         <View
-          style={{
-            backgroundColor: theme.colors.background,
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            paddingHorizontal: 5,
-            paddingBottom: 5,
-          }}>
+          style={[Styling.groups.flexRowSpbCentered, styles.header, { backgroundColor: theme.colors.background }]}>
           <TouchableRipple
             rippleColor={theme.colors.ripple}
             onPress={() => Linking.openURL('https://github.com/b3da-cz/rn-nyx-app').catch(() => null)}>
@@ -118,12 +118,7 @@ class LoginForm extends Component<Props> {
               ).catch(() => null)
             }>
             <Image
-              style={{
-                width: 50,
-                height: 50,
-                margin: theme.metrics.blocks.medium,
-                opacity: 0.5,
-              }}
+              style={[styles.logo, { margin: theme.metrics.blocks.medium }]}
               resizeMode={'contain'}
               source={require('../../assets/nyx.png')}
             />
@@ -131,11 +126,7 @@ class LoginForm extends Component<Props> {
         </View>
         {confirmationCode && confirmationCode.length > 0 ? (
           <View>
-            <View
-              style={{
-                marginTop: theme.metrics.blocks.medium,
-                marginHorizontal: theme.metrics.blocks.medium,
-              }}>
+            <View style={formSpacing}>
               <Text
                 onPress={() =>
                   Linking.openURL(linkedAppsUrl).catch(
@@ -150,11 +141,10 @@ class LoginForm extends Component<Props> {
                   Clipboard.setString(confirmationCode)
                   ToastAndroid.showWithGravity(t('coppied'), ToastAndroid.LONG, ToastAndroid.BOTTOM)
                 }}
-                style={{
-                  padding: theme.metrics.blocks.large,
-                  fontSize: theme.metrics.fontSizes.h1,
-                  fontFamily: 'monospace',
-                }}>
+                style={[
+                  styles.confirmationCode,
+                  { padding: theme.metrics.blocks.large, fontSize: theme.metrics.fontSizes.h1 },
+                ]}>
                 {`"${confirmationCode}"`}
               </Text>
             </View>
@@ -177,11 +167,7 @@ class LoginForm extends Component<Props> {
         ) : (
           <View>
             <TextInput
-              style={{
-                color: theme.colors.text,
-                marginTop: theme.metrics.blocks.medium,
-                marginHorizontal: theme.metrics.blocks.medium,
-              }}
+              style={inputStyle}
               editable={!isSubmitting}
               placeholder={t('username')}
               onChangeText={val => this.setState({ username: val })}
@@ -189,11 +175,7 @@ class LoginForm extends Component<Props> {
             />
             {showTestToken && (
               <TextInput
-                style={{
-                  color: theme.colors.text,
-                  marginTop: theme.metrics.blocks.medium,
-                  marginHorizontal: theme.metrics.blocks.medium,
-                }}
+                style={inputStyle}
                 editable={!isSubmitting}
                 secureTextEntry
                 placeholder={t('profile.login.token')}
