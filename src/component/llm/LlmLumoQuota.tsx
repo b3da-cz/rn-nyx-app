@@ -1,8 +1,9 @@
 import React from 'react'
-import { StyleSheet, View } from 'react-native'
+import { View } from 'react-native'
 import { Text } from 'react-native-paper'
 import { lumoQuotaBarRatio, lumoQuotaPercentLabel, t, useTheme } from '../../lib'
 import { useLumoQuota } from './useLumoQuota'
+import { llmLumoQuotaStyles as styles } from './llmLumoQuotaStyles'
 
 type Props = {
   modelId?: string
@@ -64,15 +65,3 @@ export const LlmLumoQuota: React.FC<Props> = ({ modelId }) => {
     </>
   )
 }
-
-const QUOTA_BAR_HEIGHT = 3
-
-const styles = StyleSheet.create({
-  row: { paddingTop: 8, paddingBottom: 8 },
-  summary: { flexDirection: 'row', alignItems: 'center' },
-  label: { flex: 1 },
-  count: { fontWeight: '700' },
-  percent: { width: 44, textAlign: 'right' },
-  track: { height: QUOTA_BAR_HEIGHT, marginTop: 6 },
-  fill: { height: QUOTA_BAR_HEIGHT },
-})

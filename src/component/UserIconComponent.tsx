@@ -1,8 +1,9 @@
 import React from 'react'
-import { Image, StyleSheet, View } from 'react-native'
+import { Image, View } from 'react-native'
 import Icon from 'react-native-vector-icons/Feather'
 import { IBMColorPalette } from '../lib/Palette'
 import { useTheme } from '../lib/Theme'
+import { userIconStyles as styles } from './userIconStyles'
 
 type Props = {
   username: string
@@ -62,15 +63,3 @@ export const UserIconComponent = ({
     </View>
   )
 }
-
-const styles = StyleSheet.create({
-  attendanceBadge: {
-    position: 'absolute',
-    top: -3,
-    right: -3,
-    zIndex: 1,
-    borderRadius: 3,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-})

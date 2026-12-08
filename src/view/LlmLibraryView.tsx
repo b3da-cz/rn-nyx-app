@@ -1,8 +1,9 @@
 import React from 'react'
-import { StyleSheet, View } from 'react-native'
+import { View } from 'react-native'
 import Clipboard from '@react-native-clipboard/clipboard'
 import { showNotificationBanner, t, useTheme } from '../lib'
 import { LlmLibraryTab } from '../component/llm'
+import { listScreenStyles } from './listScreenStyles'
 
 type Props = {
   navigation: any
@@ -34,8 +35,8 @@ export const LlmLibraryView: React.FC<Props> = ({ navigation }) => {
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <View style={styles.contentWrap}>
+    <View style={[listScreenStyles.fill, { backgroundColor: colors.background }]}>
+      <View style={listScreenStyles.fill}>
         <LlmLibraryTab
           onUsePrompt={handleUsePrompt}
           onNavigateToPost={handleNavigateToPost}
@@ -44,12 +45,3 @@ export const LlmLibraryView: React.FC<Props> = ({ navigation }) => {
     </View>
   )
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  contentWrap: {
-    flex: 1,
-  },
-})

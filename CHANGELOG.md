@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.63
+- přesun pevných stylů připomínek, uživatelských ikon, kvót Lumo a knihovny asistenta
+
 ## 0.41.62
 - přesun pevných stylů přepínače typu vyhledávání a tlačítka filtru přečtených diskuzí
 

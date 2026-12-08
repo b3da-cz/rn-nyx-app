@@ -17,6 +17,7 @@ import { useSessionClient } from '../lib/SessionClientContext'
 import { useTheme } from '../lib/Theme'
 import { listScreenStyles } from './listScreenStyles'
 import { reminderEmptyStyles } from './reminderEmptyStyles'
+import { remindersViewStyles } from './remindersViewStyles'
 
 type TabType = 'mail' | 'discussions' | 'custom'
 type Props = {
@@ -94,13 +95,10 @@ class RemindersContent extends Component<Props, State> {
 
     return (
       <View
-        style={{
-          flexDirection: 'row',
-          backgroundColor: colors.row || colors.card || '#1a1b1d',
-          borderLeftWidth: 3,
-          borderColor: colors.primary || '#d32f2f',
-          marginBottom: 0,
-        }}>
+        style={[
+          remindersViewStyles.tabs,
+          { backgroundColor: colors.row || colors.card || '#1a1b1d', borderColor: colors.primary || '#d32f2f' },
+        ]}>
         {tabs.map((tab, index) => {
           const isSelected = this.state.activeTab === tab.key
           return (
@@ -108,25 +106,24 @@ class RemindersContent extends Component<Props, State> {
               key={tab.key}
               onPress={() => this.setState({ activeTab: tab.key })}
               rippleColor={colors.ripple}
-              style={{
-                flex: 1,
-                minHeight: 44,
-                alignItems: 'center',
-                justifyContent: 'center',
-                paddingVertical: 10,
-                paddingHorizontal: 4,
-                backgroundColor: isSelected ? (colors.card || '#2a2b2e') : colors.transparent,
-                borderRightWidth: index < tabs.length - 1 ? 1 : 0,
-                borderColor: colors.border || '#333',
-              }}>
+              style={[
+                remindersViewStyles.tab,
+                {
+                  backgroundColor: isSelected ? (colors.card || '#2a2b2e') : colors.transparent,
+                  borderRightWidth: index < tabs.length - 1 ? 1 : 0,
+                  borderColor: colors.border || '#333',
+                },
+              ]}>
               <Text
                 numberOfLines={1}
-                style={{
-                  fontSize: fontSizes.small,
-                  fontWeight: isSelected ? '700' : '400',
-                  color: isSelected ? colors.text : (colors.faded || '#888'),
-                  textAlign: 'center',
-                }}>
+                style={[
+                  remindersViewStyles.tabLabel,
+                  {
+                    fontSize: fontSizes.small,
+                    fontWeight: isSelected ? '700' : '400',
+                    color: isSelected ? colors.text : (colors.faded || '#888'),
+                  },
+                ]}>
                 {`${tab.label}${tab.count > 0 ? ` (${tab.count})` : ''}`}
               </Text>
             </TouchableRipple>
@@ -152,55 +149,29 @@ class RemindersContent extends Component<Props, State> {
           })
         }
         rippleColor={colors.ripple}
-        style={{
-          backgroundColor: colors.card || '#2a2b2e',
-          paddingVertical: 10,
-          paddingHorizontal: 12,
-          marginBottom: 2,
-          borderRadius: 0,
-          borderLeftWidth: 3,
-          borderLeftColor: colors.secondary || '#4dabf7',
-          flexDirection: 'row',
-          alignItems: 'center',
-        }}>
+        style={[
+          remindersViewStyles.listRow,
+          { backgroundColor: colors.card || '#2a2b2e', borderLeftColor: colors.secondary || '#4dabf7' },
+        ]}>
         <>
-          <View style={{ flex: 1 }}>
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                marginBottom: 4,
-              }}>
+          <View style={listScreenStyles.fill}>
+            <View style={remindersViewStyles.listHeader}>
               <Text
-                style={{
-                  fontSize: fontSizes.h3,
-                  fontWeight: '700',
-                  color: colors.text,
-                  flex: 1,
-                  marginRight: 8,
-                }}
+                style={[remindersViewStyles.listTitle, { fontSize: fontSizes.h3, color: colors.text }]}
                 numberOfLines={1}>
                 {item.name}
               </Text>
-              <View
-                style={{
-                  backgroundColor: colors.surface || '#333',
-                  paddingHorizontal: 8,
-                  paddingVertical: 2,
-                  borderRadius: 10,
-                }}>
+              <View style={[remindersViewStyles.countBadge, { backgroundColor: colors.surface || '#333' }]}>
                 <Text
-                  style={{
-                    fontSize: fontSizes.small,
-                    color: colors.secondary || '#4dabf7',
-                    fontWeight: '600',
-                  }}>
+                  style={[
+                    remindersViewStyles.countLabel,
+                    { fontSize: fontSizes.small, color: colors.secondary || '#4dabf7' },
+                  ]}>
                   {count} {count === 1 ? 'příspěvek' : count >= 2 && count <= 4 ? 'příspěvky' : 'příspěvků'}
                 </Text>
               </View>
             </View>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 2 }}>
+            <View style={remindersViewStyles.listDates}>
               <Text style={{ fontSize: fontSizes.small - 1, color: colors.faded || '#888' }}>
                 {t('reminders.created') || 'Vytvořeno'}: {formatTimestamp(item.createdAt)}
               </Text>
@@ -209,7 +180,7 @@ class RemindersContent extends Component<Props, State> {
               </Text>
             </View>
           </View>
-          <Icon name="chevron-right" size={20} color={colors.faded || '#888'} style={{ marginLeft: 6 }} />
+          <Icon name="chevron-right" size={20} color={colors.faded || '#888'} style={remindersViewStyles.listChevron} />
         </>
       </TouchableRipple>
     )
@@ -326,13 +297,7 @@ class RemindersContent extends Component<Props, State> {
             icon="plus"
             color="#FFFFFF"
             visible={this.props.isFocused && activeTab === 'custom'}
-            style={{
-              position: 'absolute',
-              margin: 16,
-              right: 0,
-              bottom: 0,
-              backgroundColor: colors.primary || '#d32f2f',
-            }}
+            style={[remindersViewStyles.addButton, { backgroundColor: colors.primary || '#d32f2f' }]}
             onPress={() => this.setState({ isCreateDialogOpen: true, newListName: '' })}
           />
         )}
@@ -342,62 +307,41 @@ class RemindersContent extends Component<Props, State> {
           <Dialog
             visible={this.state.isCreateDialogOpen}
             onDismiss={() => this.setState({ isCreateDialogOpen: false })}
-            style={{
-              backgroundColor: colors.surface || '#222426',
-              borderRadius: 4,
-              marginHorizontal: 12,
-              overflow: 'hidden',
-              transform: [{ translateY: -80 }],
-            }}>
+            style={[remindersViewStyles.dialog, { backgroundColor: colors.surface || '#222426' }]}>
             {/* Header */}
             <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                backgroundColor: colors.card || '#2a2b2e',
-                paddingHorizontal: 12,
-                paddingVertical: 10,
-                borderBottomWidth: 0.5,
-                borderBottomColor: colors.border || '#333',
-              }}>
+              style={[
+                remindersViewStyles.dialogHeader,
+                { backgroundColor: colors.card || '#2a2b2e', borderBottomColor: colors.border || '#333' },
+              ]}>
               <Icon
                 name="bookmark"
                 size={18}
                 color={colors.secondary || '#4dabf7'}
-                style={{ marginRight: 10 }}
+                style={remindersViewStyles.dialogHeaderIcon}
               />
               <Text
-                style={{
-                  flex: 1,
-                  color: colors.text,
-                  fontSize: fontSizes.h3,
-                  fontWeight: 'bold',
-                }}>
+                style={[remindersViewStyles.dialogTitle, { color: colors.text, fontSize: fontSizes.h3 }]}>
                 {t('reminders.createList') || 'Vytvořit seznam'}
               </Text>
               <TouchableRipple
                 onPress={() => this.setState({ isCreateDialogOpen: false })}
-                style={{ padding: 4 }}>
+                style={remindersViewStyles.dialogIconButton}>
                 <Icon name="x" size={18} color={colors.disabled || '#888'} />
               </TouchableRipple>
             </View>
 
-            <Dialog.Content style={{ paddingHorizontal: 2, paddingTop: 4, paddingBottom: 0 }}>
+            <Dialog.Content style={remindersViewStyles.dialogContent}>
               <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  backgroundColor: colors.row || colors.card || '#1a1b1d',
-                  borderLeftWidth: 3,
-                  borderLeftColor: colors.secondary || '#4dabf7',
-                  paddingHorizontal: 10,
-                  marginBottom: 2,
-                }}>
+                style={[
+                  remindersViewStyles.inputRow,
+                  { backgroundColor: colors.row || colors.card || '#1a1b1d', borderLeftColor: colors.secondary || '#4dabf7' },
+                ]}>
                 <Icon
                   name="edit-2"
                   size={16}
                   color={colors.secondary || '#4dabf7'}
-                  style={{ marginRight: 8 }}
+                  style={remindersViewStyles.inputIcon}
                 />
                 <TextInput
                   value={this.state.newListName}
@@ -406,13 +350,7 @@ class RemindersContent extends Component<Props, State> {
                   placeholder={t('reminders.listNamePlaceholder') || 'Zadejte název seznamu...'}
                   placeholderTextColor={colors.disabled || '#666'}
                   selectionColor={colors.secondary || '#4dabf7'}
-                  style={{
-                    flex: 1,
-                    height: 42,
-                    color: colors.text,
-                    fontSize: fontSizes.p,
-                    paddingHorizontal: 4,
-                  }}
+                  style={[remindersViewStyles.input, { color: colors.text, fontSize: fontSizes.p }]}
                   onSubmitEditing={() => {
                     if (this.state.newListName?.trim()) {
                       this.onCreateList()
@@ -422,14 +360,14 @@ class RemindersContent extends Component<Props, State> {
                 {!!this.state.newListName && (
                   <TouchableRipple
                     onPress={() => this.setState({ newListName: '' })}
-                    style={{ padding: 4 }}>
+                    style={remindersViewStyles.dialogIconButton}>
                     <Icon name="x" size={16} color={colors.disabled || '#666'} />
                   </TouchableRipple>
                 )}
               </View>
             </Dialog.Content>
 
-            <Dialog.Actions style={{ paddingHorizontal: 8, paddingVertical: 4 }}>
+            <Dialog.Actions style={remindersViewStyles.dialogActions}>
               <Button
                 onPress={() => this.setState({ isCreateDialogOpen: false })}
                 color={colors.disabled || '#888'}>
