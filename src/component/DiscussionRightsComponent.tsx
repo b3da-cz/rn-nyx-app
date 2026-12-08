@@ -23,6 +23,7 @@ import {
   rightKeysFor,
   rightsTableCell,
   RightsLogGroup,
+  Styling,
   t,
   Theme,
   useTheme,
@@ -33,14 +34,11 @@ import { editDiscussionRights, loadDiscussionRights } from '../store/discussionR
 import { selectSettings } from '../store/settings'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { useSessionClient } from '../lib/SessionClientContext'
+import { discussionRightsStyles as styles, RIGHTS_COLUMN_WIDTH, RIGHTS_DAYS_COLUMN_WIDTH } from './discussionRightsStyles'
 
 type Props = {
   id: number
 }
-
-const COL_W = 28
-const DAYS_W = 36
-const HEADER_H = 78
 
 const columnLabel = (key: DiscussionRightKey) => {
   if (key === 'read') return t('rights.colRead')
@@ -110,7 +108,7 @@ export const DiscussionRightsComponent = ({ id }: Props) => {
     : page.rows
 
   const list = (
-    <View style={{ flex: 1 }}>
+    <View style={styles.fill}>
       <RightsTableHeader value={listQuery} onChangeText={setListQuery} />
       <FlatList
         data={visibleRows}
@@ -132,18 +130,19 @@ export const DiscussionRightsComponent = ({ id }: Props) => {
             rippleColor={colors.ripple}
             onPress={() => setSelectedKey(discussionRightsRowKey(item))}
             style={{ marginTop: blocks.small }}>
-            <View style={{ flexDirection: 'row', alignItems: 'stretch', minHeight: blocks.rowDiscussion }}>
+            <View style={[styles.tableRow, { minHeight: blocks.rowDiscussion }]}>
               <View
-                style={{
-                  flex: 1,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  backgroundColor: colors.row,
-                  borderLeftWidth: blocks.small,
-                  borderLeftColor: isRightsManager(item) ? colors.primary : 'transparent',
-                  borderRadius: 0,
-                }}>
-                <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: blocks.medium }}>
+                style={[
+                  styles.fill,
+                  Styling.groups.flexRowCentered,
+                  styles.squareCorners,
+                  {
+                    backgroundColor: colors.row,
+                    borderLeftWidth: blocks.small,
+                    borderLeftColor: isRightsManager(item) ? colors.primary : 'transparent',
+                  },
+                ]}>
+                <View style={[styles.fill, Styling.groups.flexRowCentered, { paddingHorizontal: blocks.medium }]}>
                   {(item.kind === 'user' || item.kind === 'owner') && (
                     <UserIconComponent
                       username={item.username}
@@ -156,10 +155,10 @@ export const DiscussionRightsComponent = ({ id }: Props) => {
                     text={rowLabel(item)}
                     query={listNeedle}
                     numberOfLines={1}
-                    style={{ flex: 1, fontSize: fontSizes.p }}
+                    style={[styles.fill, { fontSize: fontSizes.p }]}
                   />
                 </View>
-                <View style={{ width: DAYS_W, alignItems: 'center', justifyContent: 'center' }}>
+                <View style={styles.daysCell}>
                   <Text style={{ fontSize: fontSizes.small }}>{daysLabel(item.daysLeft)}</Text>
                 </View>
               </View>
@@ -168,13 +167,13 @@ export const DiscussionRightsComponent = ({ id }: Props) => {
                 return (
                   <View
                     key={key}
-                    style={{
-                      width: COL_W,
-                      marginLeft: blocks.small,
-                      borderWidth: 0,
-                      borderRadius: 0,
-                      backgroundColor: state == null ? 'transparent' : state ? colors.primary : colors.border,
-                    }}
+                    style={[
+                      styles.permissionCell,
+                      {
+                        marginLeft: blocks.small,
+                        backgroundColor: state == null ? 'transparent' : state ? colors.primary : colors.border,
+                      },
+                    ]}
                   />
                 )
               })}
@@ -186,7 +185,7 @@ export const DiscussionRightsComponent = ({ id }: Props) => {
   )
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
+    <View style={[styles.fill, { backgroundColor: colors.background }]}>
       {page.log.length > 0 && (
         <LlmSegmentedRow
           value={tab}
@@ -221,12 +220,13 @@ export const DiscussionRightsComponent = ({ id }: Props) => {
         <FAB
           icon="plus"
           visible={tab === 'list' && page.canEdit && !isAddOpen}
-          style={{
-            position: 'absolute',
-            right: 16,
-            bottom: (isBottomTabs ? 45 : 0) + Math.max(insets.bottom, androidStackBottomInset),
-            backgroundColor: colors.primary,
-          }}
+          style={[
+            styles.addButton,
+            {
+              bottom: (isBottomTabs ? 45 : 0) + Math.max(insets.bottom, androidStackBottomInset),
+              backgroundColor: colors.primary,
+            },
+          ]}
           onPress={() => setIsAddOpen(true)}
         />
       </Portal>
@@ -240,16 +240,8 @@ const VerticalHeader = ({ label, width, marginLeft }: { label: string; width: nu
     metrics: { fontSizes },
   } = useTheme()
   return (
-    <View style={{ width, height: HEADER_H, marginLeft, alignItems: 'center', justifyContent: 'center' }}>
-      <Text
-        numberOfLines={1}
-        style={{
-          width: HEADER_H,
-          textAlign: 'center',
-          fontSize: fontSizes.small,
-          color: colors.faded,
-          transform: [{ rotate: '-90deg' }],
-        }}>
+    <View style={[styles.verticalHeader, { width, marginLeft }]}>
+      <Text numberOfLines={1} style={[styles.verticalHeaderLabel, { fontSize: fontSizes.small, color: colors.faded }]}>
         {label}
       </Text>
     </View>
@@ -262,8 +254,8 @@ const RightsTableHeader = ({ value, onChangeText }: { value: string; onChangeTex
     metrics: { blocks },
   } = useTheme()
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
-      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'flex-end' }}>
+    <View style={styles.tableHeader}>
+      <View style={[styles.fill, styles.tableHeader]}>
         <TextInput
           numberOfLines={1}
           textAlignVertical="center"
@@ -271,20 +263,16 @@ const RightsTableHeader = ({ value, onChangeText }: { value: string; onChangeTex
           onChangeText={onChangeText}
           value={value}
           placeholder={t('rights.logSearch')}
-          style={{
-            flex: 1,
-            height: 42,
-            marginLeft: blocks.small,
-            marginRight: blocks.small,
-            marginBottom: blocks.small,
-            backgroundColor: 'inherit',
-            borderRadius: 0,
-          }}
+          style={[
+            styles.fill,
+            styles.searchInput,
+            { marginLeft: blocks.small, marginRight: blocks.small, marginBottom: blocks.small },
+          ]}
         />
-        <VerticalHeader label={t('rights.colDays')} width={DAYS_W} marginLeft={0} />
+        <VerticalHeader label={t('rights.colDays')} width={RIGHTS_DAYS_COLUMN_WIDTH} marginLeft={0} />
       </View>
       {RIGHTS_TABLE_COLUMNS.map(key => (
-        <VerticalHeader key={key} label={columnLabel(key)} width={COL_W} marginLeft={blocks.small} />
+        <VerticalHeader key={key} label={columnLabel(key)} width={RIGHTS_COLUMN_WIDTH} marginLeft={blocks.small} />
       ))}
     </View>
   )
@@ -315,7 +303,7 @@ const RightsLog = ({ log, refreshing, onRefresh }: { log: RightsLogGroup[]; refr
         .filter(group => group.entries.length > 0)
     : log
   return (
-    <View style={{ flex: 1 }}>
+    <View style={styles.fill}>
       <TextInput
         numberOfLines={1}
         textAlignVertical="center"
@@ -323,27 +311,29 @@ const RightsLog = ({ log, refreshing, onRefresh }: { log: RightsLogGroup[]; refr
         onChangeText={setQuery}
         value={query}
         placeholder={t('rights.logSearch')}
-        style={{ margin: blocks.small, height: 42, backgroundColor: 'inherit', borderRadius: 0 }}
+        style={[styles.searchInput, { margin: blocks.small }]}
       />
       <ScrollView
-      style={{ flex: 1 }}
+      style={styles.fill}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary, colors.secondary, colors.tertiary]} />}>
       {visible.map(group => (
         <View key={group.date || group.entries[0]?.username}>
           {group.entries.map(entry => (
             <View
               key={`${group.date}-${entry.username}-${entry.actions.map(action => action.label).join('|')}`}
-              style={{
-                backgroundColor: colors.row,
-                borderLeftWidth: blocks.small,
-                borderColor: colors.primary,
-                borderRadius: 0,
-                paddingVertical: blocks.medium,
-                paddingHorizontal: blocks.medium,
-                marginBottom: blocks.small,
-              }}>
+              style={[
+                styles.squareCorners,
+                {
+                  backgroundColor: colors.row,
+                  borderLeftWidth: blocks.small,
+                  borderColor: colors.primary,
+                  paddingVertical: blocks.medium,
+                  paddingHorizontal: blocks.medium,
+                  marginBottom: blocks.small,
+                },
+              ]}>
               {(!!entry.username || !!group.date) && (
-                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: entry.actions.length ? blocks.small : 0 }}>
+                <View style={[Styling.groups.flexRowCentered, { marginBottom: entry.actions.length ? blocks.small : 0 }]}>
                   {!!entry.username && (
                     <UserIconComponent username={entry.username} width={blocks.medium * 4} height={blocks.medium * 5} marginRight={10} />
                   )}
@@ -351,13 +341,13 @@ const RightsLog = ({ log, refreshing, onRefresh }: { log: RightsLogGroup[]; refr
                     text={entry.username}
                     query={needle}
                     numberOfLines={1}
-                    style={{ flex: 1, fontSize: fontSizes.p }}
+                    style={[styles.fill, { fontSize: fontSizes.p }]}
                   />
                   {!!group.date && (
                     <SearchHighlight
                       text={group.date}
                       query={needle}
-                      style={{ flexShrink: 0, fontSize: fontSizes.small, color: colors.faded, marginLeft: blocks.medium }}
+                      style={[styles.logDate, { fontSize: fontSizes.small, color: colors.faded, marginLeft: blocks.medium }]}
                     />
                   )}
                 </View>

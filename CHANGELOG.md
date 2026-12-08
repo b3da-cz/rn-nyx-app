@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.25
+- přesun pevných stylů tabulky práv a historie změn v diskusích
+
 ## 0.41.24
 - přesun pevných stylů seznamu a detailu poznámek
 
