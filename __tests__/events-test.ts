@@ -25,6 +25,7 @@ import {
   calendarWeekCount,
   eventFilterHugsContent,
   monthGrid,
+  sortEventsForList,
   toEventsQuery,
 } from '../src/lib/events'
 
@@ -283,5 +284,33 @@ describe('events', () => {
     ])
     expect(new Set(sections.map(section => section.key)).size).toBe(3)
     expect(groupEventsByStartDate([])).toEqual([])
+  })
+
+  it('sorts proximity events by start date in the app and keeps other sort orders intact', () => {
+    const events = [
+      { discussion_id: 1, duration: { start: '2026-12-20T18:00:00', end: '2026-12-20T22:00:00' } },
+      { discussion_id: 2, duration: { start: '2026-12-18T21:00:00', end: '2026-12-19T05:00:00' } },
+      { discussion_id: 3, duration: { start: '2026-12-18T18:00:00', end: '2026-12-18T22:00:00' } },
+      { discussion_id: 4, duration: { start: '2026-12-19T14:00:00', end: '2026-12-19T17:00:00' } },
+    ] as EventListItem[]
+
+    const futureSorted = sortEventsForList(events, { order: 'proximity', epoch: 'future' })
+    expect(futureSorted.map(event => event.discussion_id)).toEqual([3, 2, 4, 1])
+    expect(events.map(event => event.discussion_id)).toEqual([1, 2, 3, 4])
+    expect(groupEventsByStartDate(futureSorted).map(section => section.title)).toEqual([
+      'pátek 18.12.2026',
+      'sobota 19.12.2026',
+      'neděle 20.12.2026',
+    ])
+
+    const pastSorted = sortEventsForList(events, { order: 'proximity', epoch: 'past' })
+    expect(pastSorted.map(event => event.discussion_id)).toEqual([1, 4, 2, 3])
+
+    expect(sortEventsForList(events, { order: 'popularity', epoch: 'future' }).map(event => event.discussion_id)).toEqual([
+      1, 2, 3, 4,
+    ])
+    expect(sortEventsForList(events, { order: 'freshness', epoch: 'future' }).map(event => event.discussion_id)).toEqual([
+      1, 2, 3, 4,
+    ])
   })
 })

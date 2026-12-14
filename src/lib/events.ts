@@ -120,6 +120,43 @@ export type EventSection = {
   data: EventListItem[]
 }
 
+function eventStartTime(event: EventListItem) {
+  const startValue = event.duration?.start
+  if (!startValue) {
+    return null
+  }
+  const time = parseNyxDate(startValue).getTime()
+  return Number.isNaN(time) ? null : time
+}
+
+export function sortEventsForList(
+  events: EventListItem[],
+  filters: Pick<EventListFilters, 'order' | 'epoch'>,
+): EventListItem[] {
+  if (filters.order !== 'proximity' || events.length < 2) {
+    return events
+  }
+  const direction = filters.epoch === 'past' ? -1 : 1
+  return events
+    .map((event, index) => ({ event, index, start: eventStartTime(event) }))
+    .sort((a, b) => {
+      if (a.start === null && b.start === null) {
+        return a.index - b.index
+      }
+      if (a.start === null) {
+        return 1
+      }
+      if (b.start === null) {
+        return -1
+      }
+      if (a.start !== b.start) {
+        return (a.start - b.start) * direction
+      }
+      return a.index - b.index
+    })
+    .map(item => item.event)
+}
+
 export function groupEventsByStartDate(events: EventListItem[]): EventSection[] {
   const sections: EventSection[] = []
   for (const event of events) {

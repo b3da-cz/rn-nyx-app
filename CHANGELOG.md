@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.66
+- záložka Události: lokální řazení událostí podle začátku akce při filtru „blížící se“, aby datumové hlavičky a pořadí akcí navazovaly chronologicky
+
 ## 0.41.65
 - záložka Události: zobrazení hlaviček sekcí s datem (např. `pátek 18.12.2026`) podle začátku akce
 - detail události: oprava nepřesného odscrollování po návratu z galerie započtením výšky hlavičky s popisem akce a docházkou

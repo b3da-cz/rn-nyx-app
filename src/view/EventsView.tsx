@@ -11,6 +11,7 @@ import { changeEventFilters, loadEventsList } from '../store/eventsListActions'
 import {
   filterEventsByAttendance,
   groupEventsByStartDate,
+  sortEventsForList,
   t,
   useTheme,
   type EventListFilters,
@@ -36,8 +37,14 @@ export const EventsView = ({ navigation }: Props) => {
   const areas = useAppSelector(selectEventAreas)
   const calendar = useAppSelector(selectEventCalendar)
   const sections = useMemo(
-    () => groupEventsByStartDate(filterEventsByAttendance(query?.data?.events || [], filters.attendance)),
-    [query?.data?.events, filters.attendance],
+    () =>
+      groupEventsByStartDate(
+        sortEventsForList(filterEventsByAttendance(query?.data?.events || [], filters.attendance), {
+          order: filters.order,
+          epoch: filters.epoch,
+        }),
+      ),
+    [query?.data?.events, filters.attendance, filters.order, filters.epoch],
   )
   const isFetching = query?.fetching ?? true
   const listRef = useRef<SectionList<EventListItem, EventSection>>(null)
