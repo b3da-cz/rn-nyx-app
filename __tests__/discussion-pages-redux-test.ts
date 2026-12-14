@@ -1,5 +1,12 @@
 import { loadDiscussionPage, writeDiscussionPage } from '../src/discussions/discussionPageCache'
-import { applyMeasuredPostHeight, copyDiscussionPosts, withDiscussionUnreadFlags } from '../src/discussions/discussionPostLayout'
+import {
+  applyMeasuredPostHeight,
+  applyMeasuredPostHeights,
+  copyDiscussionPosts,
+  discussionItemLayout,
+  discussionPostOffset,
+  withDiscussionUnreadFlags,
+} from '../src/discussions/discussionPostLayout'
 import { invalidateDiscussionCache, readCachedDiscussion } from '../src/lib/discussionCacheIo'
 import { clearAccountStorage, settingsGeneration } from '../src/settings/persistence'
 import {
@@ -31,6 +38,43 @@ it('shrinks an overestimated image post and updates the following offsets withou
   expect(applyMeasuredPostHeight(resized, 2, 781)).toBe(resized)
   expect(applyMeasuredPostHeight(resized, 2, 820)[2].parsed.offset).toBe(1120)
   expect(applyMeasuredPostHeight(resized, 3, 140)).toBe(resized)
+})
+
+it('grows plain posts, shrinks markdown and event posts, and batches height updates', () => {
+  const posts = [
+    { id: 1, content: 'plain text', parsed: { height: 100, offset: 100 } },
+    { id: 2, content: '## Heading\n\n- item 1\n- item 2', parsed: { height: 420, offset: 520 } },
+    { id: 3, content_raw: { type: 'event', data: { discussion_id: 9 } }, parsed: { height: 300, offset: 820 } },
+    { id: 4, content: 'target', parsed: { height: 150, offset: 970 } },
+  ]
+
+  const resized = applyMeasuredPostHeights(posts, new Map([
+    ['1', 160],
+    ['2', 260],
+    ['3', 210],
+  ]))
+  expect(resized.map(post => post.parsed.height)).toEqual([160, 260, 210, 150])
+  expect(resized.map(post => post.parsed.offset)).toEqual([160, 420, 630, 780])
+  expect(discussionPostOffset(resized, 4)).toBe(630)
+})
+
+it('includes the event detail ListHeaderComponent height in item layouts and gallery return scroll offsets', () => {
+  const posts = [
+    { id: 10, parsed: { height: 120, offset: 120 } },
+    { id: 11, parsed: { height: 240, offset: 360 } },
+    { id: 12, parsed: { height: 180, offset: 540 } },
+  ]
+
+  expect(discussionPostOffset(posts, 10, 650)).toBe(650)
+  expect(discussionPostOffset(posts, 11, 650)).toBe(770)
+  expect(discussionPostOffset(posts, 12, 650)).toBe(1010)
+  expect(discussionPostOffset(posts, 12, 0)).toBe(360)
+  expect(discussionPostOffset(posts, 12, -50)).toBe(360)
+  expect(discussionPostOffset(posts, 999, 650)).toBeNull()
+
+  expect(discussionItemLayout(posts, 0, 650)).toEqual({ length: 120, offset: 650, index: 0 })
+  expect(discussionItemLayout(posts, 1, 650)).toEqual({ length: 240, offset: 770, index: 1 })
+  expect(discussionItemLayout(posts, 2, 0)).toEqual({ length: 180, offset: 360, index: 2 })
 })
 
 it('keeps requests and posts independent across two routes for the same discussion', () => {

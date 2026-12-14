@@ -1,14 +1,21 @@
 import React, { useMemo, useRef } from 'react'
-import { FlatList, RefreshControl, View } from 'react-native'
+import { RefreshControl, SectionList, View } from 'react-native'
 import { Text } from 'react-native-paper'
 import { useIsFocused } from '@react-navigation/native'
 import type { EventListItem } from 'nyx-api'
-import { EventsFilterBarComponent, EventRowComponent, FabComponent } from '../component'
+import { EventsFilterBarComponent, EventRowComponent, FabComponent, SectionHeaderComponent } from '../component'
 import { useListFocus } from '../discussions/useListFocus'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { selectActiveEventsQuery, selectEventAreas, selectEventCalendar, selectEventCategories, selectEventFilters } from '../store/eventsList'
 import { changeEventFilters, loadEventsList } from '../store/eventsListActions'
-import { filterEventsByAttendance, t, useTheme, type EventListFilters } from '../lib'
+import {
+  filterEventsByAttendance,
+  groupEventsByStartDate,
+  t,
+  useTheme,
+  type EventListFilters,
+  type EventSection,
+} from '../lib'
 import { selectSettings } from '../store/settings'
 import { useSessionClient } from '../lib/SessionClientContext'
 import { eventScreenStyles } from './eventScreenStyles'
@@ -28,12 +35,12 @@ export const EventsView = ({ navigation }: Props) => {
   const categories = useAppSelector(selectEventCategories)
   const areas = useAppSelector(selectEventAreas)
   const calendar = useAppSelector(selectEventCalendar)
-  const events = useMemo(
-    () => filterEventsByAttendance(query?.data?.events || [], filters.attendance),
+  const sections = useMemo(
+    () => groupEventsByStartDate(filterEventsByAttendance(query?.data?.events || [], filters.attendance)),
     [query?.data?.events, filters.attendance],
   )
   const isFetching = query?.fetching ?? true
-  const listRef = useRef<FlatList<EventListItem>>(null)
+  const listRef = useRef<SectionList<EventListItem, EventSection>>(null)
   const nyx = useSessionClient()
   const load = (silent: boolean) => {
     if (nyx) void dispatch(loadEventsList(nyx, silent))
@@ -42,7 +49,7 @@ export const EventsView = ({ navigation }: Props) => {
 
   const onChange = (next: EventListFilters) => {
     if (nyx && dispatch(changeEventFilters(nyx, next))) {
-      listRef.current?.scrollToOffset({ offset: 0, animated: false })
+      listRef.current?.getScrollResponder()?.scrollTo({ y: 0, animated: false })
     }
   }
 
@@ -55,9 +62,12 @@ export const EventsView = ({ navigation }: Props) => {
         calendar={calendar}
         onChange={onChange}
       />
-      <FlatList
+      <SectionList
         ref={listRef}
-        data={events}
+        sections={sections}
+        extraData={theme}
+        stickySectionHeadersEnabled
+        style={[listScreenStyles.fill, eventScreenStyles.sectionList]}
         keyExtractor={event => `${event.discussion_id}`}
         contentContainerStyle={[eventScreenStyles.listContent, listScreenStyles.emptyContent]}
         refreshControl={
@@ -71,6 +81,9 @@ export const EventsView = ({ navigation }: Props) => {
           isFetching ? null : (
             <Text style={[eventScreenStyles.emptyList, { color: theme.colors.faded }]}>{t('events.empty')}</Text>
           )
+        }
+        renderSectionHeader={({ section }) =>
+          section.title ? <SectionHeaderComponent title={section.title} /> : null
         }
         renderItem={({ item }) => (
           <EventRowComponent

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.41.65
+- záložka Události: zobrazení hlaviček sekcí s datem (např. `pátek 18.12.2026`) podle začátku akce
+- detail události: oprava nepřesného odscrollování po návratu z galerie započtením výšky hlavičky s popisem akce a docházkou
+- diskuze: přesnější odhad a měření výšek příspěvků (včetně formátovaného/neformátovaného markdownu a běžných příspěvků) a dorovnání pozice po návratu z galerie
+
 ## 0.41.64
 - přesun pevných stylů piktogramů jídla, chybového zobrazení, diskuzí a nastavení cache
 

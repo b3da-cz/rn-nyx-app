@@ -20,7 +20,9 @@ import {
   shouldSkipImageDownload,
 } from './imageDownload'
 import { discussionRequestBlockHeight, discussionRequestFromPost } from './discussionRequest'
+import { parseMarkdownBlocks, tokenizeInlineMarkdown } from './MarkdownParser'
 import { attachPollMedia, pollContentHeight, pollLayoutModel } from './poll'
+import { postCanFormatMarkdown, splitPostFlow } from './postMarkdown'
 import { FetchProgressEvent, settleWithin } from './fetchProgress'
 import { fetchImageDimensionsFromHeader } from './imageHeaderParser'
 
@@ -402,13 +404,143 @@ export const assignPostOffsets = (posts: any[] = []) => {
   return posts
 }
 
+const markdownInlinePlainText = (raw: string) =>
+  tokenizeInlineMarkdown(raw)
+    .map(token => (token.type === 'text' ? token.content : token.type === 'code' ? ` ${token.text} ` : token.text))
+    .join('')
+
+const applyMinLineHeight = (measured: number, fontSize: number, fontScale: number, minLineHeight: number) => {
+  if (!(measured > 0)) {
+    return 0
+  }
+  const naturalLine = Math.max(1, fontSize * fontScale * 1.25)
+  return minLineHeight > naturalLine ? measured * (minLineHeight / naturalLine) : measured
+}
+
+const estimateMarkdownPostHeight = async (
+  content: string,
+  baseFontSize: number,
+  fontScale: number,
+) => {
+  const windowWidth = Dimensions.get('window').width
+  // markdownBody paddingHorizontal (5*2) + markdownText paddingRight (35)
+  const markdownWidth = Math.max(80, windowWidth - 45)
+  let total = 0
+  for (const segment of splitPostFlow(content)) {
+    if (segment.type !== 'markdown') {
+      continue
+    }
+    const blocks = parseMarkdownBlocks(segment.text)
+    for (let idx = 0; idx < blocks.length; idx++) {
+      const block = blocks[idx]
+      if (block.type === 'hr') {
+        total += 21
+        continue
+      }
+      if (block.type === 'header') {
+        const fontSize =
+          block.level === 1
+            ? baseFontSize * 1.5
+            : block.level === 2
+              ? baseFontSize * 1.333
+              : baseFontSize * 1.25
+        const text = markdownInlinePlainText(block.content) || ' '
+        const [h = 0] = await rnTextSize.flatHeights({
+          text: [text],
+          width: markdownWidth,
+          fontSize,
+          fontWeight: 'bold',
+          allowFontScaling: true,
+        })
+        total += h + (idx === 0 ? 0 : 10) + 6
+        continue
+      }
+      if (block.type === 'list_item') {
+        const text = markdownInlinePlainText(block.content) || ' '
+        const width = Math.max(80, markdownWidth - block.indent * 14 - 20)
+        const [h = 0] = await rnTextSize.flatHeights({
+          text: [text],
+          width,
+          fontSize: baseFontSize,
+          allowFontScaling: true,
+        })
+        total += applyMinLineHeight(h, baseFontSize, fontScale, 22) + 4
+        continue
+      }
+      if (block.type === 'blockquote') {
+        const text = markdownInlinePlainText(block.content) || ' '
+        const width = Math.max(80, markdownWidth - 13)
+        const [h = 0] = await rnTextSize.flatHeights({
+          text: [text],
+          width,
+          fontSize: baseFontSize,
+          allowFontScaling: true,
+        })
+        total += applyMinLineHeight(h, baseFontSize, fontScale, 21) + 20
+        continue
+      }
+      if (block.type === 'code_block') {
+        const width = Math.max(80, markdownWidth - 20)
+        const [h = 0] = await rnTextSize.flatHeights({
+          text: [block.content || ' '],
+          width,
+          fontSize: 12,
+          allowFontScaling: true,
+        })
+        total += applyMinLineHeight(h, 12, fontScale, 18) + 28 + (block.lang ? 16 : 0)
+        continue
+      }
+      if (block.type === 'table') {
+        const cols = Math.max(block.header.length, ...block.rows.map(row => row.length), 1)
+        const colWidth = Math.max(96, Math.floor((windowWidth - 24) / Math.min(cols, 3)))
+        const cellWidth = Math.max(40, colWidth - 16)
+        const allRows = [block.header, ...block.rows]
+        const cellTexts: string[] = []
+        for (const row of allRows) {
+          for (let col = 0; col < cols; col++) {
+            cellTexts.push(markdownInlinePlainText(row[col] || '') || ' ')
+          }
+        }
+        const cellHeights = cellTexts.length
+          ? await rnTextSize.flatHeights({
+              text: cellTexts,
+              width: cellWidth,
+              fontSize: baseFontSize,
+              allowFontScaling: true,
+            })
+          : []
+        for (let r = 0; r < allRows.length; r++) {
+          let rowMax = 0
+          for (let col = 0; col < cols; col++) {
+            rowMax = Math.max(rowMax, cellHeights[r * cols + col] || 0)
+          }
+          total += rowMax + 12
+        }
+        total += 8
+        continue
+      }
+      const text = markdownInlinePlainText(block.content) || ' '
+      const [h = 0] = await rnTextSize.flatHeights({
+        text: [text],
+        width: markdownWidth,
+        fontSize: baseFontSize,
+        allowFontScaling: true,
+      })
+      total += applyMinLineHeight(h, baseFontSize, fontScale, 22) + 8
+    }
+  }
+  return total
+}
+
 export const getBlockSizes = async (
   posts: any[],
   themeBaseFontSize: number,
   fontScale: number = PixelRatio.getFontScale() || 1,
   onProgress?: (event: FetchProgressEvent) => void,
+  markdownEnabled = true,
 ) => {
   try {
+    const rawBaseFontSize = themeBaseFontSize
     themeBaseFontSize = themeBaseFontSize > 15 ? themeBaseFontSize : themeBaseFontSize * 1.075
     // Measure at the app font size and let rn-text-size apply system SP scaling
     // (allowFontScaling). Premultiplying PixelRatio.getFontScale() and measuring
@@ -446,7 +578,13 @@ export const getBlockSizes = async (
 
     for (const post of posts) {
       const request = post.content_raw?.type === 'discussion_request' ? discussionRequestFromPost(post) : null
-      let textHeight = post.parsed?.clearText ? allClearHeights[index] || 0 : 0
+      const isMarkdownPost = postCanFormatMarkdown(post)
+      const useMarkdownLayout = markdownEnabled && isMarkdownPost
+      let textHeight = useMarkdownLayout
+        ? await estimateMarkdownPostHeight(post.content, rawBaseFontSize, fontScale)
+        : post.parsed?.clearText
+          ? allClearHeights[index] || 0
+          : 0
       let discussionRequestMeasured = 0
       if (request) {
         textHeight = 0
@@ -587,6 +725,9 @@ export const getBlockSizes = async (
       const resolvedHeight = height < minPostHeight ? minPostHeight : height
       post.parsed.height = resolvedHeight
       post.parsed.imagesHeight = imagesHeight
+      if (isMarkdownPost) {
+        post.parsed.markdownLayout = useMarkdownLayout
+      }
       cumulativeOffset += resolvedHeight
       post.parsed.offset = cumulativeOffset
 

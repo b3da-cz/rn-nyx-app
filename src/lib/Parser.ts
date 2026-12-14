@@ -486,17 +486,18 @@ export const preparePosts = async (
   cacheEntry?: { posts?: Record<string, any> } | null,
   imageFileTimeoutMs?: number,
   imageSizeTimeoutMs?: number,
+  markdownEnabled = true,
 ) => {
   const distinctPosts = getDistinctPosts(newPosts, oldPosts)
   const parsedPosts = parsePostsContent(distinctPosts)
   if (cacheEntry) {
-    applyCachedLayouts(parsedPosts, cacheEntry, imageDownloadMaxKb)
+    applyCachedLayouts(parsedPosts, cacheEntry, imageDownloadMaxKb, markdownEnabled)
   }
   if (calculateSizes) {
     const pending = postsNeedingLayout(parsedPosts)
     if (pending.length) {
       await applyImageDownloadPolicy(pending, imageDownloadMaxKb, onProgress, imageFileTimeoutMs, imageSizeTimeoutMs)
-      await getBlockSizes(pending, themeBaseFontSize, undefined, onProgress)
+      await getBlockSizes(pending, themeBaseFontSize, undefined, onProgress, markdownEnabled)
     }
     return assignPostOffsets(parsedPosts)
   }

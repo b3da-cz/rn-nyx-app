@@ -9,6 +9,7 @@ import {
   EventDetailData,
   filterEventsByAttendance,
   formatEventDuration,
+  formatEventSectionDate,
   eventFromPost,
   eventMetaParts,
   formatEventMeta,
@@ -16,6 +17,7 @@ import {
   eventFriends,
   eventIconRow,
   friendAttendees,
+  groupEventsByStartDate,
   isEventFilterActive,
   isNyxBrowserUrl,
   normalizeMyAttendance,
@@ -255,5 +257,31 @@ describe('events', () => {
     expect(attendancePhrase(2, '2026-10-06T22:00:00', now)?.lead).toBe('Na událost se chystají')
     expect(attendancePhrase(1, '2026-10-02T22:00:00', now)?.lead).toBe('Na událost se chystal')
     expect(attendancePhrase(0, '2026-10-06T22:00:00', now)).toBeNull()
+  })
+
+  it('formats event section date headers with Czech weekday and date', () => {
+    expect(formatEventSectionDate('2026-12-18T19:00:00')).toBe('pátek 18.12.2026')
+    expect(formatEventSectionDate('2026-12-14T10:00:00')).toBe('pondělí 14.12.2026')
+    expect(formatEventSectionDate('2026-12-20T09:30:00')).toBe('neděle 20.12.2026')
+    expect(formatEventSectionDate('')).toBe('')
+    expect(formatEventSectionDate(null)).toBe('')
+  })
+
+  it('groups events into date sections by event start date while preserving order', () => {
+    const events = [
+      { discussion_id: 1, duration: { start: '2026-12-18T18:00:00', end: '2026-12-18T22:00:00' } },
+      { discussion_id: 2, duration: { start: '2026-12-18T21:00:00', end: '2026-12-19T05:00:00' } },
+      { discussion_id: 3, duration: { start: '2026-12-19T14:00:00', end: '2026-12-19T17:00:00' } },
+      { discussion_id: 4, duration: { start: '2026-12-18T20:00:00', end: '2026-12-18T23:00:00' } },
+    ] as EventListItem[]
+
+    const sections = groupEventsByStartDate(events)
+    expect(sections.map(section => ({ title: section.title, ids: section.data.map(item => item.discussion_id) }))).toEqual([
+      { title: 'pátek 18.12.2026', ids: [1, 2] },
+      { title: 'sobota 19.12.2026', ids: [3] },
+      { title: 'pátek 18.12.2026', ids: [4] },
+    ])
+    expect(new Set(sections.map(section => section.key)).size).toBe(3)
+    expect(groupEventsByStartDate([])).toEqual([])
   })
 })

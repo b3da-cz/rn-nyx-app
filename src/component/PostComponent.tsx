@@ -462,10 +462,18 @@ class PostContent extends Component<PostContentProps> {
   }
 
   render() {
+    const reportPostHeight = this.props.onPostHeight
+      ? event => {
+          const height = event.nativeEvent.layout.height
+          if (this.props.post?.id != null && height > 0) {
+            this.props.onPostHeight?.(this.props.post.id, height)
+          }
+        }
+      : undefined
     if (this.props.post?.content_raw?.type === 'event') {
       const eventRow = this.renderEvent()
       if (eventRow) {
-        return eventRow
+        return reportPostHeight ? <View onLayout={reportPostHeight}>{eventRow}</View> : eventRow
       }
     }
     if (!this.props.post.parsed) {
@@ -511,25 +519,19 @@ class PostContent extends Component<PostContentProps> {
         }
       })
     }
-    const formatMarkdown = this.props.markdownEnabled && postCanFormatMarkdown(post)
+    const isMarkdownPost = postCanFormatMarkdown(post)
+    const formatMarkdown = this.props.markdownEnabled && isMarkdownPost
     const showFormatted = formatMarkdown && !this.state.markdownRaw
     const hasImages = images?.length > 0
+    const useNaturalHeight = hasImages || isMarkdownPost
     return (
       <View
-        onLayout={
-          (showFormatted || hasImages) && this.props.onPostHeight
-            ? event => {
-                const height = event.nativeEvent.layout.height
-                if (post?.id != null && height > 0) {
-                  this.props.onPostHeight?.(post.id, height)
-                }
-              }
-            : undefined
-        }
+        onLayout={reportPostHeight}
         style={{
-          // The image supplies its own placeholder size and may shrink once loaded.
-          minHeight: hasImages ? undefined : post.parsed.height,
-          paddingBottom: hasImages || post.parsed.height > 0 ? undefined : 10,
+          // Images and markdown posts (formatted or raw) size to their rendered content so they can grow or shrink.
+          minHeight: useNaturalHeight ? undefined : post.parsed.height,
+          paddingBottom:
+            hasImages || showFormatted ? undefined : useNaturalHeight || !(post.parsed.height > 0) ? 10 : undefined,
           backgroundColor: colors.background,
           // borderWidth: post?.parsed?.height > 0 && post?.parsed?.height !== 300 ? 1 : 0,
         }}

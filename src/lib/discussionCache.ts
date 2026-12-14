@@ -4,6 +4,7 @@ import {
   rememberImageByteLength,
   shouldSkipImageDownload,
 } from './imageDownload'
+import { postCanFormatMarkdown } from './postMarkdown'
 
 export const DISCUSSION_CACHE_LIMIT_DEFAULT = 30
 export const DISCUSSION_CACHE_LIMIT_MAX = 1000
@@ -27,6 +28,7 @@ export type CachedPostRecord = {
   imagesHeight?: number
   images?: CachedImageLayout[]
   codeBlockHeights?: number[]
+  markdown?: boolean
 }
 
 export type DiscussionCacheEntry = {
@@ -193,6 +195,7 @@ export const snapshotPostLayout = (post: any): CachedPostRecord => {
     imagesHeight: parsed?.imagesHeight,
     images,
     ...(codeBlockHeights ? { codeBlockHeights } : null),
+    ...(typeof parsed?.markdownLayout === 'boolean' ? { markdown: parsed.markdownLayout } : null),
   }
 }
 
@@ -220,6 +223,7 @@ export const applyCachedLayouts = (
   posts: any[] = [],
   entry?: DiscussionCacheEntry | null,
   maxKb?: number | null,
+  markdownEnabled?: boolean,
 ) => {
   if (!entry) {
     return posts
@@ -235,9 +239,15 @@ export const applyCachedLayouts = (
     if (record.content != null && post.content != null && record.content !== post.content) {
       continue
     }
+    const isMarkdownPost = postCanFormatMarkdown(post)
+    const markdownMismatch =
+      markdownEnabled !== undefined &&
+      isMarkdownPost &&
+      record.markdown !== undefined &&
+      record.markdown !== markdownEnabled
     const isAdvertisement = post.content_raw?.type === 'advertisement'
     const bySrc = new Map((record.images || []).filter(img => img.src).map(img => [img.src, img]))
-    let ready = true
+    let ready = !markdownMismatch
     if (post.parsed.images?.length) {
       post.parsed.images = post.parsed.images.map((img: any) => {
         const hit = bySrc.get(img.src)
@@ -280,6 +290,9 @@ export const applyCachedLayouts = (
     post.parsed.height = record.height
     if (record.imagesHeight > 0) {
       post.parsed.imagesHeight = record.imagesHeight
+    }
+    if (typeof record.markdown === 'boolean') {
+      post.parsed.markdownLayout = record.markdown
     }
   }
   return posts

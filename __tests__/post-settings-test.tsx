@@ -10,16 +10,32 @@ import { configLoaded } from '../src/store/settings'
 import { createAppStore } from '../src/store/store'
 
 jest.mock('@react-navigation/native', () => ({}))
-jest.mock('react-native-paper', () => ({}))
+jest.mock('react-native-paper', () => ({
+  Text: ({ children }: { children?: React.ReactNode }) => children ?? null,
+  TouchableRipple: ({ children }: { children?: React.ReactNode }) => children ?? null,
+}))
 jest.mock('react-native-vector-icons/Feather', () => () => null)
-jest.mock('../src/component/MarkdownViewComponent', () => ({}))
+jest.mock('../src/component/MarkdownViewComponent', () => ({
+  MarkdownViewComponent: () => null,
+}))
 jest.mock('../src/component', () => ({
   ImageComponent: () => null,
   PostHeaderComponent: () => null,
   PostHeaderSwipeableComponent: () => null,
+  TextComponent: () => null,
 }))
 jest.mock('../src/lib', () => ({
-  TOKEN: { IMG: '###I#' },
+  TOKEN: {
+    IMG: '###I#',
+    REPLY: '###R#',
+    LINK: '###L#',
+    SPOILER: '###S#',
+    CODE: '###C#',
+    TEXT_BOLD: '###TB#',
+    TEXT_ITALIC: '###TI#',
+    YT: '###Y#',
+    VIDEO: '###V#',
+  },
   isPlaceholderImageSize: () => false,
   useTheme: jest.requireActual('../src/lib/Theme').useTheme,
   isPostInCustomReminders: () => false,
@@ -88,6 +104,78 @@ it('lets a portrait image determine the post height even when the estimate is tw
     expect(StyleSheet.flatten(row.props.style).minHeight).toBeUndefined()
     row.props.onLayout({ nativeEvent: { layout: { height: 780 } } })
     expect(onPostHeight).toHaveBeenCalledWith(post.id, 780)
+  } finally {
+    await act(async () => tree?.unmount())
+  }
+})
+
+it('measures plain posts and lets markdown posts size naturally in both formatted and raw modes', async () => {
+  const store = createAppStore()
+  const theme = createTheme(defaultThemeOptions)
+  const onPostHeight = jest.fn()
+  const markdownPost = {
+    id: 3,
+    content: '## Title\n\n- first item\n- second item',
+    parsed: { height: 400, images: [], contentParts: ['## Title\n\n- first item\n- second item'] },
+  }
+  const plainPost = {
+    id: 4,
+    content: 'plain text without markdown',
+    parsed: { height: 120, images: [], contentParts: ['plain text without markdown'] },
+  }
+  let tree: ReactTestRenderer | undefined
+  try {
+    await act(async () => {
+      tree = renderer.create(
+        <Provider store={store}>
+          <ThemeContext.Provider value={theme}>
+            <PostComponent
+              post={markdownPost}
+              nyx={{} as Nyx}
+              onImage={() => {}}
+              onDiscussionDetailShow={() => {}}
+              onPostHeight={onPostHeight}
+            />
+          </ThemeContext.Provider>
+        </Provider>,
+      )
+    })
+    let row = tree!.root.findAllByType(View).find(view => view.props.onLayout)!
+    expect(StyleSheet.flatten(row.props.style).minHeight).toBeUndefined()
+    row.props.onLayout({ nativeEvent: { layout: { height: 220 } } })
+    expect(onPostHeight).toHaveBeenCalledWith(3, 220)
+
+    await act(async () => {
+      store.dispatch(configLoaded({ ...initialSettings, isPostMarkdownEnabled: false }))
+    })
+    row = tree!.root.findAllByType(View).find(view => view.props.onLayout)!
+    expect(StyleSheet.flatten(row.props.style).minHeight).toBeUndefined()
+    row.props.onLayout({ nativeEvent: { layout: { height: 180 } } })
+    expect(onPostHeight).toHaveBeenCalledWith(3, 180)
+  } finally {
+    await act(async () => tree?.unmount())
+  }
+
+  try {
+    await act(async () => {
+      tree = renderer.create(
+        <Provider store={store}>
+          <ThemeContext.Provider value={theme}>
+            <PostComponent
+              post={plainPost}
+              nyx={{} as Nyx}
+              onImage={() => {}}
+              onDiscussionDetailShow={() => {}}
+              onPostHeight={onPostHeight}
+            />
+          </ThemeContext.Provider>
+        </Provider>,
+      )
+    })
+    const row = tree!.root.findAllByType(View).find(view => view.props.onLayout)!
+    expect(StyleSheet.flatten(row.props.style).minHeight).toBe(120)
+    row.props.onLayout({ nativeEvent: { layout: { height: 175 } } })
+    expect(onPostHeight).toHaveBeenCalledWith(4, 175)
   } finally {
     await act(async () => tree?.unmount())
   }

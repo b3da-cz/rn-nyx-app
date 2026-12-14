@@ -319,4 +319,28 @@ describe('discussion cache', () => {
     expect(readCount).toBe(1)
     expect(queue.peek()).toBe(data)
   })
+
+  it('skips cached height for markdown posts when markdown formatting setting changes', () => {
+    const markdownContent = '## Heading\n\n- item 1\n- item 2'
+    const entry = syncCachedPage({ id: '9', openedAt: 1, posts: {}, pages: {} }, 'latest', [
+      { id: 1, content: markdownContent, parsed: { height: 320, markdownLayout: true, images: [] } },
+      { id: 2, content: 'plain text', parsed: { height: 110, images: [] } },
+    ])
+
+    const sameMode: any[] = [
+      { id: 1, content: markdownContent, parsed: { images: [] } },
+      { id: 2, content: 'plain text', parsed: { images: [] } },
+    ]
+    applyCachedLayouts(sameMode, entry, undefined, true)
+    expect(sameMode[0].parsed.height).toBe(320)
+    expect(sameMode[1].parsed.height).toBe(110)
+
+    const flippedMode: any[] = [
+      { id: 1, content: markdownContent, parsed: { images: [] } },
+      { id: 2, content: 'plain text', parsed: { images: [] } },
+    ]
+    applyCachedLayouts(flippedMode, entry, undefined, false)
+    expect(flippedMode[0].parsed.height).toBeUndefined()
+    expect(flippedMode[1].parsed.height).toBe(110)
+  })
 })

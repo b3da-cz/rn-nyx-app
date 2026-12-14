@@ -161,4 +161,34 @@ describe('LayoutHelper getBlockSizes', () => {
     expect(pictured[0].parsed.height).toBeGreaterThan(plain[0].parsed.height + 100)
     expect(wrapped[0].parsed.height).toBeGreaterThan(plain[0].parsed.height + 100)
   })
+
+  it('estimates formatted markdown blocks separately from raw plain text', async () => {
+    const markdownContent = [
+      '# Heading',
+      '',
+      '- item one',
+      '- item two',
+      '- item three',
+      '',
+      '> quoted line',
+      '',
+      '---',
+      '',
+      'See [link](https://example.com/very/long/path/that/is/hidden/when/formatted/in/markdown/view)',
+    ].join('\n')
+    const makePost = () => ({
+      id: 1,
+      content: markdownContent,
+      parsed: {
+        clearText: markdownContent,
+        images: [],
+      },
+    })
+
+    const formatted = await getBlockSizes([makePost()], 15, 1, undefined, true)
+    const raw = await getBlockSizes([makePost()], 15, 1, undefined, false)
+    expect(formatted[0].parsed.markdownLayout).toBe(true)
+    expect(raw[0].parsed.markdownLayout).toBe(false)
+    expect(formatted[0].parsed.height).not.toBe(raw[0].parsed.height)
+  })
 })

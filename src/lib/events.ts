@@ -24,6 +24,7 @@ export type EventListFilters = {
 }
 
 const WEEKDAYS = ['Ne', 'Po', 'Út', 'St', 'Čt', 'Pá', 'So']
+const FULL_WEEKDAYS = ['neděle', 'pondělí', 'úterý', 'středa', 'čtvrtek', 'pátek', 'sobota']
 export const EVENT_MONTHS = [
   'Leden',
   'Únor',
@@ -99,6 +100,47 @@ function formatClock(date: Date) {
 
 function formatDay(date: Date) {
   return `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()}`
+}
+
+export function formatEventSectionDate(startValue?: string | null) {
+  if (!startValue) {
+    return ''
+  }
+  const date = parseNyxDate(startValue)
+  if (Number.isNaN(date.getTime())) {
+    return ''
+  }
+  return `${FULL_WEEKDAYS[date.getDay()]} ${formatDay(date)}`
+}
+
+export type EventSection = {
+  key: string
+  day: string
+  title: string
+  data: EventListItem[]
+}
+
+export function groupEventsByStartDate(events: EventListItem[]): EventSection[] {
+  const sections: EventSection[] = []
+  for (const event of events) {
+    const startValue = event.duration?.start
+    const date = startValue ? parseNyxDate(startValue) : null
+    const valid = !!date && !Number.isNaN(date.getTime())
+    const day = valid ? isoDate(date) : ''
+    const title = valid ? `${FULL_WEEKDAYS[date.getDay()]} ${formatDay(date)}` : ''
+    const last = sections[sections.length - 1]
+    if (last && last.day === day) {
+      last.data.push(event)
+    } else {
+      sections.push({
+        key: `${day || 'unknown'}-${sections.length}`,
+        day,
+        title,
+        data: [event],
+      })
+    }
+  }
+  return sections
 }
 
 function sameDay(a: Date, b: Date) {

@@ -4,7 +4,14 @@ import { eventDetailClosed, eventDetailOpened, eventDetailReceived } from '../st
 import { consumeLocalLastRead, hydrateLocalLastRead, toggleLocalLastRead } from '../store/localLastReadActions'
 import { nanoid } from '@reduxjs/toolkit'
 import { loadDiscussionPage, readDiscussionPageCache, writeDiscussionPage } from '../discussions/discussionPageCache'
-import { applyDiscussionPostChanges, applyMeasuredPostHeight, copyDiscussionPosts, withDiscussionUnreadFlags } from '../discussions/discussionPostLayout'
+import {
+  applyDiscussionPostChanges,
+  applyMeasuredPostHeights,
+  copyDiscussionPosts,
+  discussionItemLayout,
+  discussionPostOffset,
+  withDiscussionUnreadFlags,
+} from '../discussions/discussionPostLayout'
 import { runSettingsOperation, settingsGeneration } from '../settings/persistence'
 import {
   discussionContentPublished, discussionLoadFinished, discussionLoadProgressed, discussionLoadStarted, discussionOlderMissCleared,
@@ -138,6 +145,14 @@ export class DiscussionView extends Component<Props> {
   _clubStartPost: any = null
   _agentPolicy?: { rule: ReturnType<typeof parseAgentRule>; rights: ReturnType<typeof viewerRightsFromDiscussion> }
   _postHeightTimer: ReturnType<typeof setTimeout> | null = null
+  _postHeightFlushTimer: ReturnType<typeof setTimeout> | null = null
+  _pendingPostHeights = new Map<string, number>()
+  _listHeaderHeight = 0
+  _pendingScrollPostId: number | string | null = null
+  _pendingScrollAppliedOffset: number | null = null
+  _pendingScrollTimer: ReturnType<typeof setTimeout> | null = null
+  _pendingScrollClearTimer: ReturnType<typeof setTimeout> | null = null
+  _pendingScrollDeadline = 0
   _revealQueue: Promise<void> = Promise.resolve()
   refScroll: any
   refMsgBoxDialog: MessageBoxDialogInstance | null = null
@@ -244,6 +259,10 @@ export class DiscussionView extends Component<Props> {
     if (this._postHeightTimer) {
       clearTimeout(this._postHeightTimer)
     }
+    if (this._postHeightFlushTimer) {
+      clearTimeout(this._postHeightFlushTimer)
+    }
+    this.clearPendingScroll()
     if (this.navFocusListener) {
       this.navFocusListener()
     }
@@ -263,6 +282,22 @@ export class DiscussionView extends Component<Props> {
 
   discussionCacheOn() {
     return this.props.config.isDiscussionCacheEnabled !== false
+  }
+
+  markdownEnabled() {
+    return this.props.config.isPostMarkdownEnabled !== false
+  }
+
+  hasListHeader() {
+    return !this.props.showReplies && !this.state.isHeaderVisible && !this.state.isBoardVisible
+  }
+
+  listHeaderHeight() {
+    return this.hasListHeader() ? this._listHeaderHeight : 0
+  }
+
+  activeListPosts() {
+    return this.state.isHeaderVisible ? this.header : this.posts
   }
 
   startRequest(event?: FetchProgressEvent, reset = false): DiscussionRequest | null {
@@ -599,6 +634,9 @@ export class DiscussionView extends Component<Props> {
         this.imageDownloadMaxKb(),
         progress,
         cacheEntry,
+        undefined,
+        undefined,
+        this.markdownEnabled(),
       )
       if (!this.isCurrentRequest(request)) return -1
       applyUnreadFlags(nextPosts, this._sessionInitialLastSeenPostId)
@@ -622,6 +660,9 @@ export class DiscussionView extends Component<Props> {
           this.imageDownloadMaxKb(),
           step => progress({ ...step, id: `header:${step.id}`, label: step.label || `${t(`load.${step.id}`)} · ${t('load.header')}` }),
           cacheEntry,
+          undefined,
+          undefined,
+          this.markdownEnabled(),
         )
       }
       if (!this.isCurrentRequest(request)) return -1
@@ -721,6 +762,9 @@ export class DiscussionView extends Component<Props> {
           this.imageDownloadMaxKb(),
           progress,
           cacheEntry,
+          undefined,
+          undefined,
+          this.markdownEnabled(),
         )
         if (!this.isCurrentRequest(request)) return
         servedFromCache = true
@@ -743,6 +787,9 @@ export class DiscussionView extends Component<Props> {
         this.imageDownloadMaxKb(),
         progress,
         cacheEntry,
+        undefined,
+        undefined,
+        this.markdownEnabled(),
       )
       if (!this.isCurrentRequest(request)) return
       const title = `${res.discussion_common.discussion.name_static}${
@@ -795,18 +842,116 @@ export class DiscussionView extends Component<Props> {
     return this.posts.find(post => String(post.id) === String(postId))
   }
 
+  handleListHeaderLayout = event => {
+    const height = event?.nativeEvent?.layout?.height
+    if (!Number.isFinite(height) || height < 0 || Math.abs(height - this._listHeaderHeight) <= 1) {
+      return
+    }
+    this._listHeaderHeight = height
+    this.realignPendingScroll()
+  }
+
   onPostHeight(postId: number | string, height: number) {
+    if (!Number.isFinite(height) || height <= 0) return
+    this._pendingPostHeights.set(String(postId), height)
+    if (this._postHeightFlushTimer) return
+    this._postHeightFlushTimer = setTimeout(() => {
+      this._postHeightFlushTimer = null
+      this.flushPendingPostHeights()
+    }, 16)
+  }
+
+  flushPendingPostHeights() {
+    if (this._postHeightFlushTimer) {
+      clearTimeout(this._postHeightFlushTimer)
+      this._postHeightFlushTimer = null
+    }
+    if (!this._pendingPostHeights.size || !this.props.readPage()) return
+    const batch = new Map(this._pendingPostHeights)
+    this._pendingPostHeights.clear()
     const previousPosts = this.posts
     const previousHeader = this.header
-    const posts = applyMeasuredPostHeight(previousPosts, postId, height)
-    const header = applyMeasuredPostHeight(previousHeader, postId, height)
+    const posts = applyMeasuredPostHeights(previousPosts, batch)
+    const header = applyMeasuredPostHeights(previousHeader, batch)
     if (posts === previousPosts && header === previousHeader) return
     this.publishPosts(posts, header)
+    this.realignPendingScroll()
     if (this._postHeightTimer) return
     this._postHeightTimer = setTimeout(() => {
       this._postHeightTimer = null
       this.persistPostLayouts([...this.posts, ...this.header])
     }, 50)
+  }
+
+  clearPendingScroll = () => {
+    this._pendingScrollPostId = null
+    this._pendingScrollAppliedOffset = null
+    this._pendingScrollDeadline = 0
+    if (this._pendingScrollTimer) {
+      clearTimeout(this._pendingScrollTimer)
+      this._pendingScrollTimer = null
+    }
+    if (this._pendingScrollClearTimer) {
+      clearTimeout(this._pendingScrollClearTimer)
+      this._pendingScrollClearTimer = null
+    }
+  }
+
+  schedulePendingScrollClear() {
+    if (this._pendingScrollClearTimer) {
+      clearTimeout(this._pendingScrollClearTimer)
+    }
+    const remaining = Math.max(0, this._pendingScrollDeadline - Date.now())
+    this._pendingScrollClearTimer = setTimeout(() => {
+      this.clearPendingScroll()
+    }, Math.min(450, remaining))
+  }
+
+  applyScrollToPostById(postId: number | string) {
+    this.flushPendingPostHeights()
+    if (!this.refScroll) {
+      return
+    }
+    try {
+      const list = this.activeListPosts()
+      const offset = discussionPostOffset(list, postId, this.listHeaderHeight())
+      if (offset != null) {
+        this._pendingScrollAppliedOffset = offset
+        this.refScroll.scrollToOffset({ offset, animated: false })
+        return
+      }
+      const postIndex = list.findIndex(item => String(item?.id) === String(postId))
+      if (postIndex < 0) {
+        return
+      }
+      this.refScroll.scrollToIndex({ index: postIndex, viewPosition: 0, animated: false })
+    } catch (e) {
+      console.warn(e)
+    }
+  }
+
+  realignPendingScroll() {
+    if (this._pendingScrollPostId == null || !this.refScroll) {
+      return
+    }
+    if (Date.now() > this._pendingScrollDeadline) {
+      this.clearPendingScroll()
+      return
+    }
+    const offset = discussionPostOffset(this.activeListPosts(), this._pendingScrollPostId, this.listHeaderHeight())
+    if (offset == null) {
+      return
+    }
+    if (this._pendingScrollAppliedOffset != null && Math.abs(offset - this._pendingScrollAppliedOffset) <= 2) {
+      return
+    }
+    this._pendingScrollAppliedOffset = offset
+    try {
+      this.refScroll.scrollToOffset({ offset, animated: false })
+    } catch (e) {
+      console.warn(e)
+    }
+    this.schedulePendingScrollClear()
   }
 
   getPostIndexById(postId) {
@@ -842,27 +987,18 @@ export class DiscussionView extends Component<Props> {
   }
 
   scrollToPostById(postId) {
-    const posts = this.posts
-    const post = posts?.find(p => p.id == postId)
+    this.flushPendingPostHeights()
     if (!this.refScroll) {
       return
     }
-    setTimeout(() => {
-      try {
-        if (post?.parsed?.offset != null && post?.parsed?.height != null) {
-          this.refScroll.scrollToOffset({
-            offset: Math.max(0, post.parsed.offset - post.parsed.height),
-            animated: false,
-          })
-          return
-        }
-        const postIndex = this.getPostIndexById(postId)
-        if (postIndex === undefined || postIndex === null) {
-          return
-        }
-        this.refScroll.scrollToIndex({ index: postIndex, viewPosition: 0, animated: false })
-      } catch (e) {
-        console.warn(e)
+    this.clearPendingScroll()
+    this._pendingScrollPostId = postId
+    this._pendingScrollDeadline = Date.now() + 1500
+    this._pendingScrollTimer = setTimeout(() => {
+      this._pendingScrollTimer = null
+      this.applyScrollToPostById(postId)
+      if (this._pendingScrollPostId === postId) {
+        this.schedulePendingScrollClear()
       }
     }, 50)
   }
@@ -885,7 +1021,7 @@ export class DiscussionView extends Component<Props> {
   }
 
   showImages(image, imageList?) {
-    const sourceList = imageList?.length > 0 ? imageList : galleryImagesFromPosts(this.posts)
+    const sourceList = imageList?.length > 0 ? imageList : galleryImagesFromPosts(this.activeListPosts())
     const { images, imgIndex } = toGalleryImages(image, sourceList)
     const { dispatch, navigation, scope } = this.props
     showGallery(dispatch, navigation, { images, imgIndex, source: { type: 'discussion', scope } }, image)
@@ -1273,6 +1409,7 @@ export class DiscussionView extends Component<Props> {
           updateCellsBatchingPeriod={50}
           initialScrollIndex={listEmpty ? undefined : this.state.initialScrollIndex}
           keyExtractor={item => `${item.uuid || item.id}`}
+          onScrollBeginDrag={this.clearPendingScroll}
           onEndReached={() => this.loadDiscussionBottom()}
           onEndReachedThreshold={0.01}
           refreshControl={
@@ -1303,14 +1440,14 @@ export class DiscussionView extends Component<Props> {
             ) : null
           }
           ListHeaderComponent={
-            !this.props.showReplies &&
-            !this.state.isHeaderVisible &&
-            !this.state.isBoardVisible ? (
-              <DiscussionEventDetail
-                discussionId={String(this.props.id)}
-                onImage={(image, images) => this.showImages(image, images)}
-                onOpenDiscussion={(discussionId, postId) => this.showPost(discussionId, postId)}
-              />
+            this.hasListHeader() ? (
+              <View onLayout={this.handleListHeaderLayout}>
+                <DiscussionEventDetail
+                  discussionId={String(this.props.id)}
+                  onImage={(image, images) => this.showImages(image, images)}
+                  onOpenDiscussion={(discussionId, postId) => this.showPost(discussionId, postId)}
+                />
+              </View>
             ) : null
           }
           ListFooterComponent={() =>
@@ -1318,14 +1455,7 @@ export class DiscussionView extends Component<Props> {
               <ActivityIndicator size="large" color={theme.colors.primary} />
             ) : null
           }
-          getItemLayout={(data, index) => {
-            const length = (data && data[index]?.parsed?.height) || 300
-            return {
-              length,
-              offset: Math.max(0, ((data && data[index]?.parsed?.offset) || index * 300) - length),
-              index,
-            }
-          }}
+          getItemLayout={(data, index) => discussionItemLayout(data, index, this.listHeaderHeight())}
           initialNumToRender={30}
           onScrollToIndexFailed={error => this.onScrollToIndexFailed(error)}
           renderItem={this.renderItem}
