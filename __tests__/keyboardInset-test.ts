@@ -39,6 +39,19 @@ describe('keyboardLift', () => {
     ).toBe(320)
   })
 
+  it('ignores the status bar offset of a full-screen modal', () => {
+    // Measured on a Pixel 8 (API 35): the overlay fills the screen but reports y = -50.
+    expect(
+      keyboardLift({
+        containerY: -50.29,
+        containerHeight: 914.29,
+        windowHeight: 914.29,
+        screenHeight: 914.29,
+        frame: frame(577.9, 312.38),
+      }),
+    ).toBe(336)
+  })
+
   it('does not pull the dialog down under the keyboard', () => {
     expect(
       keyboardLift({
@@ -61,6 +74,32 @@ describe('keyboardLift', () => {
         frame: frame(800, 320),
       }),
     ).toBe(320)
+  })
+
+  it('does not mistake the navigation bar for the keyboard when the keyboard top is stale', () => {
+    // The window shrank by the 336 keyboard, but screenY still points at the
+    // top of the navigation bar (24 above the screen bottom).
+    expect(
+      keyboardLift({
+        containerY: -50,
+        containerHeight: 914,
+        windowHeight: 578,
+        screenHeight: 914,
+        frame: frame(890, 312),
+      }),
+    ).toBe(336)
+  })
+
+  it('lifts a small toolbar-only keyboard by the navigation bar', () => {
+    expect(
+      keyboardLift({
+        containerY: -50,
+        containerHeight: 914,
+        windowHeight: 914,
+        screenHeight: 914,
+        frame: frame(890, 0),
+      }),
+    ).toBe(24)
   })
 
   it('caps a stale full-screen height so the dialog cannot leave the screen', () => {

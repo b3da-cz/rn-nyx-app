@@ -772,12 +772,12 @@ class Composer extends Component<ComposerProps, State> {
     const detailSize = fontSizes.p * detailScale
     const detailLine = Math.ceil(detailSize * 1.35)
     const isAnyMenuVisible = isMenuVisible || isQualityMenuVisible
-    // Just enough to keep the icon row above the keys. 72 left a gap of post text.
-    const actionRowShift = keyboardVisible ? 42 : 0
+    // Same gap above the keys as the dialog has on its sides.
+    const keyboardGap = 5
     // Closed keyboard: cap the whole card so a long message cannot push the
     // surface past the icon row into the nav area (that tail grew up to ~80px).
     const dialogMaxHeight = keyboardVisible
-      ? Math.max(160, windowHeight - Math.max(0, keyboardHeight) - actionRowShift - 16)
+      ? Math.max(160, windowHeight - Math.max(0, keyboardHeight) - keyboardGap - 16)
       : isAnyMenuVisible
       ? windowHeight * 0.69
       : windowHeight - 96
@@ -789,7 +789,7 @@ class Composer extends Component<ComposerProps, State> {
             keyboardVisible
               ? [
                   dialogStyles.aboveKeyboard,
-                  { bottom: Math.max(0, keyboardHeight) + actionRowShift, maxHeight: dialogMaxHeight },
+                  { bottom: Math.max(0, keyboardHeight) + keyboardGap, maxHeight: dialogMaxHeight },
                 ]
               : [dialogStyles.dialog, { maxHeight: dialogMaxHeight }]
           }
