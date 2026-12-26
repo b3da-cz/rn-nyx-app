@@ -195,6 +195,67 @@ describe('parseDiscussionRightsPage', () => {
     ])
   })
 
+  it('reads the new table log with diff-removed, diff-added and circled/trash icons', () => {
+    const html = `
+<div id="discussion-log" class="block"><div class="block-body block-flush"><table class="table"><thead><tr><th>provedl</th><th>akce</th></tr></thead><tbody>
+<tr class="table-group"><th colspan="2">10.12.2026</th></tr>
+<tr data-username="B3DA"><td><div class="nametag"><img src="/B/B3DA.gif" class="avatar avatar-sm" alt="B3DA" title="B3DA"><a href="/profile/B3DA">B3DA</a></div></td><td class="table-stack"><div><div class="nametag"><img src="/B/B3DA_API_TEST.gif" class="avatar avatar-xs" alt="B3DA_API_TEST" title="B3DA_API_TEST"><a href="/profile/B3DA_API_TEST">B3DA_API_TEST</a></div><div class="diff-removed"><span class="icon-entypo icon-minus-circled"></span> právo zápisu</div><div class="diff-removed"><span class="icon-entypo icon-minus-circled"></span> právo mazat</div><div class="diff-removed"><span class="icon-entypo icon-minus-circled"></span> změna práv</div><div class="diff-removed"><span class="icon-entypo icon-minus-circled"></span> správa uživatelů</div></div></td></tr>
+<tr class="table-group"><th colspan="2">14.10.2026</th></tr>
+<tr data-username="B3DA"><td><div class="nametag"><img src="/B/B3DA.gif" class="avatar avatar-sm" alt="B3DA" title="B3DA"><a href="/profile/B3DA">B3DA</a></div></td><td class="table-stack"><div><div class="nametag"><img src="/B/B3DA_API_TEST.gif" class="avatar avatar-xs" alt="B3DA_API_TEST" title="B3DA_API_TEST"><a href="/profile/B3DA_API_TEST">B3DA_API_TEST</a></div><div class="diff-added"><span class="icon-entypo icon-plus-circled"></span> právo mazat</div><div class="diff-added"><span class="icon-entypo icon-plus-circled"></span> změna práv</div><div class="diff-added"><span class="icon-entypo icon-plus-circled"></span> správa uživatelů</div></div></td></tr>
+<tr class="table-group"><th colspan="2">3.5.2021</th></tr>
+<tr data-username="B3DA"><td><div class="nametag"><img src="/B/B3DA.gif" class="avatar avatar-sm" alt="B3DA" title="B3DA"><a href="/profile/B3DA">B3DA</a></div></td><td class="table-stack"><div class="nametag-line"><div class="nametag"><img src="/B/B3DA_API_TEST.gif" class="avatar avatar-xs" alt="B3DA_API_TEST" title="B3DA_API_TEST"><a href="/profile/B3DA_API_TEST">B3DA_API_TEST</a></div><div class="diff-removed"><span class="icon-entypo icon-trash"></span> 1 příspěvek</div></div></td></tr>
+<tr class="table-group"><th colspan="2">22.4.2021</th></tr>
+<tr data-username="B3DA"><td><div class="nametag"><img src="/B/B3DA.gif" class="avatar avatar-sm" alt="B3DA" title="B3DA"><a href="/profile/B3DA">B3DA</a></div></td><td class="table-stack"><div><div class="nametag"><img src="/B/B3DA_API_TEST.gif" class="avatar avatar-xs" alt="B3DA_API_TEST" title="B3DA_API_TEST"><a href="/profile/B3DA_API_TEST">B3DA_API_TEST</a></div><div class="diff-added"><span class="icon-entypo icon-plus-circled"></span> přidán do práv (∞ dní)</div></div></td></tr>
+</tbody></table></div></div>`
+    expect(parseDiscussionRightsPage(html).log).toEqual([
+      {
+        date: '10.12.2026',
+        entries: [
+          {
+            username: 'B3DA',
+            actions: [
+              { op: 'remove', label: 'právo zápisu', username: 'B3DA_API_TEST' },
+              { op: 'remove', label: 'právo mazat', username: 'B3DA_API_TEST' },
+              { op: 'remove', label: 'změna práv', username: 'B3DA_API_TEST' },
+              { op: 'remove', label: 'správa uživatelů', username: 'B3DA_API_TEST' },
+            ],
+          },
+        ],
+      },
+      {
+        date: '14.10.2026',
+        entries: [
+          {
+            username: 'B3DA',
+            actions: [
+              { op: 'add', label: 'právo mazat', username: 'B3DA_API_TEST' },
+              { op: 'add', label: 'změna práv', username: 'B3DA_API_TEST' },
+              { op: 'add', label: 'správa uživatelů', username: 'B3DA_API_TEST' },
+            ],
+          },
+        ],
+      },
+      {
+        date: '3.5.2021',
+        entries: [
+          {
+            username: 'B3DA',
+            actions: [{ op: 'remove', label: '1 příspěvek', username: 'B3DA_API_TEST' }],
+          },
+        ],
+      },
+      {
+        date: '22.4.2021',
+        entries: [
+          {
+            username: 'B3DA',
+            actions: [{ op: 'add', label: 'přidán do práv (∞ dní)', username: 'B3DA_API_TEST' }],
+          },
+        ],
+      },
+    ])
+  })
+
   it('returns an empty page when the rights section is missing', () => {
     expect(parseDiscussionRightsPage('<html></html>')).toEqual({ rows: [], log: [], canEdit: false })
   })

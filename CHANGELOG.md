@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.41.67
+- inzeráty: parsování dat primárně z `content_raw` s fallbackem na nové HTML karty tržiště (oprava `error: not parsed`) a izolace chyb parseru po jednotlivých příspěvcích
+- správa práv klubu: podpora nového HTML logu změn (`diff-removed`, `diff-added`, `icon-minus-circled`, `icon-plus-circled`, `icon-trash`)
+- žádosti o založení klubu a YouTube embedy: úprava čištění nového HTML řádku hlasování a atributu `data-embed-type`
+
 ## 0.41.66
 - záložka Události: lokální řazení událostí podle začátku akce při filtru „blížící se“, aby datumové hlavičky a pořadí akcí navazovaly chronologicky
 

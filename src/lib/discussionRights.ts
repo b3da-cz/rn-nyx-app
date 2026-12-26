@@ -426,14 +426,16 @@ function actionMarks(html: string): { index: number; tag: string; op: 'add' | 'r
 }
 
 function actionOp(tokens: string[]): 'add' | 'remove' | null {
-  const icon = tokens.find(token => /^icon-(?:minus|plus|circle-with-minus|circle-with-plus)$/.test(token))
+  const icon = tokens.find(token =>
+    /^icon-(?:minus|plus|circle-with-minus|circle-with-plus|minus-circled|plus-circled|trash)$/.test(token),
+  )
   if (icon) {
-    return /minus/.test(icon) ? 'remove' : 'add'
+    return /minus|trash/.test(icon) ? 'remove' : 'add'
   }
-  if (tokens.includes('removed')) {
+  if (tokens.includes('removed') || tokens.includes('diff-removed')) {
     return 'remove'
   }
-  if (tokens.includes('added')) {
+  if (tokens.includes('added') || tokens.includes('diff-added')) {
     return 'add'
   }
   return null
@@ -472,7 +474,7 @@ function usernamesIn(html: string): string[] {
 // A row is a date only when its text is the date itself. Action rows can mention
 // days ("∞ dní") and must not steal the group header.
 function logDateFrom(html: string): string {
-  if (/icon-minus|icon-plus|ar-change|\bremoved\b|\badded\b/i.test(html)) {
+  if (/icon-(?:minus|plus|trash)|ar-change|\b(?:diff-)?(?:removed|added)\b/i.test(html)) {
     return ''
   }
   return formatLogDateText(stripTags(html)) || dateFromDatetime(html, stripTags(html).length > 40)
@@ -534,16 +536,13 @@ function dateFromDatetime(html: string, tooLong: boolean): string {
 }
 
 function sliceSection(html: string, id: string): string {
-  const at = html.indexOf(`id=${id}`)
-  const quoted = at < 0 ? html.indexOf(`id="${id}"`) : at
-  const start = at >= 0 ? at : quoted
-  if (start < 0) {
+  const match = new RegExp(`<([a-zA-Z0-9]+)\\b[^>]*\\bid=(?:"${id}"|'${id}'|${id}(?=[\\s>]))[^>]*>`, 'i').exec(html)
+  if (!match) {
     return ''
   }
-  const sectionStart = html.lastIndexOf('<section', start)
-  const from = sectionStart >= 0 && start - sectionStart < 200 ? sectionStart : start
-  const end = html.indexOf('</section>', from)
-  return end < 0 ? html.slice(from) : html.slice(from, end)
+  const from = match.index
+  const close = findClose(html, match[1], from + match[0].length)
+  return html.slice(from, close)
 }
 
 function attr(source: string, name: string): string {

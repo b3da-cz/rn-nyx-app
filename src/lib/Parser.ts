@@ -22,8 +22,24 @@ export const TOKEN = {
   VIDEO: '###V#',
 }
 
+const formatAdvertisementDate = (value?: string | null) => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value || '').trim())
+  return match ? `${Number(match[3])}.${Number(match[2])}.${match[1]}` : String(value || '').trim()
+}
+
+const advertisementActionLabel = (adType?: string | null) => {
+  if (adType === 'offer') {
+    return 'nabízím'
+  }
+  if (adType === 'need') {
+    return 'sháním'
+  }
+  return adType ? String(adType) : ''
+}
+
 export class Parser {
   contentRaw: string
+  rawContent: any
   contentTemplate: string
   contentParts: string[]
   clearText: string
@@ -46,9 +62,10 @@ export class Parser {
   videosToDelete: any[] = []
   ytBlocksToDelete: any[] = []
   pcBlocksToDelete: any[] = []
-  constructor(htmlString: string, postType = 'text') {
+  constructor(htmlString: string, postType = 'text', rawContent?: any) {
     // undefined type === users own text posts
-    this.contentRaw = htmlString
+    this.contentRaw = htmlString || ''
+    this.rawContent = rawContent
     this.contentTemplate = ''
     this.contentParts = []
     this.clearText = ''
@@ -56,7 +73,7 @@ export class Parser {
     this.type = postType
     this.isParsed = false
     this.isTokenized = false
-    this.html = parse(`<div>${htmlString}</div>`)
+    this.html = parse(`<div>${this.contentRaw}</div>`)
   }
 
   parse() {
@@ -309,7 +326,7 @@ export class Parser {
     return this.html.querySelectorAll('div.embed-wrapper').map(a => ({
       id: generateUuidV4(),
       raw: a.toString(),
-      videoId: a.getAttribute('data-embeded-type'),
+      videoId: a.getAttribute('data-embed-type') || a.getAttribute('data-embeded-type'),
     }))
   }
 
@@ -322,19 +339,90 @@ export class Parser {
   }
 
   parseAdvertisement() {
-    this.advertisement = {
-      action: this.html.querySelector('h3').innerText,
-      title: this.replaceHtmlEntitiesAndTags(this.html.querySelector('h2').innerText),
-      location: this.replaceHtmlEntitiesAndTags(this.html.querySelector('div.location').innerText),
-      price: this.replaceHtmlEntitiesAndTags(this.html.querySelector('div.price').innerText),
-      updated: this.html.querySelector('div.updated').innerText,
+    const data = this.rawContent?.data
+    const headerEl = this.html.querySelector('.card-header')
+    const badges = headerEl ? headerEl.querySelectorAll('.badge') : []
+    const primaryBadge = badges.find(b => !String(b.getAttribute('class') || '').includes('badge-muted')) || badges[0]
+    const htmlAction = primaryBadge?.innerText || this.html.querySelector('h3')?.innerText || ''
+
+    let htmlTitle = ''
+    if (headerEl) {
+      let headerHtml = headerEl.innerHTML || ''
+      badges.forEach(b => {
+        headerHtml = this.replaceRaw(headerHtml, b.toString(), '')
+      })
+      htmlTitle = this.replaceHtmlEntitiesAndTags(headerHtml)
+    } else {
+      htmlTitle = this.replaceHtmlEntitiesAndTags(this.html.querySelector('h2')?.innerText || '')
     }
+
+    const metaEl = this.html.querySelector('.card-meta')
+    const metaSpans = metaEl
+      ? metaEl
+          .querySelectorAll('span')
+          .map(s => this.replaceHtmlEntitiesAndTags(s.innerText || ''))
+          .filter(Boolean)
+      : []
+    const datePattern = /^\d{1,2}\.\d{1,2}\.\d{4}\b/
+    const htmlMetaLocation =
+      metaSpans.length >= 2
+        ? metaSpans[0]
+        : metaSpans.length === 1 && !datePattern.test(metaSpans[0])
+          ? metaSpans[0]
+          : ''
+    const htmlMetaUpdated =
+      metaSpans.length >= 2
+        ? metaSpans[metaSpans.length - 1]
+        : metaSpans.length === 1 && datePattern.test(metaSpans[0])
+          ? metaSpans[0]
+          : ''
+
+    const htmlLocation =
+      htmlMetaLocation || this.replaceHtmlEntitiesAndTags(this.html.querySelector('div.location')?.innerText || '')
+    const htmlPrice = this.replaceHtmlEntitiesAndTags(
+      metaEl?.querySelector('b')?.innerText || this.html.querySelector('div.price')?.innerText || '',
+    )
+    const htmlUpdated = htmlMetaUpdated || this.html.querySelector('div.updated')?.innerText || ''
+
+    const action = advertisementActionLabel(data?.ad_type) || this.replaceHtmlEntitiesAndTags(htmlAction)
+    const title = data?.full_name != null ? String(data.full_name).trim() : htmlTitle
+    const location = data?.location != null ? String(data.location).trim() : htmlLocation
+    const price =
+      data?.price != null && data.price !== ''
+        ? `${data.price}${data.currency ? ` ${data.currency}` : ''}`
+        : htmlPrice
+    const updated = data?.refreshed_at ? formatAdvertisementDate(data.refreshed_at) : htmlUpdated.trim()
+
+    this.advertisement = {
+      action,
+      title,
+      location,
+      price,
+      updated,
+    }
+    const summary =
+      data?.summary != null
+        ? String(data.summary).trim()
+        : this.replaceHtmlEntitiesAndTags(this.html.querySelector('.card-body')?.innerText || '')
+    const photoIds = Array.isArray(data?.photo_ids) ? data.photo_ids : []
+    this.images = photoIds.length
+      ? photoIds.filter(Boolean).map(p => ({
+          id: generateUuidV4(),
+          raw: '',
+          src: this.fixLink(p),
+          thumb: undefined,
+        }))
+      : this.getImages()
+    this.clearText = [action, title, summary, location, price, updated].filter(Boolean).join(' ')
+    this.clearTextWithUrls = this.clearText
+    this.isParsed = true
+    this.isTokenized = true
   }
 
   parseDiscussionRequest() {
     // The native request view reads content_raw. This HTML stays for search text, without the vote row.
     this.discussionRequest = this.contentRaw?.replace(
-      "<tr><td>akce<td><button type=button name=vote_for><span class='icon-entypo icon-up-bold'></span> hlas pro</button><button type=button name=vote_against><span class='icon-entypo icon-down-bold'></span> hlas proti</button></tr>",
+      /<tr\b[^>]*>\s*<td\b[^>]*>\s*akce\s*(?:<\/td>)?\s*<td\b[^>]*>[\s\S]*?<\/tr>/gi,
       '',
     )
     this.clearText = this.replaceHtmlEntitiesAndTags(this.discussionRequest)
@@ -399,16 +487,16 @@ export class Parser {
 }
 
 export const parsePostsContent = posts => {
-  try {
-    for (const post of posts) {
-      if (!post.parsed) {
-        const parser = new Parser(post.content, post.post_type)
+  for (const post of posts || []) {
+    try {
+      if (post && !post.parsed) {
+        const parser = new Parser(post.content, post.post_type || post.content_raw?.type, post.content_raw)
         post.parsed = parser.parse()
         attachPollMedia(post)
       }
+    } catch (e: any) {
+      Bugfender.error('ERROR_PARSER', e?.stack || String(e))
     }
-  } catch (e) {
-    Bugfender.error('ERROR_PARSER', e.stack)
   }
   return posts
 }
