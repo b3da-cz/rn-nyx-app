@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.41.69
+- editor zpráv: oprava překrývání spodní lišty s ikonami klávesnicí na Androidu (ignorování záporného posunu status baru v celoobrazovkovém modalu a správný fallback při zpožděné pozici klávesnice, PR #21)
+
 ## 0.41.68
 - diskuze: dorovnání pozice scrollu na horní hranu hlavičky prvního nepřečteného příspěvku po dokončení layoutu příspěvků nad ním (otevření klubu, skok na nepřečtené a dotažení novějších příspěvků)
 - diskuze: zpřesnění odhadu výšek příspěvků (škálování `lineHeight` v Markdownu podle `fontScale`, měření bloků kódu v monospace fontu, spoilery a tučná hlavička tabulek v Markdownu, minimální výška hlavičky příspěvku při menším písmu a odstranění zdvojeného spodního odsazení u Markdown/obrázkových příspěvků)
