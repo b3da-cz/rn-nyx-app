@@ -74,6 +74,12 @@ const StorageKeys = {
   customReminders: 'customReminders',
 }
 
+const removeStoredItem = async (key: string) => {
+  mmkvInstance?.remove(key)
+  // Migration leaves the old copy in AsyncStorage, and reads fall back to it.
+  await AsyncStorage.removeItem(key)
+}
+
 const set = async (key: string, value: any, propagateError = false) => {
   try {
     const jsonValue =
@@ -82,18 +88,12 @@ const set = async (key: string, value: any, propagateError = false) => {
         : typeof value === 'object'
         ? JSON.stringify(value)
         : String(value)
-    if (mmkvInstance) {
-      if (jsonValue == null) {
-        mmkvInstance.delete(key)
-      } else {
-        mmkvInstance.set(key, jsonValue)
-      }
+    if (jsonValue == null) {
+      await removeStoredItem(key)
+    } else if (mmkvInstance) {
+      mmkvInstance.set(key, jsonValue)
     } else {
-      if (jsonValue == null) {
-        await AsyncStorage.removeItem(key)
-      } else {
-        await AsyncStorage.setItem(key, jsonValue)
-      }
+      await AsyncStorage.setItem(key, jsonValue)
     }
   } catch (e) {
     if (propagateError) throw e
@@ -325,12 +325,7 @@ const removeCachedClub = async (id: string | number) => {
     return
   }
   lastSavedClubMap.delete(clubId)
-  const key = clubStorageKey(clubId)
-  if (mmkvInstance) {
-    mmkvInstance.delete(key)
-  } else {
-    await AsyncStorage.removeItem(key).catch(() => {})
-  }
+  await removeStoredItem(clubStorageKey(clubId)).catch(e => console.warn(e))
 }
 
 const getDiscussionCache = async () => {
@@ -411,12 +406,7 @@ const setDiscussionCache = async cache => {
     for (const prevId of prevIds) {
       if (!currentIds.has(prevId)) {
         lastSavedClubMap.delete(prevId)
-        const key = clubStorageKey(prevId)
-        if (mmkvInstance) {
-          mmkvInstance.delete(key)
-        } else {
-          await AsyncStorage.removeItem(key).catch(() => {})
-        }
+        await removeStoredItem(clubStorageKey(prevId)).catch(e => console.warn(e))
       }
     }
     pruneLastSavedClubMap()
