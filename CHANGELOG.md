@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.41.68
+- diskuze: dorovnání pozice scrollu na horní hranu hlavičky prvního nepřečteného příspěvku po dokončení layoutu příspěvků nad ním (otevření klubu, skok na nepřečtené a dotažení novějších příspěvků)
+- diskuze: zpřesnění odhadu výšek příspěvků (škálování `lineHeight` v Markdownu podle `fontScale`, měření bloků kódu v monospace fontu, spoilery a tučná hlavička tabulek v Markdownu, minimální výška hlavičky příspěvku při menším písmu a odstranění zdvojeného spodního odsazení u Markdown/obrázkových příspěvků)
+
 ## 0.41.67
 - inzeráty: parsování dat primárně z `content_raw` s fallbackem na nové HTML karty tržiště (oprava `error: not parsed`) a izolace chyb parseru po jednotlivých příspěvcích
 - správa práv klubu: podpora nového HTML logu změn (`diff-removed`, `diff-added`, `icon-minus-circled`, `icon-plus-circled`, `icon-trash`)

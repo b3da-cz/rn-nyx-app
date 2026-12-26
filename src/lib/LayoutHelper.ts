@@ -1,4 +1,4 @@
-import { Dimensions, Image, PixelRatio } from 'react-native'
+import { Dimensions, Image, PixelRatio, Platform } from 'react-native'
 import { Bugfender } from '@bugfender/rn-bugfender'
 import rnTextSize, { TSFontSpecs } from 'react-native-text-size'
 import {
@@ -413,8 +413,9 @@ const applyMinLineHeight = (measured: number, fontSize: number, fontScale: numbe
   if (!(measured > 0)) {
     return 0
   }
+  const scaledLineHeight = minLineHeight * fontScale
   const naturalLine = Math.max(1, fontSize * fontScale * 1.25)
-  return minLineHeight > naturalLine ? measured * (minLineHeight / naturalLine) : measured
+  return scaledLineHeight > naturalLine ? measured * (scaledLineHeight / naturalLine) : measured
 }
 
 const estimateMarkdownPostHeight = async (
@@ -427,6 +428,10 @@ const estimateMarkdownPostHeight = async (
   const markdownWidth = Math.max(80, windowWidth - 45)
   let total = 0
   for (const segment of splitPostFlow(content)) {
+    if (segment.type === 'spoiler') {
+      total += Math.round(baseFontSize * fontScale * 1.45)
+      continue
+    }
     if (segment.type !== 'markdown') {
       continue
     }
@@ -480,41 +485,50 @@ const estimateMarkdownPostHeight = async (
         continue
       }
       if (block.type === 'code_block') {
-        const width = Math.max(80, markdownWidth - 20)
+        const width = Math.max(80, markdownWidth - 22)
         const [h = 0] = await rnTextSize.flatHeights({
           text: [block.content || ' '],
           width,
           fontSize: 12,
+          fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
           allowFontScaling: true,
         })
-        total += applyMinLineHeight(h, 12, fontScale, 18) + 28 + (block.lang ? 16 : 0)
+        total += applyMinLineHeight(h, 12, fontScale, 18) + 30 + (block.lang ? Math.round(14 * fontScale) + 4 : 0)
         continue
       }
       if (block.type === 'table') {
         const cols = Math.max(block.header.length, ...block.rows.map(row => row.length), 1)
         const colWidth = Math.max(96, Math.floor((windowWidth - 24) / Math.min(cols, 3)))
         const cellWidth = Math.max(40, colWidth - 16)
-        const allRows = [block.header, ...block.rows]
-        const cellTexts: string[] = []
-        for (const row of allRows) {
+        const headerTexts = Array.from({ length: cols }, (_, col) => markdownInlinePlainText(block.header[col] || '') || ' ')
+        const bodyTexts: string[] = []
+        for (const row of block.rows) {
           for (let col = 0; col < cols; col++) {
-            cellTexts.push(markdownInlinePlainText(row[col] || '') || ' ')
+            bodyTexts.push(markdownInlinePlainText(row[col] || '') || ' ')
           }
         }
-        const cellHeights = cellTexts.length
+        const headerHeights = await rnTextSize.flatHeights({
+          text: headerTexts,
+          width: cellWidth,
+          fontSize: baseFontSize,
+          fontWeight: 'bold',
+          allowFontScaling: true,
+        })
+        const bodyHeights = bodyTexts.length
           ? await rnTextSize.flatHeights({
-              text: cellTexts,
+              text: bodyTexts,
               width: cellWidth,
               fontSize: baseFontSize,
               allowFontScaling: true,
             })
           : []
-        for (let r = 0; r < allRows.length; r++) {
+        total += (headerHeights.length ? Math.max(...headerHeights) : 0) + 13
+        for (let r = 0; r < block.rows.length; r++) {
           let rowMax = 0
           for (let col = 0; col < cols; col++) {
-            rowMax = Math.max(rowMax, cellHeights[r * cols + col] || 0)
+            rowMax = Math.max(rowMax, bodyHeights[r * cols + col] || 0)
           }
-          total += rowMax + 12
+          total += rowMax + 13
         }
         total += 8
         continue
@@ -556,7 +570,8 @@ export const getBlockSizes = async (
     if (themeBaseFontSize > 16) {
       fontSpecs.fontWeight = 'bold'
     }
-    const headerSize = themeBaseFontSize * 3.3 * fontScale
+    // UserIconComponent is fixed at 40px + header paddingVertical (6px) + headerGap (5px).
+    const headerSize = Math.max(51, themeBaseFontSize * 3.3 * fontScale)
     const paddingBottom = (themeBaseFontSize * fontScale) / 2
     const screenWidth = layoutScreenWidth(themeBaseFontSize)
     const minPostHeight = Math.round(75 * fontScale)
@@ -710,6 +725,7 @@ export const getBlockSizes = async (
       const videoCopyRowHeight = 16 + (2 * themeBaseFontSize * fontScale) / 5 + 6
       const videoHeight =
         post.parsed?.videos?.length > 0 ? post.parsed.videos.length * (screenWidth + videoCopyRowHeight) : 0
+      const postPaddingBottom = useMarkdownLayout || post.parsed?.images?.length > 0 ? 0 : paddingBottom
       const height =
         eventHeight > 0
           ? eventHeight
@@ -721,7 +737,7 @@ export const getBlockSizes = async (
             pollHeight +
             headerSize +
             videoHeight +
-            paddingBottom
+            postPaddingBottom
       const resolvedHeight = height < minPostHeight ? minPostHeight : height
       post.parsed.height = resolvedHeight
       post.parsed.imagesHeight = imagesHeight

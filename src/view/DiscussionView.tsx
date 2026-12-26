@@ -442,6 +442,11 @@ export class DiscussionView extends Component<Props> {
     if (aroundLastSeen) {
       this._skipJumpToLastSeen = true
     }
+    this.clearPendingScroll()
+    const initialTarget = aroundLastSeen && firstUnreadIndex > 0 ? posts[firstUnreadIndex] : null
+    if (initialTarget?.id != null) {
+      this.armPendingScroll(initialTarget.id, discussionPostOffset(posts, initialTarget.id, this.listHeaderHeight()), 60)
+    }
     this.setState({
       title: pending.title,
       isBooked: pending.isBooked,
@@ -476,7 +481,12 @@ export class DiscussionView extends Component<Props> {
     if (index == null) {
       return
     }
-    this.scrollToIndexAt(index)
+    const target = nextPosts[index]
+    if (target?.id != null) {
+      this.scrollToPostById(target.id)
+    } else {
+      this.scrollToIndexAt(index)
+    }
   }
 
   async loadDiscussionBottom() {
@@ -553,7 +563,11 @@ export class DiscussionView extends Component<Props> {
     const lastSeenPostId = this._lastSeenPostId ?? this.state.lastSeenPostId
     const posts = this.posts
     const unreadIndex = getOldestUnreadIndex(posts, lastSeenPostId)
-    this.scrollToPost(unreadIndex + 1, false)
+    if (unreadIndex > 0 && posts[unreadIndex]?.id != null) {
+      this.scrollToPostById(posts[unreadIndex].id)
+    } else {
+      this.scrollToPost(unreadIndex + 1, false)
+    }
   }
 
   trackLoad = (request: DiscussionRequest) => (event: FetchProgressEvent) => {
@@ -986,21 +1000,33 @@ export class DiscussionView extends Component<Props> {
     }
   }
 
+  armPendingScroll(postId: number | string, appliedOffset: number | null = null, verifyAfterMs = 50) {
+    this.clearPendingScroll()
+    this._pendingScrollPostId = postId
+    this._pendingScrollAppliedOffset = appliedOffset
+    this._pendingScrollDeadline = Date.now() + 1500
+    if (verifyAfterMs > 0) {
+      this._pendingScrollTimer = setTimeout(() => {
+        this._pendingScrollTimer = null
+        if (this._pendingScrollPostId !== postId) {
+          return
+        }
+        this.applyScrollToPostById(postId)
+        if (this._pendingScrollPostId === postId) {
+          this.schedulePendingScrollClear()
+        }
+      }, verifyAfterMs)
+    } else {
+      this.schedulePendingScrollClear()
+    }
+  }
+
   scrollToPostById(postId) {
     this.flushPendingPostHeights()
     if (!this.refScroll) {
       return
     }
-    this.clearPendingScroll()
-    this._pendingScrollPostId = postId
-    this._pendingScrollDeadline = Date.now() + 1500
-    this._pendingScrollTimer = setTimeout(() => {
-      this._pendingScrollTimer = null
-      this.applyScrollToPostById(postId)
-      if (this._pendingScrollPostId === postId) {
-        this.schedulePendingScrollClear()
-      }
-    }, 50)
+    this.armPendingScroll(postId, null, 50)
   }
 
   scrollToTop(animated = false) {

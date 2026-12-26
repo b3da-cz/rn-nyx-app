@@ -191,4 +191,44 @@ describe('LayoutHelper getBlockSizes', () => {
     expect(raw[0].parsed.markdownLayout).toBe(false)
     expect(formatted[0].parsed.height).not.toBe(raw[0].parsed.height)
   })
+
+  it('scales markdown line heights with fontScale and measures fenced code blocks in monospace', async () => {
+    const content = 'Paragraph with **bold** text.\n\n```js\nconst x = 1\nconst y = 2\n```'
+    const makePost = () => ({ id: 1, content, parsed: { clearText: content, images: [] } })
+
+    const normal = await getBlockSizes([makePost()], 15, 1.0, undefined, true)
+    const scaled = await getBlockSizes([makePost()], 15, 1.3, undefined, true)
+
+    expect(scaled[0].parsed.height).toBeGreaterThan(normal[0].parsed.height)
+    expect(rnTextSize.flatHeights).toHaveBeenCalledWith(
+      expect.objectContaining({
+        fontSize: 12,
+        fontFamily: expect.stringMatching(/^(Menlo|monospace)$/),
+      }),
+    )
+  })
+
+  it('keeps header height at least the fixed 40px avatar plus header padding and gap on small fonts', async () => {
+    const post = { id: 1, content: 'a', parsed: { clearText: 'a', images: [] } }
+    const small = await getBlockSizes([post], 11, 1.0, undefined, false)
+    // header >= 51 + measured('a' = 11.825) + paddingBottom (~5.9) => ~68.7, clamped to minPostHeight 75,
+    // while a multi-word post clearly shows the 51px header floor vs the old 39px formula.
+    const medium = await getBlockSizes(
+      [{ id: 2, content: 'word '.repeat(2), parsed: { clearText: 'word '.repeat(2), images: [] } }],
+      11,
+      1.0,
+      undefined,
+      false,
+    )
+    expect(small[0].parsed.height).toBeGreaterThanOrEqual(75)
+    expect(medium[0].parsed.height).toBeGreaterThanOrEqual(51 + 10 * 11 * 1.075)
+  })
+
+  it('reserves height for spoiler segments inside formatted markdown posts', async () => {
+    const base = '## Heading\n\nIntro paragraph'
+    const withSpoiler = '## Heading\n\nIntro paragraph<div class="spoiler">hidden</div>'
+    const [without] = await getBlockSizes([{ id: 1, content: base, parsed: { clearText: base, images: [] } }], 15, 1.0, undefined, true)
+    const [withSp] = await getBlockSizes([{ id: 2, content: withSpoiler, parsed: { clearText: base, images: [] } }], 15, 1.0, undefined, true)
+    expect(withSp.parsed.height).toBeGreaterThan(without.parsed.height)
+  })
 })
