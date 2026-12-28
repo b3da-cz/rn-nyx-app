@@ -44,4 +44,38 @@ describe('Storage with MMKV', () => {
     const loaded = await Storage.getFeedCache()
     expect(loaded).toEqual(feed)
   })
+
+  it('drops evicted clubs and saves the new list', async () => {
+    const [a, b, c] = ['1', '2', '3'].map(id => ({ id, openedAt: Number(id), posts: {}, pages: {} }))
+    await Storage.setDiscussionCache({ discussions: [b, a] })
+    await Storage.setDiscussionCache({ discussions: [c, b] })
+    expect((await Storage.getDiscussionCache()).discussions.map(club => club.id)).toEqual(['3', '2'])
+    expect(await Storage.getCachedClub('1')).toBeNull()
+
+    await Storage.setDiscussionCache({ discussions: [] })
+    expect((await Storage.getDiscussionCache()).discussions).toEqual([])
+  })
+
+  it('clears a value set to null', async () => {
+    await Storage.setFingerprintBackgroundAt(123)
+    await Storage.setFingerprintBackgroundAt(null)
+    expect(await Storage.getFingerprintBackgroundAt()).toBeNull()
+  })
+
+  it('does not bring back removed values from the AsyncStorage copy left by migration', async () => {
+    const club = { id: '7', openedAt: 1, posts: {}, pages: {} }
+    await AsyncStorage.setItem('fingerprintBackgroundAt', JSON.stringify({ at: 123 }))
+    await AsyncStorage.setItem('discussionCache:club:7', JSON.stringify(club))
+    await AsyncStorage.setItem('discussionCache:club:8', JSON.stringify({ ...club, id: '8' }))
+    await Storage.ensureMigrated(true)
+    await Storage.setDiscussionCache({ discussions: [club] })
+
+    await Storage.setFingerprintBackgroundAt(null)
+    await Storage.setDiscussionCache({ discussions: [] })
+    await Storage.removeCachedClub('8')
+
+    expect(await Storage.getFingerprintBackgroundAt()).toBeNull()
+    expect(await Storage.getCachedClub('7')).toBeNull()
+    expect(await Storage.getCachedClub('8')).toBeNull()
+  })
 })

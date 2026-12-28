@@ -14,7 +14,6 @@ jest.mock('react-native-mmkv', () => ({
     getNumber: jest.fn(key => mockMmkvStorage.get(key)),
     getBoolean: jest.fn(key => mockMmkvStorage.get(key)),
     contains: jest.fn(key => mockMmkvStorage.has(key)),
-    delete: jest.fn(key => mockMmkvStorage.delete(key)),
     remove: jest.fn(key => mockMmkvStorage.delete(key)),
     clearAll: jest.fn(() => mockMmkvStorage.clear()),
     getAllKeys: jest.fn(() => Array.from(mockMmkvStorage.keys())),
